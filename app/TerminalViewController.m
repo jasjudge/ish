@@ -25,6 +25,8 @@
 @property (nonatomic) IBInspectable BOOL allowsSelfSizing;
 // How far below this view to show its contents
 @property (nonatomic) CGFloat contentOffset;
+// Whether the contents have been moved into the fold of iPhone Duo
+@property (nonatomic, readonly) BOOL isTouchBar;
 @end
 
 // Invisible view that fills the window, used to find the radius of the window's corners
@@ -327,6 +329,16 @@
         for (UIControl *control in self.barControls) {
             control.tintColor = tintColor;
         }
+        // In the fold, make the plain buttons look like the rest of the keys (see BarButton)
+        BOOL touchBar = self.barView.isTouchBar;
+        UIColor *keyColor = keyAppearance == UIKeyboardAppearanceLight ? UIColor.whiteColor : [UIColor colorWithWhite:1 alpha:77/255.];
+        for (UIButton *button in @[self.infoButton, self.pasteButton, self.hideKeyboardButton ?: self.infoButton]) {
+            button.backgroundColor = touchBar ? keyColor : UIColor.clearColor;
+            button.layer.cornerRadius = touchBar ? 5 : 0;
+            button.layer.shadowOffset = CGSizeMake(0, 1);
+            button.layer.shadowRadius = 0;
+            button.layer.shadowOpacity = touchBar ? 0.4 : 0;
+        }
     }];
     UIView *oldBarView = self.termView.inputAccessoryView;
     if (UserPreferences.shared.hideExtraKeysWithExternalKeyboard && self.hasExternalKeyboard) {
@@ -427,7 +439,7 @@
     }
     [self updateBarForFold];
     if (self.barView.contentOffset != 0)
-        pad = CGRectGetMaxY(self.view.bounds) - CGRectGetMinY(self.horizontalFold);
+        pad = self.foldPadding;
     // NSLog(@"pad %f", pad);
     self.keyboardPadding = pad;
     [self scheduleKeyboardPaddingCorrection];
@@ -461,19 +473,37 @@
     return CGRectNull;
 }
 
-// When iPhone Duo is folded like a laptop, the system puts the keyboard below the fold but the bar above it, and leaves a gap the size of the bar on top of the keyboard. Show the bar in the gap instead, so the top half is all terminal.
+// When iPhone Duo is folded like a laptop, the system puts the keyboard below the fold and the bar above it. Put the bar in the fold instead, like a Touch Bar.
 - (void)updateBarForFold {
     CGFloat offset = 0;
     CGRect fold = self.horizontalFold;
     BarView *bar = self.barView;
     if (!CGRectIsNull(fold) && bar.window != nil && self.view.window != nil) {
         CGRect barFrame = [bar convertRect:bar.bounds toCoordinateSpace:self.view];
-        // If the bar isn't sitting right on top of the fold, there's no gap to move it to (e.g. with a hardware keyboard it's at the bottom of the screen)
-        if (fabs(CGRectGetMaxY(barFrame) - CGRectGetMinY(fold)) < 2)
-            offset = CGRectGetMaxY(fold) - CGRectGetMinY(barFrame);
+        // If the bar isn't sitting right on top of the fold, the keyboard isn't below it (e.g. with a hardware keyboard the bar is at the bottom of the screen)
+        if (fabs(CGRectGetMaxY(barFrame) - CGRectGetMinY(fold)) < 2) {
+            offset = CGRectGetMidY(fold) - CGRectGetMidY(barFrame);
+            // The keyboard's view can start at the top of the fold, but that part of it is empty, so make sure the bar gets touches there
+            if (bar.superview.subviews.lastObject != bar)
+                [bar.superview bringSubviewToFront:bar];
+        }
     }
-    if (fabs(bar.contentOffset - offset) >= 1)
+    if (fabs(bar.contentOffset - offset) >= 1) {
+        BOOL wasTouchBar = bar.isTouchBar;
         bar.contentOffset = offset;
+        if (bar.isTouchBar != wasTouchBar) {
+            [self _updateStyleFromPreferences:NO];
+            [self resizeBar];
+        }
+    }
+}
+
+// How much of the view is below the terminal when the bar has been moved by updateBarForFold
+- (CGFloat)foldPadding {
+    BarView *bar = self.barView;
+    CGRect barFrame = CGRectOffset([bar convertRect:bar.bounds toCoordinateSpace:self.view], 0, bar.contentOffset);
+    CGFloat terminalBottom = MIN(CGRectGetMinY(self.horizontalFold), CGRectGetMinY(barFrame) + 4);
+    return CGRectGetMaxY(self.view.bounds) - terminalBottom;
 }
 
 // Wait for things to settle, then make sure the notifications were telling the truth
@@ -492,7 +522,7 @@
     CGRect barFrame = [bar convertRect:bar.bounds toCoordinateSpace:self.view];
     CGFloat pad = CGRectGetMaxY(self.view.bounds) - CGRectGetMinY(barFrame);
     if (self.barView.contentOffset != 0)
-        pad = CGRectGetMaxY(self.view.bounds) - CGRectGetMinY(self.horizontalFold);
+        pad = self.foldPadding;
     if (pad <= 0 || fabs(pad - self.keyboardPadding) < 1)
         return;
     NSLog(@"correcting keyboard padding from %f to %f", self.keyboardPadding, pad);
@@ -571,7 +601,13 @@
     CGSize bar = self.barView.bounds.size;
     // set sizing parameters on bar
     // numbers stolen from iVim and modified somewhat
-    if (!self.usesLargeBar) {
+    if (self.barView.isTouchBar) {
+        // fill the whole width with keys, leaving nothing for the flexible space in the middle
+        NSInteger count = self.bar.arrangedSubviews.count;
+        UIEdgeInsets safeArea = self.barView.safeAreaInsets;
+        CGFloat width = bar.width - safeArea.left - safeArea.right - 2 * 15 - self.bar.spacing * (count - 1);
+        [self setBarHorizontalPadding:15 verticalPadding:8 buttonWidth:floor(width / (count - 1))];
+    } else if (!self.usesLargeBar) {
         // phone
         [self setBarHorizontalPadding:6 verticalPadding:6 buttonWidth:32];
     } else if (bar.width >= 450) {
@@ -701,6 +737,10 @@
 - (void)setContentOffset:(CGFloat)contentOffset {
     _contentOffset = contentOffset;
     self.terminalViewController.bar.transform = CGAffineTransformMakeTranslation(0, contentOffset);
+}
+
+- (BOOL)isTouchBar {
+    return self.contentOffset != 0;
 }
 
 - (BOOL)pointInside:(CGPoint)point withEvent:(UIEvent *)event {
