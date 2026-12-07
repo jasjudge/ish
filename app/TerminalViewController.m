@@ -20,11 +20,25 @@
 #include "kernel/calls.h"
 #include "fs/devices.h"
 
+@interface BarView : UIInputView
+@property (weak) IBOutlet TerminalViewController *terminalViewController;
+@property (nonatomic) IBInspectable BOOL allowsSelfSizing;
+// How far below this view to show its contents
+@property (nonatomic) CGFloat contentOffset;
+@end
+
+// Invisible view that fills the window, used to find the radius of the window's corners
+@interface CornerProbeView : UIView
+@property (nonatomic, copy) void (^onLayout)(void);
+@end
+
 @interface TerminalViewController () <UIGestureRecognizerDelegate>
 
 @property UITapGestureRecognizer *tapRecognizer;
 @property (weak, nonatomic) IBOutlet TerminalView *termView;
 @property (weak, nonatomic) IBOutlet NSLayoutConstraint *bottomConstraint;
+@property (weak, nonatomic) IBOutlet NSLayoutConstraint *topConstraint;
+@property (nonatomic) CornerProbeView *cornerProbe;
 
 @property (weak, nonatomic) IBOutlet UIButton *tabKey;
 @property (weak, nonatomic) IBOutlet UIButton *controlKey;
@@ -32,7 +46,7 @@
 @property (strong, nonatomic) IBOutletCollection(id) NSArray *barButtons;
 @property (strong, nonatomic) IBOutletCollection(id) NSArray *barControls;
 
-@property (weak, nonatomic) IBOutlet UIInputView *barView;
+@property (weak, nonatomic) IBOutlet BarView *barView;
 @property (weak, nonatomic) IBOutlet UIStackView *bar;
 @property (weak, nonatomic) IBOutlet NSLayoutConstraint *barTop;
 @property (weak, nonatomic) IBOutlet NSLayoutConstraint *barBottom;
@@ -51,6 +65,8 @@
 
 @property BOOL ignoreKeyboardMotion;
 @property (nonatomic) BOOL hasExternalKeyboard;
+// How much of the bottom of the view is covered by the keyboard and bar
+@property (nonatomic) CGFloat keyboardPadding;
 
 @end
 
@@ -83,6 +99,28 @@
                selector:@selector(keyboardDidSomething:)
                    name:UIKeyboardDidChangeFrameNotification
                  object:nil];
+#ifdef __IPHONE_26_0
+    if (@available(iOS 26, *)) {
+        __weak typeof(self) weakSelf = self;
+        self.cornerProbe = [[CornerProbeView alloc] initWithFrame:self.view.bounds];
+        self.cornerProbe.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+        self.cornerProbe.userInteractionEnabled = NO;
+        self.cornerProbe.cornerConfiguration = [UICornerConfiguration configurationWithRadius:[UICornerRadius containerConcentricRadius]];
+        self.cornerProbe.onLayout = ^{
+            [weakSelf updateTopPadding];
+        };
+        [self.view insertSubview:self.cornerProbe atIndex:0];
+    }
+#endif
+#ifdef __IPHONE_27_1
+    if (@available(iOS 27.1, *)) {
+        __weak typeof(self) weakSelf = self;
+        [self.view addInteraction:[[UIHingeInteraction alloc] initWithUpdateHandler:^(UIHingeInteraction *interaction, UIHingeInteractionUpdate *update) {
+            [weakSelf updateBarForFold];
+            [weakSelf scheduleKeyboardPaddingCorrection];
+        }]];
+    }
+#endif
     [center addObserver:self
                selector:@selector(_updateBadge)
                    name:FsUpdatedNotification
@@ -337,6 +375,48 @@
     return UserPreferences.shared.hideStatusBar;
 }
 
+- (void)setKeyboardPadding:(CGFloat)keyboardPadding {
+    _keyboardPadding = keyboardPadding;
+    [self updateBottomPadding];
+}
+
+- (void)viewSafeAreaInsetsDidChange {
+    [super viewSafeAreaInsetsDidChange];
+    [self updateTopPadding];
+    [self updateBottomPadding];
+}
+
+// The safe area doesn't necessarily include the rounded corners at the top of the screen, e.g. on the inner display of iPhone Duo in landscape. Move down just enough that the corners don't cut off the first line.
+- (void)updateTopPadding {
+    CGFloat padding = 0;
+#ifdef __IPHONE_26_0
+    if (@available(iOS 26, *)) {
+        static const CGFloat textPadding = 4; // screen-padding-size in term.js
+        UIEdgeInsets safeArea = self.view.safeAreaInsets;
+        CGFloat radii[] = {
+            [self.cornerProbe effectiveRadiusForCorner:UIRectCornerTopLeft],
+            [self.cornerProbe effectiveRadiusForCorner:UIRectCornerTopRight],
+        };
+        CGFloat insets[] = {safeArea.left + textPadding, safeArea.right + textPadding};
+        for (int i = 0; i < 2; i++) {
+            CGFloat radius = radii[i];
+            CGFloat dx = radius - insets[i];
+            if (dx <= 0)
+                continue;
+            CGFloat cutoff = radius - sqrt(radius * radius - dx * dx);
+            padding = MAX(padding, ceil(cutoff - textPadding - safeArea.top));
+        }
+    }
+#endif
+    if (self.topConstraint.constant != padding)
+        self.topConstraint.constant = padding;
+}
+
+// When the keyboard is hidden, stay in the safe area so the last line isn't cut off by the rounded corners of the screen
+- (void)updateBottomPadding {
+    self.bottomConstraint.constant = MAX(self.keyboardPadding, self.view.safeAreaInsets.bottom);
+}
+
 - (void)keyboardDidSomething:(NSNotification *)notification {
     if (self.ignoreKeyboardMotion)
         return;
@@ -362,8 +442,12 @@
     if (CGRectIsNull(intersection) || floating) {
         pad = MAX(self.view.safeAreaInsets.bottom, self.termView.inputAccessoryView.frame.size.height);
     }
+    [self updateBarForFold];
+    if (self.barView.contentOffset != 0)
+        pad = CGRectGetMaxY(self.view.bounds) - CGRectGetMinY(self.horizontalFold);
     // NSLog(@"pad %f", pad);
-    self.bottomConstraint.constant = pad;
+    self.keyboardPadding = pad;
+    [self scheduleKeyboardPaddingCorrection];
 
     BOOL initialLayout = self.termView.needsUpdateConstraints;
     [self.view setNeedsUpdateConstraints];
@@ -379,6 +463,61 @@
                          }
                          completion:nil];
     }
+}
+
+// The area around the fold when iPhone Duo is partially folded like a laptop, or CGRectNull.
+- (CGRect)horizontalFold {
+#ifdef __IPHONE_27_1
+    if (@available(iOS 27.1, *)) {
+        for (UIViewReservedRegion *region in [self.view reservedRegionsOfKind:UIViewReservedRegionKind.divisionRegionKind]) {
+            if (region.active && region.frame.size.width > region.frame.size.height)
+                return region.frame;
+        }
+    }
+#endif
+    return CGRectNull;
+}
+
+// When iPhone Duo is folded like a laptop, the system puts the keyboard below the fold but the bar above it, and leaves a gap the size of the bar on top of the keyboard. Show the bar in the gap instead, so the top half is all terminal.
+- (void)updateBarForFold {
+    CGFloat offset = 0;
+    CGRect fold = self.horizontalFold;
+    BarView *bar = self.barView;
+    if (!CGRectIsNull(fold) && bar.window != nil && self.view.window != nil) {
+        CGRect barFrame = [bar convertRect:bar.bounds toCoordinateSpace:self.view];
+        // If the bar isn't sitting right on top of the fold, there's no gap to move it to (e.g. with a hardware keyboard it's at the bottom of the screen)
+        if (fabs(CGRectGetMaxY(barFrame) - CGRectGetMinY(fold)) < 2)
+            offset = CGRectGetMaxY(fold) - CGRectGetMinY(barFrame);
+    }
+    if (fabs(bar.contentOffset - offset) >= 1)
+        bar.contentOffset = offset;
+}
+
+// Wait for things to settle, then make sure the notifications were telling the truth
+- (void)scheduleKeyboardPaddingCorrection {
+    [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(correctKeyboardPadding) object:nil];
+    if (UIDevice.currentDevice.userInterfaceIdiom != UIUserInterfaceIdiomPad)
+        [self performSelector:@selector(correctKeyboardPadding) withObject:nil afterDelay:0.5];
+}
+
+// When folding or unfolding iPhone Duo, the last keyboard notification can have a frame that only includes the bar and not the keyboard below it, which would leave the bottom of the terminal covered. The bar is always on top of the keyboard, so check where it actually ended up.
+- (void)correctKeyboardPadding {
+    [self updateBarForFold];
+    UIView *bar = self.termView.inputAccessoryView;
+    if (bar.window == nil || self.view.window == nil || !self.termView.isFirstResponder)
+        return;
+    CGRect barFrame = [bar convertRect:bar.bounds toCoordinateSpace:self.view];
+    CGFloat pad = CGRectGetMaxY(self.view.bounds) - CGRectGetMinY(barFrame);
+    if (self.barView.contentOffset != 0)
+        pad = CGRectGetMaxY(self.view.bounds) - CGRectGetMinY(self.horizontalFold);
+    if (pad <= 0 || fabs(pad - self.keyboardPadding) < 1)
+        return;
+    NSLog(@"correcting keyboard padding from %f to %f", self.keyboardPadding, pad);
+    self.keyboardPadding = pad;
+    self.hasExternalKeyboard = pad < 100;
+    [UIView animateWithDuration:0.2 animations:^{
+        [self.view layoutIfNeeded];
+    }];
 }
 
 - (void)setHasExternalKeyboard:(BOOL)hasExternalKeyboard {
@@ -563,12 +702,29 @@
 
 @end
 
-@interface BarView : UIInputView
-@property (weak) IBOutlet TerminalViewController *terminalViewController;
-@property (nonatomic) IBInspectable BOOL allowsSelfSizing;
+@implementation CornerProbeView
+
+- (void)layoutSubviews {
+    [super layoutSubviews];
+    if (self.onLayout)
+        self.onLayout();
+}
+
 @end
+
 @implementation BarView
 @dynamic allowsSelfSizing;
+
+- (void)setContentOffset:(CGFloat)contentOffset {
+    _contentOffset = contentOffset;
+    self.terminalViewController.bar.transform = CGAffineTransformMakeTranslation(0, contentOffset);
+}
+
+- (BOOL)pointInside:(CGPoint)point withEvent:(UIEvent *)event {
+    if (self.contentOffset != 0)
+        return CGRectContainsPoint(CGRectOffset(self.bounds, 0, self.contentOffset), point);
+    return [super pointInside:point withEvent:event];
+}
 
 - (void)layoutSubviews {
     [self.terminalViewController resizeBar];
