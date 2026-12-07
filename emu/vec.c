@@ -1,3 +1,4 @@
+#include <fenv.h>
 #include <math.h>
 #include <string.h>
 
@@ -75,6 +76,11 @@ void vec_merge128(NO_CPU, const void *src, void *dst) {
     memcpy(dst, src, 16);
 }
 
+// The whole low 64 bits are the shift amount, not just the low byte
+static inline uint8_t shift_amount(uint64_t amount) {
+    return amount > 255 ? 255 : amount;
+}
+
 #define _SHIFT(op, size) \
     do { \
         if (unlikely(amount > (size)-1)) { \
@@ -89,7 +95,7 @@ void vec_merge128(NO_CPU, const void *src, void *dst) {
 
 #define VEC_SSE_SHIFT(dir, suffix, op, size) \
     void vec_shift##dir##_##suffix##128(NO_CPU, const union xmm_reg *src, union xmm_reg *dst) { \
-        const uint8_t amount = src->u8[0]; \
+        const uint8_t amount = shift_amount(src->qw[0]); \
         _SHIFT(op, size); \
     } \
     void vec_imm_shift##dir##_##suffix##128(NO_CPU, const uint8_t amount, union xmm_reg *dst) { \
@@ -160,7 +166,7 @@ void vec_imm_shiftr_dq128(NO_CPU, uint8_t amount, union xmm_reg *dst) {
         dst->u128 >>= amount * 8;
 }
 void vec_shiftrs_w128(NO_CPU, const union xmm_reg *src, union xmm_reg *dst) {
-    const uint8_t amount = src->u8[0];
+    const uint8_t amount = shift_amount(src->qw[0]);
     for (unsigned i = 0; i < 8; i++) {
         if (unlikely(amount > 15))
             dst->u16[i] = ((dst->u16[i] >> 15) & (uint16_t)1) ? 0xffff : 0;
@@ -169,7 +175,7 @@ void vec_shiftrs_w128(NO_CPU, const union xmm_reg *src, union xmm_reg *dst) {
     }
 }
 void vec_shiftrs_d128(NO_CPU, const union xmm_reg *src, union xmm_reg *dst) {
-    const uint8_t amount = src->u8[0];
+    const uint8_t amount = shift_amount(src->qw[0]);
     for (unsigned i = 0; i < 4; i++) {
         if (unlikely(amount > 31))
             dst->u32[i] = ((dst->u32[i] >> 31) & (uint32_t)1) ? 0xffffffff : 0;
@@ -334,17 +340,18 @@ void vec_single_fdiv32(NO_CPU, const float *src, float *dst) { *dst /= *src; }
 void vec_single_fsqrt64(NO_CPU, const double *src, double *dst) { *dst = sqrt(*src); }
 void vec_single_fsqrt32(NO_CPU, const float *src, float *dst) { *dst = sqrtf(*src); }
 
+// If either one is NaN or they're both zero, the result is src
 void vec_single_fmax64(NO_CPU, const double *src, double *dst) {
-    if (*src > *dst || isnan(*src) || isnan(*dst)) *dst = *src;
+    *dst = *dst > *src ? *dst : *src;
 }
 void vec_single_fmin64(NO_CPU, const double *src, double *dst) {
-    if (*src < *dst || isnan(*src) || isnan(*dst)) *dst = *src;
+    *dst = *dst < *src ? *dst : *src;
 }
 void vec_single_fmax32(NO_CPU, const float *src, float *dst) {
-    if (*src > *dst || isnan(*src) || isnan(*dst)) *dst = *src;
+    *dst = *dst > *src ? *dst : *src;
 }
 void vec_single_fmin32(NO_CPU, const float *src, float *dst) {
-    if (*src < *dst || isnan(*src) || isnan(*dst)) *dst = *src;
+    *dst = *dst < *src ? *dst : *src;
 }
 
 void vec_single_ucomi32(struct cpu_state *cpu, const float *src, const float *dst) {
@@ -370,7 +377,7 @@ void vec_single_ucomi64(struct cpu_state *cpu, const double *src, const double *
 }
 
 #define VEC_PACKED_OP(name, op, field, size, n) \
-    void vec_##name##size(NO_CPU, union xmm_reg *src, union xmm_reg *dst) { \
+    void vec_##name##size(NO_CPU, const union xmm_reg *src, union xmm_reg *dst) { \
         for (int i = 0; i < n; ++i) { \
             dst->field[i] op##= src->field[i]; \
         } \
@@ -382,6 +389,29 @@ VEC_PACKED_OP(sub_pd, -, f64, 128, 2)
 VEC_PACKED_OP(sub_ps, -, f32, 128, 4)
 VEC_PACKED_OP(mul_pd, *, f64, 128, 2)
 VEC_PACKED_OP(mul_ps, *, f32, 128, 4)
+VEC_PACKED_OP(div_pd, /, f64, 128, 2)
+VEC_PACKED_OP(div_ps, /, f32, 128, 4)
+
+#define VEC_PACKED_FUNC(name, field, expr) \
+    void vec_##name##128(NO_CPU, const union xmm_reg *src, union xmm_reg *dst) { \
+        for (unsigned i = 0; i < array_size(dst->field); i++) { \
+            __typeof__(dst->field[i]) d = dst->field[i]; \
+            (void) d; \
+            __typeof__(dst->field[i]) s = src->field[i]; \
+            dst->field[i] = expr; \
+        } \
+    }
+VEC_PACKED_FUNC(min_pd, f64, d < s ? d : s)
+VEC_PACKED_FUNC(min_ps, f32, d < s ? d : s)
+VEC_PACKED_FUNC(max_pd, f64, d > s ? d : s)
+VEC_PACKED_FUNC(max_ps, f32, d > s ? d : s)
+VEC_PACKED_FUNC(sqrt_pd, f64, sqrt(s))
+VEC_PACKED_FUNC(sqrt_ps, f32, sqrtf(s))
+// These are allowed to be approximate, but don't have to be
+VEC_PACKED_FUNC(rcp_ps, f32, 1 / s)
+VEC_PACKED_FUNC(rsqrt_ps, f32, 1 / sqrtf(s))
+void vec_single_frcp32(NO_CPU, const float *src, float *dst) { *dst = 1 / *src; }
+void vec_single_frsqrt32(NO_CPU, const float *src, float *dst) { *dst = 1 / sqrtf(*src); }
 
 void vec_fcmp_pd128(NO_CPU, const union xmm_reg *src, union xmm_reg *dst, uint8_t type) {
     for (size_t i = 0; i < array_size(dst->f64); ++i)
@@ -407,8 +437,7 @@ void vec_cvtss2sd32(NO_CPU, const float *src, double *dst) { *dst = *src; }
 
 void vec_cvttsd2si64(NO_CPU, const double *src, int32_t *dst) { *dst = double_to_int32(trunc(*src)); }
 void vec_cvttss2si32(NO_CPU, const float *src, int32_t *dst) { *dst = double_to_int32(trunc(*src)); }
-// TODO use the rounding mode from mxcsr, once we have an mxcsr. Until then this
-// is round to nearest even, the default.
+// rint uses the rounding mode from mxcsr, see vec_ldmxcsr32
 void vec_cvtsd2si64(NO_CPU, const double *src, int32_t *dst) { *dst = double_to_int32(rint(*src)); }
 void vec_cvtss2si32(NO_CPU, const float *src, int32_t *dst) { *dst = double_to_int32(rint(*src)); }
 
@@ -421,6 +450,74 @@ void vec_cvttpd2dq128(NO_CPU, const union xmm_reg *src, union xmm_reg *dst) {
 void vec_cvttps2dq128(NO_CPU, const union xmm_reg *src, union xmm_reg *dst) {
     for (int i = 0; i < 4; i++)
         dst->u32[i] = double_to_int32(trunc(src->f32[i]));
+}
+
+void vec_cvtpd2dq128(NO_CPU, const union xmm_reg *src, union xmm_reg *dst) {
+    for (int i = 0; i < 2; i++)
+        dst->u32[i] = double_to_int32(rint(src->f64[i]));
+    dst->qw[1] = 0;
+}
+void vec_cvtps2dq128(NO_CPU, const union xmm_reg *src, union xmm_reg *dst) {
+    for (int i = 0; i < 4; i++)
+        dst->u32[i] = double_to_int32(rint(src->f32[i]));
+}
+void vec_cvtdq2ps128(NO_CPU, const union xmm_reg *src, union xmm_reg *dst) {
+    for (int i = 0; i < 4; i++)
+        dst->f32[i] = (int32_t) src->u32[i];
+}
+void vec_cvtpd2ps128(NO_CPU, const union xmm_reg *src, union xmm_reg *dst) {
+    for (int i = 0; i < 2; i++)
+        dst->f32[i] = src->f64[i];
+    dst->qw[1] = 0;
+}
+// These widen, so they have to go backwards in case src and dst are the same
+void vec_cvtdq2pd64(NO_CPU, const int32_t *src, union xmm_reg *dst) {
+    for (int i = 1; i >= 0; i--)
+        dst->f64[i] = src[i];
+}
+void vec_cvtps2pd64(NO_CPU, const float *src, union xmm_reg *dst) {
+    for (int i = 1; i >= 0; i--)
+        dst->f64[i] = src[i];
+}
+
+// Conversions between mmx and sse registers
+void vec_cvtpi2ps64(NO_CPU, const union mm_reg *src, union xmm_reg *dst) {
+    for (int i = 0; i < 2; i++)
+        dst->f32[i] = (int32_t) src->dw[i];
+}
+void vec_cvtpi2pd64(NO_CPU, const union mm_reg *src, union xmm_reg *dst) {
+    for (int i = 0; i < 2; i++)
+        dst->f64[i] = (int32_t) src->dw[i];
+}
+void vec_cvtps2pi64(NO_CPU, const float *src, union mm_reg *dst) {
+    for (int i = 0; i < 2; i++)
+        dst->dw[i] = double_to_int32(rint(src[i]));
+}
+void vec_cvttps2pi64(NO_CPU, const float *src, union mm_reg *dst) {
+    for (int i = 0; i < 2; i++)
+        dst->dw[i] = double_to_int32(trunc(src[i]));
+}
+void vec_cvtpd2pi128(NO_CPU, const union xmm_reg *src, union mm_reg *dst) {
+    for (int i = 0; i < 2; i++)
+        dst->dw[i] = double_to_int32(rint(src->f64[i]));
+}
+void vec_cvttpd2pi128(NO_CPU, const union xmm_reg *src, union mm_reg *dst) {
+    for (int i = 0; i < 2; i++)
+        dst->dw[i] = double_to_int32(trunc(src->f64[i]));
+}
+
+// Makes the host use the rounding mode from mxcsr. The rest of mxcsr isn't
+// implemented.
+void vec_set_rounding(struct cpu_state *cpu) {
+    static const int modes[] = {FE_TONEAREST, FE_DOWNWARD, FE_UPWARD, FE_TOWARDZERO};
+    fesetround(modes[(cpu->mxcsr_changed >> 13) & 3]);
+}
+void vec_ldmxcsr32(struct cpu_state *cpu, const uint32_t *src) {
+    cpu->mxcsr_changed = *src ^ MXCSR_DEFAULT;
+    vec_set_rounding(cpu);
+}
+void vec_stmxcsr32(struct cpu_state *cpu, uint32_t *dst) {
+    *dst = cpu->mxcsr_changed ^ MXCSR_DEFAULT;
 }
 
 void vec_unpackl_bw128(NO_CPU, const union xmm_reg *src, union xmm_reg *dst) {
@@ -444,9 +541,9 @@ void vec_unpackl_qdq128(NO_CPU, const union xmm_reg *src, union xmm_reg *dst) {
     dst->qw[1] = src->qw[0];
 }
 void vec_unpackl_ps128(NO_CPU, const union xmm_reg *src, union xmm_reg *dst) {
+    dst->u32[3] = src->u32[1];
     dst->u32[2] = dst->u32[1];
     dst->u32[1] = src->u32[0];
-    dst->u32[3] = src->u32[1];
 }
 void vec_unpackl_pd128(NO_CPU, const union xmm_reg *src, union xmm_reg *dst) {
     dst->f64[1] = src->f64[0];
@@ -484,32 +581,21 @@ void vec_unpackh_pd128(NO_CPU, const union xmm_reg *src, union xmm_reg *dst) {
     dst->f64[1] = src->f64[1];
 }
 
-void vec_packss_w128(NO_CPU, const union xmm_reg *src, union xmm_reg *dst) {
-    dst->u32[0] = (satsw(dst->u16[0]) << 0x00) | (satsw(dst->u16[1]) << 0x08) |
-                  (satsw(dst->u16[2]) << 0x10) | (satsw(dst->u16[3]) << 0x18);
-    dst->u32[1] = (satsw(dst->u16[4]) << 0x00) | (satsw(dst->u16[5]) << 0x08) |
-                  (satsw(dst->u16[6]) << 0x10) | (satsw(dst->u16[7]) << 0x18);
-    dst->u32[2] = (satsw(src->u16[0]) << 0x00) | (satsw(src->u16[1]) << 0x08) |
-                  (satsw(src->u16[2]) << 0x10) | (satsw(src->u16[3]) << 0x18);
-    dst->u32[3] = (satsw(src->u16[4]) << 0x00) | (satsw(src->u16[5]) << 0x08) |
-                  (satsw(src->u16[6]) << 0x10) | (satsw(src->u16[7]) << 0x18);
-}
-void vec_packss_d128(NO_CPU, const union xmm_reg *src, union xmm_reg *dst) {
-    dst->u32[0] = satud(dst->u32[0]) | (satud(dst->u32[1]) << 16);
-    dst->u32[1] = satud(dst->u32[2]) | (satud(dst->u32[3]) << 16);
-    dst->u32[2] = satud(src->u32[0]) | (satud(src->u32[1]) << 16);
-    dst->u32[3] = satud(src->u32[2]) | (satud(src->u32[3]) << 16);
-}
-void vec_packsu_w128(NO_CPU, const union xmm_reg *src, union xmm_reg *dst) {
-    dst->u32[0] = (satub(dst->u16[0]) << 0x00) | (satub(dst->u16[1]) << 0x08) |
-                  (satub(dst->u16[2]) << 0x10) | (satub(dst->u16[3]) << 0x18);
-    dst->u32[1] = (satub(dst->u16[4]) << 0x00) | (satub(dst->u16[5]) << 0x08) |
-                  (satub(dst->u16[6]) << 0x10) | (satub(dst->u16[7]) << 0x18);
-    dst->u32[2] = (satub(src->u16[0]) << 0x00) | (satub(src->u16[1]) << 0x08) |
-                  (satub(src->u16[2]) << 0x10) | (satub(src->u16[3]) << 0x18);
-    dst->u32[3] = (satub(src->u16[4]) << 0x00) | (satub(src->u16[5]) << 0x08) |
-                  (satub(src->u16[6]) << 0x10) | (satub(src->u16[7]) << 0x18);
-}
+// src and dst can be the same register, so these can't write to dst until they're
+// done reading src
+#define VEC_PACK(name, from, to, sat) \
+    void vec_##name##128(NO_CPU, const union xmm_reg *src, union xmm_reg *dst) { \
+        union xmm_reg res; \
+        const unsigned n = array_size(res.from); \
+        for (unsigned i = 0; i < n; i++) { \
+            res.to[i] = sat(dst->from[i]); \
+            res.to[i + n] = sat(src->from[i]); \
+        } \
+        *dst = res; \
+    }
+VEC_PACK(packss_w, u16, u8, satsw)
+VEC_PACK(packss_d, u32, u16, satud)
+VEC_PACK(packsu_w, u16, u8, satub)
 
 void vec_shuffle_lw128(NO_CPU, const union xmm_reg *src, union xmm_reg *dst, uint8_t encoding) {
     union xmm_reg src_copy = *src;
@@ -530,14 +616,18 @@ void vec_shuffle_d128(NO_CPU, const union xmm_reg *src, union xmm_reg *dst, uint
         dst->u32[i] = src_copy.u32[(encoding >> (i*2)) % 4];
 }
 void vec_shuffle_ps128(NO_CPU, const union xmm_reg *src, union xmm_reg *dst, uint8_t encoding) {
-    dst->u32[0] = dst->u32[(encoding >> 0) & 3];
-    dst->u32[1] = dst->u32[(encoding >> 2) & 3];
-    dst->u32[2] = src->u32[(encoding >> 4) & 3];
-    dst->u32[3] = src->u32[(encoding >> 6) & 3];
+    union xmm_reg res;
+    res.u32[0] = dst->u32[(encoding >> 0) & 3];
+    res.u32[1] = dst->u32[(encoding >> 2) & 3];
+    res.u32[2] = src->u32[(encoding >> 4) & 3];
+    res.u32[3] = src->u32[(encoding >> 6) & 3];
+    *dst = res;
 }
 void vec_shuffle_pd128(NO_CPU, const union xmm_reg *src, union xmm_reg *dst, uint8_t encoding) {
-    dst->qw[0] = dst->qw[(encoding >> 0) & 1];
-    dst->qw[1] = src->qw[(encoding >> 1) & 1];
+    union xmm_reg res;
+    res.qw[0] = dst->qw[(encoding >> 0) & 1];
+    res.qw[1] = src->qw[(encoding >> 1) & 1];
+    *dst = res;
 }
 
 void vec_movmask_b128(NO_CPU, const union xmm_reg *src, uint32_t *dst) {
@@ -546,6 +636,12 @@ void vec_movmask_b128(NO_CPU, const union xmm_reg *src, uint32_t *dst) {
         if (src->u8[i] & (1 << 7))
             *dst |= 1 << i;
     }
+}
+void vec_fmovmask_s128(NO_CPU, const union xmm_reg *src, uint32_t *dst) {
+    uint32_t res = 0;
+    for (unsigned i = 0; i < array_size(src->u32); i++)
+        res |= (src->u32[i] >> 31) << i;
+    *dst = res;
 }
 void vec_fmovmask_d128(NO_CPU, const union xmm_reg *src, uint32_t *dst) {
     *dst = 0;

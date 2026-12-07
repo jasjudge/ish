@@ -35,6 +35,10 @@ union vec {
         dst->qw = d.qw; \
     }
 
+static inline uint8_t shift_amount(uint64_t amount) {
+    return amount > 255 ? 255 : amount;
+}
+
 #define _SHIFT(op, size) \
     do { \
         if (unlikely(amount > (size)-1)) { \
@@ -49,7 +53,7 @@ union vec {
 
 #define VEC_MMX_SHIFT(dir, suffix, op, size) \
     void vec_shift##dir##_##suffix##64(NO_CPU, const union mm_reg *src, union mm_reg *dst) { \
-        const uint8_t amount = src->qw; \
+        const uint8_t amount = shift_amount(src->qw); \
         _SHIFT(op, size); \
     } \
     void vec_imm_shift##dir##_##suffix##64(NO_CPU, const uint8_t amount, union mm_reg *dst) { \
@@ -93,7 +97,7 @@ VEC_MMX_SHIFT(l, q, <<, 64)
 
 void vec_shiftrs_w64(NO_CPU, const union mm_reg *src, union mm_reg *dst) {
     union vec d = { .qw = dst->qw };
-    const uint8_t amount = src->qw;
+    const uint8_t amount = shift_amount(src->qw);
     for (unsigned i = 0; i < 4; i++) {
         if (amount > 15)
             d.u16[i] = ((d.u16[i] >> 15) & (uint16_t)1) ? 0xffff : 0;
@@ -104,7 +108,7 @@ void vec_shiftrs_w64(NO_CPU, const union mm_reg *src, union mm_reg *dst) {
 }
 void vec_shiftrs_d64(NO_CPU, const union mm_reg *src, union mm_reg *dst) {
     union vec d = { .qw = dst->qw };
-    const uint8_t amount = src->qw;
+    const uint8_t amount = shift_amount(src->qw);
     for (unsigned i = 0; i < 2; i++) {
         if (amount > 31)
             d.u32[i] = ((d.u32[i] >> 31) & (uint32_t)1) ? 0xffffffff : 0;
@@ -178,3 +182,49 @@ void vec_insert_w64(NO_CPU, const uint32_t *src, union mm_reg *dst, uint8_t inde
     d.u16[index % 4] = (uint16_t)*src;
     dst->qw = d.qw;
 }
+
+void vec_extract_w64(NO_CPU, const union mm_reg *src, uint32_t *dst, uint8_t index) {
+    *dst = (uint16_t) (src->qw >> (index % 4 * 16));
+}
+
+// The rest do the same thing as the sse version with half as much data
+#define VEC_MMX_FROM_SSE(name, sse_name, result) \
+    void vec_##name##64(struct cpu_state *cpu, const union mm_reg *src, union mm_reg *dst) { \
+        union xmm_reg s = {.qw = {src->qw}}, d = {.qw = {dst->qw}}; \
+        vec_##sse_name##128(cpu, &s, &d); \
+        dst->qw = d.qw[result]; \
+    }
+VEC_MMX_FROM_SSE(addus_b, addus_b, 0)
+VEC_MMX_FROM_SSE(addus_w, addus_w, 0)
+VEC_MMX_FROM_SSE(addss_b, addss_b, 0)
+VEC_MMX_FROM_SSE(addss_w, addss_w, 0)
+VEC_MMX_FROM_SSE(subus_b, subus_b, 0)
+VEC_MMX_FROM_SSE(subus_w, subus_w, 0)
+VEC_MMX_FROM_SSE(subss_b, subss_b, 0)
+VEC_MMX_FROM_SSE(subss_w, subss_w, 0)
+VEC_MMX_FROM_SSE(muluu, muluu, 0)
+VEC_MMX_FROM_SSE(madd_d, madd_d, 0)
+VEC_MMX_FROM_SSE(sumabs_w, sumabs_w, 0)
+VEC_MMX_FROM_SSE(avg_b, avg_b, 0)
+VEC_MMX_FROM_SSE(avg_w, avg_w, 0)
+VEC_MMX_FROM_SSE(min_ub, min_ub, 0)
+VEC_MMX_FROM_SSE(max_ub, max_ub, 0)
+VEC_MMX_FROM_SSE(mins_w, mins_w, 0)
+VEC_MMX_FROM_SSE(maxs_w, maxs_w, 0)
+VEC_MMX_FROM_SSE(andn, andn, 0)
+VEC_MMX_FROM_SSE(unpackl_bw, unpackl_bw, 0)
+VEC_MMX_FROM_SSE(unpackl_w, unpackl_w, 0)
+// the high half of the mmx registers is in the middle of the sse registers
+VEC_MMX_FROM_SSE(unpackh_bw, unpackl_bw, 1)
+VEC_MMX_FROM_SSE(unpackh_w, unpackl_w, 1)
+VEC_MMX_FROM_SSE(unpackh_d, unpackl_dq, 1)
+
+#define VEC_MMX_PACK(name) \
+    void vec_##name##64(struct cpu_state *cpu, const union mm_reg *src, union mm_reg *dst) { \
+        union xmm_reg both = {.qw = {dst->qw, src->qw}}; \
+        vec_##name##128(cpu, &both, &both); \
+        dst->qw = both.qw[0]; \
+    }
+VEC_MMX_PACK(packss_w)
+VEC_MMX_PACK(packss_d)
+VEC_MMX_PACK(packsu_w)

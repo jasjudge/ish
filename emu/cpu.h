@@ -32,6 +32,8 @@ union xmm_reg {
 static_assert(sizeof(union xmm_reg) == 16, "xmm_reg size");
 static_assert(sizeof(union mm_reg) == 8, "mm_reg size");
 
+#define MXCSR_DEFAULT 0x1f80
+
 struct cpu_state {
     struct mmu *mmu;
     long cycle;
@@ -121,6 +123,8 @@ struct cpu_state {
 
     union mm_reg mm[8];
     union xmm_reg xmm[8];
+    // mxcsr xor its default value, so that this can start out as 0
+    dword_t mxcsr_changed;
 
     // fpu
     float80 fp[8];

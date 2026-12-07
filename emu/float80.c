@@ -217,6 +217,9 @@ int64_t f80_to_int(float80 f) {
         return INT64_MIN; // also indefinite
     // shift right (reduce precision) until the exponent is 2^63
     f = f80_shift_right(f, bias(63) - f.exp);
+    // only the most negative number uses the top bit
+    if (f.signif >> 63)
+        return INT64_MIN;
     // and the answer should be the significand!
     return !f.sign ? f.signif : -f.signif;
 }

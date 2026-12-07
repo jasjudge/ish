@@ -190,9 +190,44 @@ int_t sys_mprotect(addr_t addr, uint_t len, int_t prot) {
     return err;
 }
 
-dword_t sys_madvise(addr_t UNUSED(addr), dword_t UNUSED(len), dword_t UNUSED(advice)) {
-    // portable applications should not rely on linux's destructive semantics for MADV_DONTNEED.
-    return 0;
+#define MADV_DONTNEED_ 4
+
+dword_t sys_madvise(addr_t addr, dword_t len, dword_t advice) {
+    STRACE("madvise(%#x, %#x, %d)", addr, len, advice);
+    if (PGOFFSET(addr) != 0)
+        return _EINVAL;
+    // The rest are just hints
+    if (advice != MADV_DONTNEED_)
+        return 0;
+
+    // Private anonymous memory turns back into zeroes. Memory allocators use this
+    // to free memory, and some of them don't clear it again.
+    int err = 0;
+    write_wrlock(&current->mem->lock);
+    page_t end = PAGE(addr) + PAGE_ROUND_UP(len);
+    for (page_t page = PAGE(addr); page < end;) {
+        struct pt_entry *entry = mem_pt(current->mem, page);
+        if (entry == NULL) {
+            err = _ENOMEM;
+            page++;
+            continue;
+        }
+        unsigned flags = entry->flags;
+        page_t start = page;
+        do {
+            page++;
+            entry = page < end ? mem_pt(current->mem, page) : NULL;
+        } while (entry != NULL && entry->flags == flags);
+        if (!(flags & P_ANONYMOUS) || (flags & P_SHARED))
+            continue;
+        int map_err = pt_map_nothing(current->mem, start, page - start, flags & ~P_COW);
+        if (map_err < 0) {
+            err = map_err;
+            break;
+        }
+    }
+    write_wrunlock(&current->mem->lock);
+    return err;
 }
 
 dword_t sys_mbind(addr_t UNUSED(addr), dword_t UNUSED(len), int_t UNUSED(mode),

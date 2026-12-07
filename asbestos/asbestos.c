@@ -1,9 +1,11 @@
+#include <fenv.h>
 #define DEFAULT_CHANNEL instr
 #include "debug.h"
 #include "asbestos/asbestos.h"
 #include "asbestos/gen.h"
 #include "asbestos/frame.h"
 #include "emu/cpu.h"
+#include "emu/vec.h"
 #include "emu/interrupt.h"
 #include "util/list.h"
 
@@ -331,7 +333,11 @@ int cpu_run_to_interrupt(struct cpu_state *cpu, struct tlb *tlb) {
     if (cpu->poked_ptr == NULL)
         cpu->poked_ptr = &cpu->_poked;
     tlb_refresh(tlb, cpu->mmu);
+    if (unlikely(cpu->mxcsr_changed != 0))
+        vec_set_rounding(cpu);
     int interrupt = (cpu->tf ? cpu_single_step : cpu_step_to_interrupt)(cpu, tlb);
+    if (unlikely(cpu->mxcsr_changed != 0))
+        fesetround(FE_TONEAREST);
     cpu->trapno = interrupt;
 
     struct asbestos *asbestos = cpu->mmu->asbestos;

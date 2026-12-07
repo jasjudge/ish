@@ -181,7 +181,9 @@ int pt_set_flags(struct mem *mem, page_t start, pages_t pages, int flags) {
     for (page_t page = start; page < start + pages; page++) {
         struct pt_entry *entry = mem_pt(mem, page);
         int old_flags = entry->flags;
-        entry->flags = flags;
+        // Only the protection changes. In particular, losing P_COW would make
+        // writes show up in other processes.
+        entry->flags = (old_flags & ~P_RWX) | flags;
         // The page could have been written to while it wasn't executable, which
         // doesn't necessarily get rid of the compiled blocks in it
         if ((flags & ~old_flags) & P_EXEC)

@@ -128,7 +128,19 @@
     gret 1
     write_bullshit 64, atomic_cmpxchg8b
 
-3:  # All unaligned paths
+3:  # 64-bit integers are only 4-byte aligned on i386, so this is normal
+    save_regs
+    save_c
+    mov x0, _cpu
+    sub x1, _tlb, TLB_entries
+    mov w2, _addr
+    bl NAME(helper_atomic_cmpxchg8b_unaligned)
+    mov w19, w0
+    restore_c
+    cbz w19, 4f
+    load_regs
+    gret 1
+4:
     b segfault_write
 
 

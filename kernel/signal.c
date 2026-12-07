@@ -14,8 +14,8 @@
 int xsave_extra = 0;
 int fxsave_extra = 0;
 static void sigmask_set(sigset_t_ set);
-static void altstack_to_user(struct sighand *sighand, struct stack_t_ *user_stack);
-static bool is_on_altstack(dword_t sp, struct sighand *sighand);
+static void altstack_to_user(struct stack_t_ *user_stack);
+static bool is_on_altstack(dword_t sp);
 
 static int signal_is_blockable(int sig) {
     return sig != SIGKILL_ && sig != SIGSTOP_;
@@ -174,6 +174,45 @@ static void setup_sigcontext(struct sigcontext_ *sc, struct cpu_state *cpu) {
     sc->oldmask = current->blocked & 0xffffffff;
 }
 
+// The handler can use the floating point and vector registers, so they need to be
+// saved and restored like all the others.
+static void setup_fpstate(struct fpstate_ *fp, struct cpu_state *cpu) {
+    *fp = (struct fpstate_) {
+        .cw = cpu->fcw | 0xffff0000,
+        .sw = cpu->fsw | 0xffff0000,
+        .tag = 0xffff0000,
+        .status = cpu->fsw,
+        .mxcsr = cpu->mxcsr_changed ^ MXCSR_DEFAULT,
+    };
+    fp->_fxsr_env[0] = cpu->fcw | (dword_t) cpu->fsw << 16;
+    for (int i = 0; i < 8; i++) {
+        float80 *f = &cpu->fp[(cpu->top + i) % 8];
+        memcpy(&fp->st[i], f, sizeof(fp->st[i]));
+        memcpy(&fp->fxsr_st[i], f, sizeof(fp->st[i]));
+    }
+    memcpy(fp->xmm, cpu->xmm, sizeof(fp->xmm));
+    // These should be the same registers as st, but aren't. Put them where the
+    // 64-bit registers would go.
+    static_assert(sizeof(cpu->mm) <= sizeof(fp->padding), "mm registers fit in fpstate");
+    memcpy(fp->padding, cpu->mm, sizeof(cpu->mm));
+}
+
+static bool restore_fpstate(addr_t addr, struct cpu_state *cpu) {
+    if (addr == 0)
+        return true;
+    struct fpstate_ fp;
+    if (user_get(addr, fp))
+        return false;
+    cpu->fcw = fp._fxsr_env[0] & 0xffff;
+    cpu->fsw = fp._fxsr_env[0] >> 16;
+    cpu->mxcsr_changed = fp.mxcsr ^ MXCSR_DEFAULT;
+    for (int i = 0; i < 8; i++)
+        memcpy(&cpu->fp[(cpu->top + i) % 8], &fp.fxsr_st[i], sizeof(fp.st[i]));
+    memcpy(cpu->xmm, fp.xmm, sizeof(fp.xmm));
+    memcpy(cpu->mm, fp.padding, sizeof(cpu->mm));
+    return true;
+}
+
 static void setup_sigframe(struct siginfo_ *info, struct sigframe_ *frame) {
     frame->restorer = sigreturn_trampoline("__kernel_sigreturn");
     frame->sig = info->sig;
@@ -198,7 +237,7 @@ static void setup_rt_sigframe(struct siginfo_ *info, struct rt_sigframe_ *frame)
     frame->info = *info;
     frame->uc.flags = 0;
     frame->uc.link = 0;
-    altstack_to_user(current->sighand, &frame->uc.stack);
+    altstack_to_user(&frame->uc.stack);
     setup_sigcontext(&frame->uc.mcontext, &current->cpu);
     frame->uc.sigmask = current->blocked;
 
@@ -257,8 +296,8 @@ static void receive_signal(struct sighand *sighand, struct siginfo_ *info) {
     current->cpu.eip = sighand->action[info->sig].handler;
 
     dword_t sp = current->cpu.esp;
-    if (sighand->altstack && !is_on_altstack(sp, sighand)) {
-        sp = sighand->altstack + sighand->altstack_size;
+    if ((action->flags & SA_ONSTACK_) && current->altstack && !is_on_altstack(sp)) {
+        sp = current->altstack + current->altstack_size;
     }
     if (xsave_extra) {
         // do as the kernel does
@@ -268,6 +307,19 @@ static void receive_signal(struct sighand *sighand, struct siginfo_ *info) {
         sp &=~ 0x3f;
         sp -= fxsave_extra;
     }
+    struct fpstate_ fpstate;
+    setup_fpstate(&fpstate, &current->cpu);
+    sp = (sp - sizeof(fpstate)) & ~0xf;
+    addr_t fpstate_addr = sp;
+    if (need_siginfo)
+        frame.rt_sigframe.uc.mcontext.fpstate = fpstate_addr;
+    else
+        frame.sigframe.sc.fpstate = fpstate_addr;
+    // handlers start with the default settings
+    current->cpu.fcw = 0x37f;
+    current->cpu.fsw = 0;
+    current->cpu.mxcsr_changed = 0;
+
     sp -= frame_size;
     // align sp + 4 on a 16-byte boundary because that's what the abi says
     sp = ((sp + 4) & ~0xf) - 4;
@@ -288,7 +340,7 @@ static void receive_signal(struct sighand *sighand, struct siginfo_ *info) {
     }
 
     // install frame
-    if (user_write(sp, &frame, frame_size)) {
+    if (user_write(sp, &frame, frame_size) || user_put(fpstate_addr, fpstate)) {
         printk("failed to install frame for %d at %#x\n", info->sig, sp);
         deliver_signal(current, SIGSEGV_, SIGINFO_NIL);
     }
@@ -395,6 +447,7 @@ static void restore_sigcontext(struct sigcontext_ *context, struct cpu_state *cp
     // Use AC, RF, OF, DF, TF, SF, ZF, AF, PF, CF
 #define USE_FLAGS 0b1010000110111010101
     cpu->eflags = (context->flags & USE_FLAGS) | (cpu->eflags & ~USE_FLAGS);
+    expand_flags(cpu);
 }
 
 dword_t sys_rt_sigreturn(void) {
@@ -405,14 +458,18 @@ dword_t sys_rt_sigreturn(void) {
         deliver_signal(current, SIGSEGV_, SIGINFO_NIL);
         return _EFAULT;
     }
+    if (!restore_fpstate(frame.uc.mcontext.fpstate, cpu)) {
+        deliver_signal(current, SIGSEGV_, SIGINFO_NIL);
+        return _EFAULT;
+    }
     restore_sigcontext(&frame.uc.mcontext, cpu);
 
     lock(&current->sighand->lock);
     // FIXME this duplicates logic from sys_sigaltstack
-    if (!is_on_altstack(cpu->esp, current->sighand) &&
+    if (!is_on_altstack(cpu->esp) &&
             frame.uc.stack.size >= MINSIGSTKSZ_) {
-        current->sighand->altstack = frame.uc.stack.stack;
-        current->sighand->altstack_size = frame.uc.stack.size;
+        current->altstack = frame.uc.stack.stack;
+        current->altstack_size = frame.uc.stack.size;
     }
     sigmask_set(frame.uc.sigmask);
     unlock(&current->sighand->lock);
@@ -424,6 +481,10 @@ dword_t sys_sigreturn(void) {
     struct sigframe_ frame;
     // esp points past the first two fields of the frame
     if (user_get(cpu->esp - offsetof(struct sigframe_, sc), frame)) {
+        deliver_signal(current, SIGSEGV_, SIGINFO_NIL);
+        return _EFAULT;
+    }
+    if (!restore_fpstate(frame.sc.fpstate, cpu)) {
         deliver_signal(current, SIGSEGV_, SIGINFO_NIL);
         return _EFAULT;
     }
@@ -479,7 +540,7 @@ static int do_sigaction(int sig, const struct sigaction_ *action, struct sigacti
 dword_t sys_rt_sigaction(dword_t signum, addr_t action_addr, addr_t oldaction_addr, dword_t sigset_size) {
     if (sigset_size != sizeof(sigset_t_))
         return _EINVAL;
-    struct sigaction_ action, oldaction;
+    struct sigaction_ action = {}, oldaction;
     if (action_addr != 0)
         if (user_get(action_addr, action))
             return _EFAULT;
@@ -568,17 +629,17 @@ int_t sys_rt_sigpending(addr_t set_addr) {
     return 0;
 }
 
-static bool is_on_altstack(dword_t sp, struct sighand *sighand) {
-    return sp > sighand->altstack && sp <= sighand->altstack + sighand->altstack_size;
+static bool is_on_altstack(dword_t sp) {
+    return sp > current->altstack && sp <= current->altstack + current->altstack_size;
 }
 
-static void altstack_to_user(struct sighand *sighand, struct stack_t_ *user_stack) {
-    user_stack->stack = sighand->altstack;
-    user_stack->size = sighand->altstack_size;
+static void altstack_to_user(struct stack_t_ *user_stack) {
+    user_stack->stack = current->altstack;
+    user_stack->size = current->altstack_size;
     user_stack->flags = 0;
-    if (sighand->altstack == 0)
+    if (current->altstack == 0)
         user_stack->flags |= SS_DISABLE_;
-    if (is_on_altstack(current->cpu.esp, sighand))
+    if (is_on_altstack(current->cpu.esp))
         user_stack->flags |= SS_ONSTACK_;
 }
 
@@ -588,14 +649,14 @@ dword_t sys_sigaltstack(addr_t ss_addr, addr_t old_ss_addr) {
     lock(&sighand->lock);
     if (old_ss_addr != 0) {
         struct stack_t_ old_ss;
-        altstack_to_user(sighand, &old_ss);
+        altstack_to_user(&old_ss);
         if (user_put(old_ss_addr, old_ss)) {
             unlock(&sighand->lock);
             return _EFAULT;
         }
     }
     if (ss_addr != 0) {
-        if (is_on_altstack(current->cpu.esp, sighand)) {
+        if (is_on_altstack(current->cpu.esp)) {
             unlock(&sighand->lock);
             return _EPERM;
         }
@@ -605,12 +666,14 @@ dword_t sys_sigaltstack(addr_t ss_addr, addr_t old_ss_addr) {
             return _EFAULT;
         }
         if (ss.flags & SS_DISABLE_) {
-            sighand->altstack = 0;
+            current->altstack = 0;
         } else {
-            if (ss.size < MINSIGSTKSZ_)
+            if (ss.size < MINSIGSTKSZ_) {
+                unlock(&sighand->lock);
                 return _ENOMEM;
-            sighand->altstack = ss.stack;
-            sighand->altstack_size = ss.size;
+            }
+            current->altstack = ss.stack;
+            current->altstack_size = ss.size;
         }
     }
     unlock(&sighand->lock);

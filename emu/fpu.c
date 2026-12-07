@@ -380,3 +380,8 @@ void fpu_restore32(struct cpu_state *cpu, struct fpu_state32 *state) {
 void fpu_clex(struct cpu_state *cpu) {
     cpu->pe = cpu->ue = cpu->oe = cpu->ze = cpu->de = cpu->ie = cpu->es = cpu->sf = cpu->b = 0;
 }
+
+void fpu_init(struct cpu_state *cpu) {
+    cpu->fcw = 0x37f;
+    cpu->fsw = 0;
+}

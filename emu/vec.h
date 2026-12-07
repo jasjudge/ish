@@ -97,12 +97,12 @@ void vec_mull128(NO_CPU, const union xmm_reg *src, union xmm_reg *dst);
 void vec_madd_d128(NO_CPU, union xmm_reg *src, union xmm_reg *dst);
 void vec_sumabs_w128(NO_CPU, union xmm_reg *src, union xmm_reg *dst);
 
-void vec_add_pd128(NO_CPU, union xmm_reg *src, union xmm_reg *dst);
-void vec_add_ps128(NO_CPU, union xmm_reg *src, union xmm_reg *dst);
-void vec_sub_pd128(NO_CPU, union xmm_reg *src, union xmm_reg *dst);
-void vec_sub_ps128(NO_CPU, union xmm_reg *src, union xmm_reg *dst);
-void vec_mul_pd128(NO_CPU, union xmm_reg *src, union xmm_reg *dst);
-void vec_mul_ps128(NO_CPU, union xmm_reg *src, union xmm_reg *dst);
+void vec_add_pd128(NO_CPU, const union xmm_reg *src, union xmm_reg *dst);
+void vec_add_ps128(NO_CPU, const union xmm_reg *src, union xmm_reg *dst);
+void vec_sub_pd128(NO_CPU, const union xmm_reg *src, union xmm_reg *dst);
+void vec_sub_ps128(NO_CPU, const union xmm_reg *src, union xmm_reg *dst);
+void vec_mul_pd128(NO_CPU, const union xmm_reg *src, union xmm_reg *dst);
+void vec_mul_ps128(NO_CPU, const union xmm_reg *src, union xmm_reg *dst);
 
 void vec_or_dq128(NO_CPU, const union xmm_reg *src, union xmm_reg *dst);
 void vec_xor_dq128(NO_CPU, const union xmm_reg *src, union xmm_reg *dst);
@@ -211,5 +211,63 @@ void vec_extract_w128(NO_CPU, const union xmm_reg *src, uint32_t *dst, uint8_t i
 
 void vec_avg_b128(NO_CPU, const union xmm_reg *src, union xmm_reg *dst);
 void vec_avg_w128(NO_CPU, const union xmm_reg *src, union xmm_reg *dst);
+
+void vec_div_pd128(NO_CPU, const union xmm_reg *src, union xmm_reg *dst);
+void vec_div_ps128(NO_CPU, const union xmm_reg *src, union xmm_reg *dst);
+void vec_min_pd128(NO_CPU, const union xmm_reg *src, union xmm_reg *dst);
+void vec_min_ps128(NO_CPU, const union xmm_reg *src, union xmm_reg *dst);
+void vec_max_pd128(NO_CPU, const union xmm_reg *src, union xmm_reg *dst);
+void vec_max_ps128(NO_CPU, const union xmm_reg *src, union xmm_reg *dst);
+void vec_sqrt_pd128(NO_CPU, const union xmm_reg *src, union xmm_reg *dst);
+void vec_sqrt_ps128(NO_CPU, const union xmm_reg *src, union xmm_reg *dst);
+void vec_rcp_ps128(NO_CPU, const union xmm_reg *src, union xmm_reg *dst);
+void vec_rsqrt_ps128(NO_CPU, const union xmm_reg *src, union xmm_reg *dst);
+void vec_cvtpd2dq128(NO_CPU, const union xmm_reg *src, union xmm_reg *dst);
+void vec_cvtps2dq128(NO_CPU, const union xmm_reg *src, union xmm_reg *dst);
+void vec_cvtdq2ps128(NO_CPU, const union xmm_reg *src, union xmm_reg *dst);
+void vec_cvtpd2ps128(NO_CPU, const union xmm_reg *src, union xmm_reg *dst);
+void vec_single_frcp32(NO_CPU, const float *src, float *dst);
+void vec_single_frsqrt32(NO_CPU, const float *src, float *dst);
+void vec_cvtdq2pd64(NO_CPU, const int32_t *src, union xmm_reg *dst);
+void vec_cvtps2pd64(NO_CPU, const float *src, union xmm_reg *dst);
+void vec_cvtpi2ps64(NO_CPU, const union mm_reg *src, union xmm_reg *dst);
+void vec_cvtpi2pd64(NO_CPU, const union mm_reg *src, union xmm_reg *dst);
+void vec_cvtps2pi64(NO_CPU, const float *src, union mm_reg *dst);
+void vec_cvttps2pi64(NO_CPU, const float *src, union mm_reg *dst);
+void vec_cvtpd2pi128(NO_CPU, const union xmm_reg *src, union mm_reg *dst);
+void vec_cvttpd2pi128(NO_CPU, const union xmm_reg *src, union mm_reg *dst);
+void vec_fmovmask_s128(NO_CPU, const union xmm_reg *src, uint32_t *dst);
+void vec_extract_w64(NO_CPU, const union mm_reg *src, uint32_t *dst, uint8_t index);
+
+void vec_set_rounding(struct cpu_state *cpu);
+void vec_ldmxcsr32(struct cpu_state *cpu, const uint32_t *src);
+void vec_stmxcsr32(struct cpu_state *cpu, uint32_t *dst);
+
+void vec_addus_b64(NO_CPU, const union mm_reg *src, union mm_reg *dst);
+void vec_addus_w64(NO_CPU, const union mm_reg *src, union mm_reg *dst);
+void vec_addss_b64(NO_CPU, const union mm_reg *src, union mm_reg *dst);
+void vec_addss_w64(NO_CPU, const union mm_reg *src, union mm_reg *dst);
+void vec_subus_b64(NO_CPU, const union mm_reg *src, union mm_reg *dst);
+void vec_subus_w64(NO_CPU, const union mm_reg *src, union mm_reg *dst);
+void vec_subss_b64(NO_CPU, const union mm_reg *src, union mm_reg *dst);
+void vec_subss_w64(NO_CPU, const union mm_reg *src, union mm_reg *dst);
+void vec_muluu64(NO_CPU, const union mm_reg *src, union mm_reg *dst);
+void vec_madd_d64(NO_CPU, const union mm_reg *src, union mm_reg *dst);
+void vec_sumabs_w64(NO_CPU, const union mm_reg *src, union mm_reg *dst);
+void vec_avg_b64(NO_CPU, const union mm_reg *src, union mm_reg *dst);
+void vec_avg_w64(NO_CPU, const union mm_reg *src, union mm_reg *dst);
+void vec_min_ub64(NO_CPU, const union mm_reg *src, union mm_reg *dst);
+void vec_max_ub64(NO_CPU, const union mm_reg *src, union mm_reg *dst);
+void vec_mins_w64(NO_CPU, const union mm_reg *src, union mm_reg *dst);
+void vec_maxs_w64(NO_CPU, const union mm_reg *src, union mm_reg *dst);
+void vec_andn64(NO_CPU, const union mm_reg *src, union mm_reg *dst);
+void vec_unpackl_bw64(NO_CPU, const union mm_reg *src, union mm_reg *dst);
+void vec_unpackl_w64(NO_CPU, const union mm_reg *src, union mm_reg *dst);
+void vec_unpackh_bw64(NO_CPU, const union mm_reg *src, union mm_reg *dst);
+void vec_unpackh_w64(NO_CPU, const union mm_reg *src, union mm_reg *dst);
+void vec_unpackh_d64(NO_CPU, const union mm_reg *src, union mm_reg *dst);
+void vec_packss_w64(NO_CPU, const union mm_reg *src, union mm_reg *dst);
+void vec_packss_d64(NO_CPU, const union mm_reg *src, union mm_reg *dst);
+void vec_packsu_w64(NO_CPU, const union mm_reg *src, union mm_reg *dst);
 
 #endif

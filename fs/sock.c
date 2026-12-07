@@ -526,11 +526,16 @@ int_t sys_socketpair(dword_t domain, dword_t type, dword_t protocol, addr_t sock
     if (real_domain < 0)
         return _EINVAL;
     int real_type = sock_type_to_real(type, protocol);
+    // Darwin doesn't have these for unix sockets. Stream sockets are the closest thing
+    // that can tell when the other end is closed, which programs depend on. The
+    // difference is that messages can get merged if they aren't read right away.
+    if (domain == AF_LOCAL_ && (type & 0xff) == SOCK_SEQPACKET_)
+        real_type = SOCK_STREAM;
     if (real_type < 0)
         return _EINVAL;
 
     int sockets[2];
-    int err = socketpair(domain, type, protocol, sockets);
+    int err = socketpair(real_domain, real_type, protocol, sockets);
     if (err < 0)
         return errno_map();
 

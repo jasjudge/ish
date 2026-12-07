@@ -46,6 +46,9 @@ struct task {
     // private
     sigset_t_ saved_mask;
     bool has_saved_mask;
+    // the stack to run signal handlers on, only used by this thread
+    addr_t altstack;
+    dword_t altstack_size;
 
     struct {
         // Locks all ptrace-related things

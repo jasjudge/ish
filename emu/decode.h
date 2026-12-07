@@ -186,7 +186,16 @@ restart:
                 case 0xad: TRACEI("shrd cl, reg, modrm");
                            READMODRM; SHRD(reg_c, modrm_reg, modrm_val,oz); break;
 
-                case 0xae: TRACEI("fence"); READMODRM; break;
+                case 0xae:
+                           READMODRM;
+                           if (modrm.type != modrm_reg && modrm.opcode == 2) {
+                               TRACEI("ldmxcsr mem"); h_read(vec_ldmxcsr, 32);
+                           } else if (modrm.type != modrm_reg && modrm.opcode == 3) {
+                               TRACEI("stmxcsr mem"); h_write(vec_stmxcsr, 32);
+                           } else {
+                               TRACEI("fence");
+                           }
+                           break;
 
                 case 0xaf: TRACEI("imul modrm, reg");
                            READMODRM; IMUL2(modrm_val, modrm_reg,oz); break;
@@ -234,6 +243,8 @@ restart:
                            READMODRM; XADD(modrm_reg, modrm_val,8); break;
                 case 0xc1: TRACEI("xadd reg, modrm");
                            READMODRM; XADD(modrm_reg, modrm_val,oz); break;
+                case 0xc3: TRACEI("movnti reg, modrm");
+                           READMODRM_MEM; MOV(modrm_reg, modrm_val,oz); break;
 #if OP_SIZE == 16
                 case 0xc2: TRACEI("cmppd xmm:modrm, xmm, imm8");
                            READMODRM; READIMM8; V_OP_IMM(fcmp_pd, xmm_modrm_val, xmm_modrm_reg,128); break;
@@ -290,6 +301,14 @@ restart:
                 case 0x2f: TRACEI("comisd xmm, xmm:modrm");
                            READMODRM; V_OP(single_ucomi, xmm_modrm_val, xmm_modrm_reg,64); break;
 
+                case 0x2a: TRACEI("cvtpi2pd mm:modrm, xmm");
+                           READMODRM; V_OP(cvtpi2pd, mm_modrm_val, xmm_modrm_reg,64); break;
+                case 0x2b: TRACEI("movntpd xmm, mem");
+                           READMODRM_MEM; VMOV(xmm_modrm_reg, xmm_modrm_val,128); break;
+                case 0x2c: TRACEI("cvttpd2pi xmm:modrm, mm");
+                           READMODRM; V_OP(cvttpd2pi, xmm_modrm_val, mm_modrm_reg,128); break;
+                case 0x2d: TRACEI("cvtpd2pi xmm:modrm, mm");
+                           READMODRM; V_OP(cvtpd2pi, xmm_modrm_val, mm_modrm_reg,128); break;
                 case 0x50: TRACEI("movmskpd xmm:modrm, reg");
                            READMODRM; V_OP(fmovmask_d, xmm_modrm_val, modrm_reg,128); break;
 
@@ -305,6 +324,18 @@ restart:
                            READMODRM; V_OP(add_pd, xmm_modrm_val, xmm_modrm_reg,128); break;
                 case 0x59: TRACEI("mulpd xmm:modrm, xmm");
                            READMODRM; V_OP(mul_pd, xmm_modrm_val, xmm_modrm_reg,128); break;
+                case 0x51: TRACEI("sqrtpd xmm:modrm, xmm");
+                           READMODRM; V_OP(sqrt_pd, xmm_modrm_val, xmm_modrm_reg,128); break;
+                case 0x5a: TRACEI("cvtpd2ps xmm:modrm, xmm");
+                           READMODRM; V_OP(cvtpd2ps, xmm_modrm_val, xmm_modrm_reg,128); break;
+                case 0x5b: TRACEI("cvtps2dq xmm:modrm, xmm");
+                           READMODRM; V_OP(cvtps2dq, xmm_modrm_val, xmm_modrm_reg,128); break;
+                case 0x5d: TRACEI("minpd xmm:modrm, xmm");
+                           READMODRM; V_OP(min_pd, xmm_modrm_val, xmm_modrm_reg,128); break;
+                case 0x5e: TRACEI("divpd xmm:modrm, xmm");
+                           READMODRM; V_OP(div_pd, xmm_modrm_val, xmm_modrm_reg,128); break;
+                case 0x5f: TRACEI("maxpd xmm:modrm, xmm");
+                           READMODRM; V_OP(max_pd, xmm_modrm_val, xmm_modrm_reg,128); break;
                 case 0x5c: TRACEI("subpd xmm:modrm, xmm");
                            READMODRM; V_OP(sub_pd, xmm_modrm_val, xmm_modrm_reg,128); break;
                 case 0x60: TRACEI("punpcklbw xmm:modrm, xmm");
@@ -534,9 +565,89 @@ restart:
                            READMODRM; V_OP(add_ps, xmm_modrm_val, xmm_modrm_reg,128); break;
                 case 0x59: TRACEI("mulps xmm:modrm, xmm");
                            READMODRM; V_OP(mul_ps, xmm_modrm_val, xmm_modrm_reg,128); break;
+                case 0x2a: TRACEI("cvtpi2ps mm:modrm, xmm");
+                           READMODRM; V_OP(cvtpi2ps, mm_modrm_val, xmm_modrm_reg,64); break;
+                case 0x2b: TRACEI("movntps xmm, mem");
+                           READMODRM_MEM; VMOV(xmm_modrm_reg, xmm_modrm_val,128); break;
+                case 0x2c: TRACEI("cvttps2pi xmm:modrm, mm");
+                           READMODRM; V_OP(cvttps2pi, xmm_modrm_val, mm_modrm_reg,64); break;
+                case 0x2d: TRACEI("cvtps2pi xmm:modrm, mm");
+                           READMODRM; V_OP(cvtps2pi, xmm_modrm_val, mm_modrm_reg,64); break;
+                case 0x50: TRACEI("movmskps xmm:modrm, reg");
+                           READMODRM_NOMEM; V_OP(fmovmask_s, xmm_modrm_val, modrm_reg,128); break;
+                case 0x51: TRACEI("sqrtps xmm:modrm, xmm");
+                           READMODRM; V_OP(sqrt_ps, xmm_modrm_val, xmm_modrm_reg,128); break;
+                case 0x52: TRACEI("rsqrtps xmm:modrm, xmm");
+                           READMODRM; V_OP(rsqrt_ps, xmm_modrm_val, xmm_modrm_reg,128); break;
+                case 0x53: TRACEI("rcpps xmm:modrm, xmm");
+                           READMODRM; V_OP(rcp_ps, xmm_modrm_val, xmm_modrm_reg,128); break;
+                case 0x5a: TRACEI("cvtps2pd xmm:modrm, xmm");
+                           READMODRM; V_OP(cvtps2pd, xmm_modrm_val, xmm_modrm_reg,64); break;
+                case 0x5b: TRACEI("cvtdq2ps xmm:modrm, xmm");
+                           READMODRM; V_OP(cvtdq2ps, xmm_modrm_val, xmm_modrm_reg,128); break;
+                case 0x5d: TRACEI("minps xmm:modrm, xmm");
+                           READMODRM; V_OP(min_ps, xmm_modrm_val, xmm_modrm_reg,128); break;
+                case 0x5e: TRACEI("divps xmm:modrm, xmm");
+                           READMODRM; V_OP(div_ps, xmm_modrm_val, xmm_modrm_reg,128); break;
+                case 0x5f: TRACEI("maxps xmm:modrm, xmm");
+                           READMODRM; V_OP(max_ps, xmm_modrm_val, xmm_modrm_reg,128); break;
                 case 0x5c: TRACEI("subps xmm:modrm, xmm");
                            READMODRM; V_OP(sub_ps, xmm_modrm_val, xmm_modrm_reg,128); break;
 
+                case 0x60: TRACEI("punpcklbw mm:modrm, mm");
+                           READMODRM; V_OP(unpackl_bw, mm_modrm_val, mm_modrm_reg,64); break;
+                case 0x61: TRACEI("punpcklwd mm:modrm, mm");
+                           READMODRM; V_OP(unpackl_w, mm_modrm_val, mm_modrm_reg,64); break;
+                case 0x63: TRACEI("packsswb mm:modrm, mm");
+                           READMODRM; V_OP(packss_w, mm_modrm_val, mm_modrm_reg,64); break;
+                case 0x67: TRACEI("packuswb mm:modrm, mm");
+                           READMODRM; V_OP(packsu_w, mm_modrm_val, mm_modrm_reg,64); break;
+                case 0x68: TRACEI("punpckhbw mm:modrm, mm");
+                           READMODRM; V_OP(unpackh_bw, mm_modrm_val, mm_modrm_reg,64); break;
+                case 0x69: TRACEI("punpckhwd mm:modrm, mm");
+                           READMODRM; V_OP(unpackh_w, mm_modrm_val, mm_modrm_reg,64); break;
+                case 0x6a: TRACEI("punpckhdq mm:modrm, mm");
+                           READMODRM; V_OP(unpackh_d, mm_modrm_val, mm_modrm_reg,64); break;
+                case 0x6b: TRACEI("packssdw mm:modrm, mm");
+                           READMODRM; V_OP(packss_d, mm_modrm_val, mm_modrm_reg,64); break;
+                case 0xd8: TRACEI("psubusb mm:modrm, mm");
+                           READMODRM; V_OP(subus_b, mm_modrm_val, mm_modrm_reg,64); break;
+                case 0xd9: TRACEI("psubusw mm:modrm, mm");
+                           READMODRM; V_OP(subus_w, mm_modrm_val, mm_modrm_reg,64); break;
+                case 0xda: TRACEI("pminub mm:modrm, mm");
+                           READMODRM; V_OP(min_ub, mm_modrm_val, mm_modrm_reg,64); break;
+                case 0xdc: TRACEI("paddusb mm:modrm, mm");
+                           READMODRM; V_OP(addus_b, mm_modrm_val, mm_modrm_reg,64); break;
+                case 0xdd: TRACEI("paddusw mm:modrm, mm");
+                           READMODRM; V_OP(addus_w, mm_modrm_val, mm_modrm_reg,64); break;
+                case 0xde: TRACEI("pmaxub mm:modrm, mm");
+                           READMODRM; V_OP(max_ub, mm_modrm_val, mm_modrm_reg,64); break;
+                case 0xdf: TRACEI("pandn mm:modrm, mm");
+                           READMODRM; V_OP(andn, mm_modrm_val, mm_modrm_reg,64); break;
+                case 0xe0: TRACEI("pavgb mm:modrm, mm");
+                           READMODRM; V_OP(avg_b, mm_modrm_val, mm_modrm_reg,64); break;
+                case 0xe3: TRACEI("pavgw mm:modrm, mm");
+                           READMODRM; V_OP(avg_w, mm_modrm_val, mm_modrm_reg,64); break;
+                case 0xe4: TRACEI("pmulhuw mm:modrm, mm");
+                           READMODRM; V_OP(muluu, mm_modrm_val, mm_modrm_reg,64); break;
+                case 0xe8: TRACEI("psubsb mm:modrm, mm");
+                           READMODRM; V_OP(subss_b, mm_modrm_val, mm_modrm_reg,64); break;
+                case 0xe9: TRACEI("psubsw mm:modrm, mm");
+                           READMODRM; V_OP(subss_w, mm_modrm_val, mm_modrm_reg,64); break;
+                case 0xea: TRACEI("pminsw mm:modrm, mm");
+                           READMODRM; V_OP(mins_w, mm_modrm_val, mm_modrm_reg,64); break;
+                case 0xec: TRACEI("paddsb mm:modrm, mm");
+                           READMODRM; V_OP(addss_b, mm_modrm_val, mm_modrm_reg,64); break;
+                case 0xed: TRACEI("paddsw mm:modrm, mm");
+                           READMODRM; V_OP(addss_w, mm_modrm_val, mm_modrm_reg,64); break;
+                case 0xee: TRACEI("pmaxsw mm:modrm, mm");
+                           READMODRM; V_OP(maxs_w, mm_modrm_val, mm_modrm_reg,64); break;
+                case 0xf5: TRACEI("pmaddwd mm:modrm, mm");
+                           READMODRM; V_OP(madd_d, mm_modrm_val, mm_modrm_reg,64); break;
+                case 0xf6: TRACEI("psadbw mm:modrm, mm");
+                           READMODRM; V_OP(sumabs_w, mm_modrm_val, mm_modrm_reg,64); break;
+                case 0xc5: TRACEI("pextrw mm, reg, imm8");
+                           READMODRM_NOMEM; READIMM8; V_OP_IMM(extract_w, mm_modrm_val, modrm_reg,64); break;
                 case 0x62: TRACEI("punpckldq mm:modrm, mm");
                            READMODRM; V_OP(unpackl_dq, mm_modrm_val, mm_modrm_reg,64); break;
                 case 0x64: TRACEI("pcmpgtb mm:modrm, mm");
@@ -1103,6 +1214,7 @@ restart:
                     case 0xd976: TRACE("fsin"); FSIN(); break;
                     case 0xd977: TRACE("fcos"); FCOS(); break;
                     case 0xdb42: TRACE("fnclex"); FCLEX(); break;
+                    case 0xdb43: TRACE("fninit"); FINIT(); break;
                     case 0xde31: TRACE("fcompp"); FCOM(); FPOP; FPOP; break;
                     case 0xdf40: TRACE("fnstsw ax"); FSTSW(reg_a); break;
                     default: TRACE("undefined"); UNDEFINED;
@@ -1254,6 +1366,10 @@ restart:
                         case 0x5a: TRACEI("cvtsd2ss xmm:modrm, xmm");
                                    READMODRM; V_OP(cvtsd2ss, xmm_modrm_val, xmm_modrm_reg,64); break;
 
+                        case 0xd6: TRACEI("movdq2q xmm, mm");
+                                   READMODRM_NOMEM; V_OP(zero64_copy, xmm_modrm_val, mm_modrm_reg,64); break;
+                        case 0xe6: TRACEI("cvtpd2dq xmm:modrm, xmm");
+                                   READMODRM; V_OP(cvtpd2dq, xmm_modrm_val, xmm_modrm_reg,128); break;
                         case 0x51: TRACEI("sqrtsd xmm:modrm, xmm");
                                    READMODRM; V_OP(single_fsqrt, xmm_modrm_val, xmm_modrm_reg,64); break;
                         case 0x58: TRACEI("addsd xmm:modrm, xmm");
@@ -1318,6 +1434,14 @@ restart:
                                    READMODRM; V_OP(cvttss2si, xmm_modrm_val, modrm_reg,32); break;
                         case 0x2d: TRACEI("cvtss2si reg, xmm:modrm");
                                    READMODRM; V_OP(cvtss2si, xmm_modrm_val, modrm_reg,32); break;
+                        case 0x52: TRACEI("rsqrtss xmm:modrm, xmm");
+                                   READMODRM; V_OP(single_frsqrt, xmm_modrm_val, xmm_modrm_reg,32); break;
+                        case 0x53: TRACEI("rcpss xmm:modrm, xmm");
+                                   READMODRM; V_OP(single_frcp, xmm_modrm_val, xmm_modrm_reg,32); break;
+                        case 0xd6: TRACEI("movq2dq mm, xmm");
+                                   READMODRM_NOMEM; V_OP(zero128_copy, mm_modrm_val, xmm_modrm_reg,64); break;
+                        case 0xe6: TRACEI("cvtdq2pd xmm:modrm, xmm");
+                                   READMODRM; V_OP(cvtdq2pd, xmm_modrm_val, xmm_modrm_reg,64); break;
                         case 0x51: TRACEI("sqrtss xmm:modrm, xmm");
                                    READMODRM; V_OP(single_fsqrt, xmm_modrm_val, xmm_modrm_reg,32); break;
                         case 0x5a: TRACEI("cvtss2sd xmm:modrm, xmm");

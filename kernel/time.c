@@ -17,7 +17,11 @@ static int clockid_to_real(uint_t clock, clockid_t *real) {
         case CLOCK_REALTIME_:
         case CLOCK_REALTIME_COARSE_:
             *real = CLOCK_REALTIME; break;
-        case CLOCK_MONOTONIC_: *real = CLOCK_MONOTONIC; break;
+        case CLOCK_MONOTONIC_:
+        case CLOCK_MONOTONIC_RAW_:
+        case CLOCK_MONOTONIC_COARSE_:
+        case CLOCK_BOOTTIME_:
+            *real = CLOCK_MONOTONIC; break;
         default: return _EINVAL;
     }
     return 0;
@@ -198,6 +202,39 @@ dword_t sys_nanosleep(addr_t req_addr, addr_t rem_addr) {
         rem_ts.nsec = rem.tv_nsec;
         if (user_put(rem_addr, rem_ts))
             return _EFAULT;
+    }
+    return 0;
+}
+
+#define TIMER_ABSTIME_ (1 << 0)
+
+int_t sys_clock_nanosleep(dword_t clock, int_t flags, addr_t req_addr, addr_t rem_addr) {
+    STRACE("clock_nanosleep(%d, %d, %#x, %#x)", clock, flags, req_addr, rem_addr);
+    clockid_t real_clock;
+    if (clockid_to_real(clock, &real_clock))
+        return _EINVAL;
+    struct timespec_ req_ts;
+    if (user_get(req_addr, req_ts))
+        return _EFAULT;
+    if ((int32_t) req_ts.sec < 0 || req_ts.nsec >= 1000000000)
+        return _EINVAL;
+    struct timespec req = {.tv_sec = req_ts.sec, .tv_nsec = req_ts.nsec};
+    if (flags & TIMER_ABSTIME_) {
+        struct timespec now;
+        clock_gettime(real_clock, &now);
+        req = timespec_subtract(req, now);
+        if (req.tv_sec < 0)
+            return 0;
+    }
+    struct timespec rem;
+    if (nanosleep(&req, &rem) < 0) {
+        int err = errno_map();
+        if (!(flags & TIMER_ABSTIME_) && rem_addr != 0) {
+            struct timespec_ rem_ts = {.sec = rem.tv_sec, .nsec = rem.tv_nsec};
+            if (user_put(rem_addr, rem_ts))
+                return _EFAULT;
+        }
+        return err;
     }
     return 0;
 }

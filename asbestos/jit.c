@@ -55,6 +55,43 @@ static const void *find_precompiled(struct run_key key) {
     return NULL;
 }
 
+// The generated code has the layout of these structs in it. Having this in the key
+// means that after changing them, precompiled code from before isn't used anymore,
+// until you run tools/precompile.py again. Change the version if something else
+// changes that the code depends on, such as what gen_op_native generates.
+#define CODE_VERSION 1
+static uint64_t code_layout(void) {
+    const size_t layout[] = {
+        CODE_VERSION,
+        offsetof(struct cpu_state, cf),
+        offsetof(struct cpu_state, eflags),
+        offsetof(struct cpu_state, flags_res),
+        offsetof(struct cpu_state, of),
+        offsetof(struct cpu_state, op1),
+        offsetof(struct cpu_state, op2),
+        offsetof(struct cpu_state, poked_ptr),
+        offsetof(struct cpu_state, res),
+        offsetof(struct cpu_state, tls_ptr),
+        sizeof(struct cpu_state),
+        offsetof(struct fiber_frame, value_addr),
+        offsetof(struct fiber_frame, value),
+        offsetof(struct fiber_frame, last_block),
+        offsetof(struct fiber_block, code),
+        offsetof(struct tlb, segfault_addr),
+        offsetof(struct tlb, dirty_page),
+        offsetof(struct tlb, entries),
+        sizeof(struct tlb_entry),
+        offsetof(struct tlb_entry, page),
+        offsetof(struct tlb_entry, page_if_writable),
+        offsetof(struct tlb_entry, data_minus_addr),
+        TLB_BITS,
+    };
+    uint64_t hash = 0;
+    for (size_t i = 0; i < array_size(layout); i++)
+        hash = (hash ^ layout[i]) * 0x9e3779b97f4a7c15;
+    return hash;
+}
+
 // Identifies the code that would be generated for a run. Has to include everything
 // that has an effect on it.
 static void key_add(struct run_key *key, uint64_t x) {
@@ -64,7 +101,7 @@ static void key_add(struct run_key *key, uint64_t x) {
     key->b ^= key->b >> 29;
 }
 static struct run_key run_key(struct jit_op *ops, int count, unsigned long *code) {
-    struct run_key key = {count, 12345};
+    struct run_key key = {count, code_layout()};
     unsigned start = ops[0].start;
     for (int i = 0; i < count; i++) {
         struct jit_op *op = &ops[i];

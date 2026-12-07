@@ -3,13 +3,19 @@
 #define FUTEX_WAIT_ 0
 #define FUTEX_WAKE_ 1
 #define FUTEX_REQUEUE_ 3
+#define FUTEX_WAIT_BITSET_ 9
+#define FUTEX_WAKE_BITSET_ 10
 #define FUTEX_PRIVATE_FLAG_ 128
-#define FUTEX_CMD_MASK_ ~(FUTEX_PRIVATE_FLAG_)
+#define FUTEX_CLOCK_REALTIME_ 256
+#define FUTEX_CMD_MASK_ ~(FUTEX_PRIVATE_FLAG_ | FUTEX_CLOCK_REALTIME_)
+#define FUTEX_BITSET_MATCH_ANY_ 0xffffffff
 
 struct futex {
     atomic_uint refcount;
+    // For memory that's shared between processes, mem is NULL and addr is where it
+    // is on the host. Otherwise, addr is a guest address in mem.
     struct mem *mem;
-    addr_t addr;
+    uintptr_t addr;
     struct list queue;
     struct list chain; // locked by futex_hash_lock
 };
@@ -17,6 +23,7 @@ struct futex {
 struct futex_wait {
     cond_t cond;
     struct futex *futex; // will be changed by a requeue
+    dword_t bitset;
     struct list queue;
 };
 
@@ -30,24 +37,32 @@ static void __attribute__((constructor)) init_futex_hash(void) {
         list_init(&futex_hash[i]);
 }
 
-static struct futex *futex_get_unlocked(addr_t addr) {
-    int hash = (addr ^ (unsigned long) current->mem) % FUTEX_HASH_SIZE;
+static struct futex *futex_get_unlocked(addr_t uaddr) {
+    struct mem *mem = current->mem;
+    uintptr_t addr = uaddr;
+    read_wrlock(&mem->lock);
+    struct pt_entry *entry = mem_pt(mem, PAGE(uaddr));
+    if (entry != NULL && (entry->flags & P_SHARED)) {
+        addr = (uintptr_t) entry->data->data + entry->offset + PGOFFSET(uaddr);
+        mem = NULL;
+    }
+    read_wrunlock(&current->mem->lock);
+
+    int hash = (addr ^ (uintptr_t) mem) % FUTEX_HASH_SIZE;
     struct list *bucket = &futex_hash[hash];
     struct futex *futex;
     list_for_each_entry(bucket, futex, chain) {
-        if (futex->addr == addr && futex->mem == current->mem) {
+        if (futex->addr == addr && futex->mem == mem) {
             futex->refcount++;
             return futex;
         }
     }
 
     futex = malloc(sizeof(struct futex));
-    if (futex == NULL) {
-        unlock(&futex_lock);
+    if (futex == NULL)
         return NULL;
-    }
     futex->refcount = 1;
-    futex->mem = current->mem;
+    futex->mem = mem;
     futex->addr = addr;
     list_init(&futex->queue);
     list_add(bucket, &futex->chain);
@@ -79,10 +94,9 @@ static void futex_put(struct futex *futex) {
     unlock(&futex_lock);
 }
 
-static int futex_load(struct futex *futex, dword_t *out) {
-    assert(futex->mem == current->mem);
+static int futex_load(addr_t uaddr, dword_t *out) {
     read_wrlock(&current->mem->lock);
-    dword_t *ptr = mem_ptr(current->mem, futex->addr, MEM_READ);
+    dword_t *ptr = mem_ptr(current->mem, uaddr, MEM_READ);
     read_wrunlock(&current->mem->lock);
     if (ptr == NULL)
         return 1;
@@ -90,11 +104,13 @@ static int futex_load(struct futex *futex, dword_t *out) {
     return 0;
 }
 
-static int futex_wait(addr_t uaddr, dword_t val, struct timespec *timeout) {
+static int futex_wait(addr_t uaddr, dword_t val, struct timespec *timeout, dword_t bitset) {
     struct futex *futex = futex_get(uaddr);
+    if (futex == NULL)
+        return _ENOMEM;
     int err = 0;
     dword_t tmp;
-    if (futex_load(futex, &tmp))
+    if (futex_load(uaddr, &tmp))
         err = _EFAULT;
     else if (tmp != val)
         err = _EAGAIN;
@@ -102,6 +118,7 @@ static int futex_wait(addr_t uaddr, dword_t val, struct timespec *timeout) {
         struct futex_wait wait;
         wait.cond = COND_INITIALIZER;
         wait.futex = futex;
+        wait.bitset = bitset;
         list_add_tail(&futex->queue, &wait.queue);
         err = wait_for(&wait.cond, &futex_lock, timeout);
         futex = wait.futex;
@@ -112,14 +129,18 @@ static int futex_wait(addr_t uaddr, dword_t val, struct timespec *timeout) {
     return err;
 }
 
-static int futex_wakelike(int op, addr_t uaddr, dword_t wake_max, dword_t requeue_max, addr_t requeue_addr) {
+static int futex_wakelike(int op, addr_t uaddr, dword_t wake_max, dword_t requeue_max, addr_t requeue_addr, dword_t bitset) {
     struct futex *futex = futex_get(uaddr);
+    if (futex == NULL)
+        return _ENOMEM;
 
     struct futex_wait *wait, *tmp;
     unsigned woken = 0;
     list_for_each_entry_safe(&futex->queue, wait, tmp, queue) {
         if (woken >= wake_max)
             break;
+        if (!(wait->bitset & bitset))
+            continue;
         notify(&wait->cond);
         list_remove(&wait->queue);
         woken++;
@@ -149,31 +170,50 @@ static int futex_wakelike(int op, addr_t uaddr, dword_t wake_max, dword_t requeu
 }
 
 int futex_wake(addr_t uaddr, dword_t wake_max) {
-    return futex_wakelike(FUTEX_WAKE_, uaddr, wake_max, 0, 0);
+    return futex_wakelike(FUTEX_WAKE_, uaddr, wake_max, 0, 0, FUTEX_BITSET_MATCH_ANY_);
 }
 
 dword_t sys_futex(addr_t uaddr, dword_t op, dword_t val, addr_t timeout_or_val2, addr_t uaddr2, dword_t val3) {
     if (!(op & FUTEX_PRIVATE_FLAG_)) {
         STRACE("!FUTEX_PRIVATE ");
     }
+    int cmd = op & FUTEX_CMD_MASK_;
     struct timespec timeout = {0};
-    if ((op & FUTEX_CMD_MASK_) == FUTEX_WAIT_ && timeout_or_val2) {
+    if ((cmd == FUTEX_WAIT_ || cmd == FUTEX_WAIT_BITSET_) && timeout_or_val2) {
         struct timespec_ timeout_;
         if (user_get(timeout_or_val2, timeout_))
             return _EFAULT;
         timeout.tv_sec = timeout_.sec;
         timeout.tv_nsec = timeout_.nsec;
+        if (cmd == FUTEX_WAIT_BITSET_) {
+            // this one is a point in time instead of a duration
+            struct timespec now;
+            clock_gettime(op & FUTEX_CLOCK_REALTIME_ ? CLOCK_REALTIME : CLOCK_MONOTONIC, &now);
+            timeout = timespec_subtract(timeout, now);
+            if (timeout.tv_sec < 0)
+                timeout = (struct timespec) {0};
+        }
     }
-    switch (op & FUTEX_CMD_MASK_) {
+    switch (cmd) {
         case FUTEX_WAIT_:
-            STRACE("futex(FUTEX_WAIT, %#x, %d, 0x%x {%ds %dns}) = ...\n", uaddr, val, timeout_or_val2, timeout.tv_sec, timeout.tv_nsec);
-            return futex_wait(uaddr, val, timeout_or_val2 ? &timeout : NULL);
+            val3 = FUTEX_BITSET_MATCH_ANY_;
+            fallthrough;
+        case FUTEX_WAIT_BITSET_:
+            STRACE("futex(FUTEX_WAIT, %#x, %d, 0x%x {%ds %dns}, %#x) = ...\n", uaddr, val, timeout_or_val2, timeout.tv_sec, timeout.tv_nsec, val3);
+            if (val3 == 0)
+                return _EINVAL;
+            return futex_wait(uaddr, val, timeout_or_val2 ? &timeout : NULL, val3);
         case FUTEX_WAKE_:
-            STRACE("futex(FUTEX_WAKE, %#x, %d)", uaddr, val);
-            return futex_wakelike(op & FUTEX_CMD_MASK_, uaddr, val, 0, 0);
+            val3 = FUTEX_BITSET_MATCH_ANY_;
+            fallthrough;
+        case FUTEX_WAKE_BITSET_:
+            STRACE("futex(FUTEX_WAKE, %#x, %d, %#x)", uaddr, val, val3);
+            if (val3 == 0)
+                return _EINVAL;
+            return futex_wakelike(FUTEX_WAKE_, uaddr, val, 0, 0, val3);
         case FUTEX_REQUEUE_:
             STRACE("futex(FUTEX_REQUEUE, %#x, %d, %#x)", uaddr, val, uaddr2);
-            return futex_wakelike(op & FUTEX_CMD_MASK_, uaddr, val, timeout_or_val2, uaddr2);
+            return futex_wakelike(cmd, uaddr, val, timeout_or_val2, uaddr2, FUTEX_BITSET_MATCH_ANY_);
     }
     STRACE("futex(%#x, %d, %d, timeout=%#x, %#x, %d) ", uaddr, op, val, timeout_or_val2, uaddr2, val3);
     FIXME("unsupported futex operation %d", op);
