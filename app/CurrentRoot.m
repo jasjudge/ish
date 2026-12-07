@@ -100,20 +100,15 @@ static const char la_script[] =
     "# Added by iSH\n"
     "exec ls -a \"$@\"\n";
 
-// Adds the la command. This only happens once, so that changing or deleting it works.
+// Adds the la command, unless there's already something with that name
 static void FsInstallCommands(void) {
 #if !ISH_LINUX
-    char buf[10];
-    if (read_file("/ish/commands", buf, sizeof(buf)) != _ENOENT)
+    char buf[1];
+    if (read_file("/bin/la", buf, sizeof(buf)) != _ENOENT)
         return;
-    generic_mkdirat(AT_PWD, "/usr/local", 0755);
-    generic_mkdirat(AT_PWD, "/usr/local/bin", 0755);
-    if (read_file("/usr/local/bin/la", buf, sizeof(buf)) == _ENOENT) {
-        if (write_file("/usr/local/bin/la", la_script, strlen(la_script)) < 0)
-            return;
-        generic_setattrat(AT_PWD, "/usr/local/bin/la", make_attr(mode, 0755), true);
-    }
-    write_file("/ish/commands", "1\n", 2);
+    if (write_file("/bin/la", la_script, strlen(la_script)) < 0)
+        return;
+    generic_setattrat(AT_PWD, "/bin/la", make_attr(mode, 0755), true);
 #endif
 }
 
