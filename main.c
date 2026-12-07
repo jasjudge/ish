@@ -4,6 +4,9 @@
 #include "kernel/init.h"
 #include "kernel/task.h"
 #include "xX_main_Xx.h"
+#if __APPLE__
+#include "fs/videoenc.h"
+#endif
 
 int main(int argc, char *const argv[]) {
     char envp[100] = {0};
@@ -15,6 +18,9 @@ int main(int argc, char *const argv[]) {
         return err;
     }
     create_some_device_nodes();
+#if __APPLE__
+    videoenc_init();
+#endif
     do_mount(&procfs, "proc", "/proc", "", 0);
     do_mount(&devptsfs, "devpts", "/dev/pts", "", 0);
     task_run_current();

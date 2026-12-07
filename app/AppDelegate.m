@@ -26,6 +26,7 @@
 #include "kernel/init.h"
 #include "kernel/calls.h"
 #include "fs/dyndev.h"
+#include "fs/videoenc.h"
 #include "fs/devices.h"
 #include "fs/path.h"
 
@@ -105,6 +106,10 @@ static NSString *const kSkipStartupMessage = @"Skip Startup Message";
     if (err != 0)
         return err;
     generic_mknodat(AT_PWD, "/dev/location", S_IFCHR|0666, dev_make(DYN_DEV_MAJOR, DEV_LOCATION_MINOR));
+
+    err = videoenc_init();
+    if (err != 0)
+        return err;
 
     do_mount(&procfs, "proc", "/proc", "", 0);
     do_mount(&devptsfs, "devpts", "/dev/pts", "", 0);

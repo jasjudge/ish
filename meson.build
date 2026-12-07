@@ -158,11 +158,18 @@ if get_option('kernel') == 'ish'
         'platform/' + host_machine.system() + '.c',
     ]
 
+    # only needed by the app and the command line tool, libish is a static library
+    frameworks = []
+    if host_machine.system() == 'darwin'
+        src += ['fs/videoenc.c']
+        frameworks += dependency('appleframeworks', modules: ['VideoToolbox', 'CoreMedia', 'CoreVideo', 'CoreFoundation'])
+    endif
+
     libish = library('ish', src,
         include_directories: includes)
     ish = declare_dependency(
         link_with: [libish, libish_emu, libfakefs],
-        dependencies: dependencies,
+        dependencies: dependencies + frameworks,
         include_directories: includes)
 
     if not meson.is_cross_build()
