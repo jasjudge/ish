@@ -1,4 +1,5 @@
 #include <stdatomic.h>
+#include "asbestos/asbestos.h"
 #include "emu/cpu.h"
 
 // keep in sync with asm
@@ -12,4 +13,5 @@ struct fiber_frame {
     uint64_t value[2]; // buffer for crosspage crap
     struct fiber_block *last_block;
     long ret_cache[FIBER_RETURN_CACHE_SIZE]; // a map of ip to pointer-to-call-gadget-arguments
+    struct fiber_block *block_cache[FIBER_CACHE_SIZE]; // see fiber_cache_hash
 };

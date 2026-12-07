@@ -6,7 +6,8 @@
 #include "util/sync.h"
 
 #define FIBER_INITIAL_HASH_SIZE (1 << 10)
-#define FIBER_CACHE_SIZE (1 << 10)
+// keep in sync with lookup_block in gadgets-aarch64/control.S
+#define FIBER_CACHE_SIZE (1 << 12)
 #define FIBER_PAGE_HASH_SIZE (1 << 10)
 
 struct asbestos {

@@ -192,7 +192,6 @@ static inline size_t fiber_cache_hash(addr_t ip) {
 // valid while holding the jetsam_lock of an asbestos with the same generation.
 struct fiber_thread {
     uint64_t generation;
-    struct fiber_block *cache[FIBER_CACHE_SIZE];
     struct fiber_frame frame;
 };
 static pthread_key_t fiber_thread_key;
@@ -210,11 +209,22 @@ static struct fiber_thread *fiber_thread_get(struct asbestos *asbestos) {
     }
     uint64_t generation = __atomic_load_n(&asbestos->generation, __ATOMIC_SEQ_CST);
     if (thread->generation != generation) {
-        memset(thread->cache, 0, sizeof(thread->cache));
+        memset(thread->frame.block_cache, 0, sizeof(thread->frame.block_cache));
         memset(thread->frame.ret_cache, 0, sizeof(thread->frame.ret_cache));
         thread->generation = generation;
     }
     return thread;
+}
+
+// Whether one of the jumps at the end of a block goes to an address, and hasn't
+// been replaced with a pointer to the target block yet
+static inline bool fiber_block_jumps_to(struct fiber_block *block, int i, addr_t addr) {
+    if (block->jump_ip[i] == NULL)
+        return false;
+    unsigned long target = __atomic_load_n(block->jump_ip[i], __ATOMIC_RELAXED);
+    // See fake_ip in gen.c. The top bit means it's an address and not a pointer.
+    // Adding the jump offset can leave garbage in the bits below that.
+    return (target >> 63) != 0 && (addr_t) target == addr;
 }
 
 static int cpu_step_to_interrupt(struct cpu_state *cpu, struct tlb *tlb) {
@@ -222,8 +232,8 @@ static int cpu_step_to_interrupt(struct cpu_state *cpu, struct tlb *tlb) {
     read_wrlock(&asbestos->jetsam_lock);
 
     struct fiber_thread *thread = fiber_thread_get(asbestos);
-    struct fiber_block **cache = thread->cache;
     struct fiber_frame *frame = &thread->frame;
+    struct fiber_block **cache = frame->block_cache;
     frame->last_block = NULL;
     frame->cpu = *cpu;
     assert(asbestos->mmu == cpu->mmu);
@@ -246,17 +256,18 @@ static int cpu_step_to_interrupt(struct cpu_state *cpu, struct tlb *tlb) {
             unlock(&asbestos->lock);
         }
         struct fiber_block *last_block = frame->last_block;
+        // Check if there's anything to do before taking the lock, because
+        // every thread in the process fights over it
         if (last_block != NULL &&
-                (last_block->jump_ip[0] != NULL ||
-                 last_block->jump_ip[1] != NULL)) {
+                (fiber_block_jumps_to(last_block, 0, block->addr) ||
+                 fiber_block_jumps_to(last_block, 1, block->addr))) {
             lock(&asbestos->lock);
             // can't mint new pointers to a block that has been marked jetsam
             // and is thus assumed to have no pointers left
             if (!last_block->is_jetsam && !block->is_jetsam) {
                 for (int i = 0; i <= 1; i++) {
-                    if (last_block->jump_ip[i] != NULL &&
-                            (*last_block->jump_ip[i] & 0xffffffff) == block->addr) {
-                        *last_block->jump_ip[i] = (unsigned long) block->code;
+                    if (fiber_block_jumps_to(last_block, i, block->addr)) {
+                        __atomic_store_n(last_block->jump_ip[i], (unsigned long) block->code, __ATOMIC_RELEASE);
                         list_add(&block->jumps_from[i], &last_block->jumps_from_links[i]);
                     }
                 }
@@ -308,6 +319,10 @@ int cpu_run_to_interrupt(struct cpu_state *cpu, struct tlb *tlb) {
     cpu->trapno = interrupt;
 
     struct asbestos *asbestos = cpu->mmu->asbestos;
+    // Don't bother with the lock if there's nothing to free. If this misses
+    // something that was just added, it'll get freed next time.
+    if (list_empty(&asbestos->jetsam))
+        return interrupt;
     lock(&asbestos->lock);
     if (!list_empty(&asbestos->jetsam)) {
         // write-lock the jetsam_lock to wait until other asbestos threads get

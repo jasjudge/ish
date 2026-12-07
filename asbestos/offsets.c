@@ -49,6 +49,7 @@ void cpu(void) {
     OFFSET(LOCAL, fiber_frame, value_addr);
     OFFSET(LOCAL, fiber_frame, last_block);
     OFFSET(LOCAL, fiber_frame, ret_cache);
+    OFFSET(LOCAL, fiber_frame, block_cache);
     OFFSET(CPU, cpu_state, segfault_addr);
     OFFSET(CPU, cpu_state, segfault_was_write);
     OFFSET(CPU, cpu_state, poked_ptr);
