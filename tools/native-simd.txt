@@ -1,0 +1,421 @@
+cmtst d, d, d
+facge d, d, d
+facge s, s, s
+facgt d, d, d
+facgt s, s, s
+fcmeq d, d, d
+fcmeq s, s, s
+fcmge d, d, d
+fcmge s, s, s
+fcmgt d, d, d
+fcmgt s, s, s
+fcvt d, h
+fcvt h, d
+fcvt h, s
+fcvt s, h
+fcvtas d, d
+fcvtas s, s
+fcvtau d, d
+fcvtau s, s
+fcvtms d, d
+fcvtms s, s
+fcvtmu d, d
+fcvtmu s, s
+fcvtns d, d
+fcvtns s, s
+fcvtnu d, d
+fcvtnu s, s
+fcvtps d, d
+fcvtps s, s
+fcvtpu d, d
+fcvtpu s, s
+fcvtxn s, d
+fcvtzs d, d, #
+fcvtzs s, s, #
+fcvtzs v.2d, v.2d, #
+fcvtzs v.2s, v.2s, #
+fcvtzs v.4s, v.4s, #
+fcvtzs w, d
+fcvtzs w, d, #
+fcvtzs w, s
+fcvtzs w, s, #
+fcvtzs x, d, #
+fcvtzu d, d, #
+fcvtzu s, s, #
+fcvtzu v.2d, v.2d, #
+fcvtzu v.2s, v.2s, #
+fcvtzu v.4s, v.4s, #
+fcvtzu w, d
+fcvtzu w, d, #
+fcvtzu w, s
+fcvtzu x, d, #
+fmaxnmp v.2d, v.2d, v.2d
+fmaxnmp v.2s, v.2s, v.2s
+fmaxnmp v.4s, v.4s, v.4s
+fminnmp v.2d, v.2d, v.2d
+fminnmp v.2s, v.2s, v.2s
+fminnmp v.4s, v.4s, v.4s
+fmulx d, d, d
+fmulx d, d, v.d[i]
+fmulx s, s, s
+fmulx s, s, v.s[i]
+fmulx v.2d, v.2d, v.d[i]
+fmulx v.2s, v.2s, v.s[i]
+fmulx v.4s, v.4s, v.s[i]
+frecpe d, d
+frecpe s, s
+frecps d, d, d
+frecps s, s, s
+frecpx d, d
+frecpx s, s
+frsqrte d, d
+frsqrte s, s
+frsqrts d, d, d
+frsqrts s, s, s
+pmull v.8h, v.8b, v.8b
+rbit v.16b, v.16b
+rbit v.8b, v.8b
+rshrn v.2s, v.2d, #
+rshrn v.4h, v.4s, #
+rshrn v.8b, v.8h, #
+rshrn2 v.16b, v.8h, #
+rshrn2 v.4s, v.2d, #
+rshrn2 v.8h, v.4s, #
+scvtf d, d, #
+scvtf s, s, #
+scvtf v.2d, v.2d, #
+scvtf v.2s, v.2s, #
+scvtf v.4s, v.4s, #
+shl d, d, #
+shl v.16b, v.16b, #
+shl v.2d, v.2d, #
+shl v.2s, v.2s, #
+shl v.4h, v.4h, #
+shl v.4s, v.4s, #
+shl v.8b, v.8b, #
+shl v.8h, v.8h, #
+shrn v.2s, v.2d, #
+shrn v.4h, v.4s, #
+shrn v.8b, v.8h, #
+shrn2 v.16b, v.8h, #
+shrn2 v.4s, v.2d, #
+shrn2 v.8h, v.4s, #
+sli d, d, #
+sli v.16b, v.16b, #
+sli v.2d, v.2d, #
+sli v.2s, v.2s, #
+sli v.4h, v.4h, #
+sli v.4s, v.4s, #
+sli v.8b, v.8b, #
+sli v.8h, v.8h, #
+smov w, v.b[i]
+smov w, v.h[i]
+smov x, v.b[i]
+smov x, v.h[i]
+smov x, v.s[i]
+sqabs b, b
+sqabs d, d
+sqabs h, h
+sqabs s, s
+sqabs v.16b, v.16b
+sqabs v.2d, v.2d
+sqabs v.2s, v.2s
+sqabs v.4h, v.4h
+sqabs v.4s, v.4s
+sqabs v.8b, v.8b
+sqabs v.8h, v.8h
+sqadd b, b, b
+sqadd d, d, d
+sqadd h, h, h
+sqadd s, s, s
+sqdmlal d, s, s
+sqdmlal d, s, v.s[i]
+sqdmlal s, h, h
+sqdmlal s, h, v.h[i]
+sqdmlal v.2d, v.2s, v.2s
+sqdmlal v.4s, v.4h, v.4h
+sqdmlal2 v.2d, v.4s, v.4s
+sqdmlal2 v.4s, v.8h, v.8h
+sqdmlsl d, s, s
+sqdmlsl d, s, v.s[i]
+sqdmlsl s, h, h
+sqdmlsl s, h, v.h[i]
+sqdmlsl v.2d, v.2s, v.2s
+sqdmlsl v.4s, v.4h, v.4h
+sqdmlsl2 v.2d, v.4s, v.4s
+sqdmlsl2 v.4s, v.8h, v.8h
+sqdmulh h, h, h
+sqdmulh h, h, v.h[i]
+sqdmulh s, s, s
+sqdmulh s, s, v.s[i]
+sqdmull d, s, s
+sqdmull d, s, v.s[i]
+sqdmull s, h, h
+sqdmull s, h, v.h[i]
+sqdmull v.2d, v.2s, v.2s
+sqdmull v.4s, v.4h, v.4h
+sqdmull2 v.2d, v.4s, v.4s
+sqdmull2 v.4s, v.8h, v.8h
+sqneg b, b
+sqneg d, d
+sqneg h, h
+sqneg s, s
+sqneg v.16b, v.16b
+sqneg v.2d, v.2d
+sqneg v.2s, v.2s
+sqneg v.4h, v.4h
+sqneg v.4s, v.4s
+sqneg v.8b, v.8b
+sqneg v.8h, v.8h
+sqrdmulh h, h, h
+sqrdmulh h, h, v.h[i]
+sqrdmulh s, s, s
+sqrdmulh s, s, v.s[i]
+sqrshl b, b, b
+sqrshl d, d, d
+sqrshl h, h, h
+sqrshl s, s, s
+sqrshrn b, h, #
+sqrshrn h, s, #
+sqrshrn s, d, #
+sqrshrn v.2s, v.2d, #
+sqrshrn v.4h, v.4s, #
+sqrshrn v.8b, v.8h, #
+sqrshrn2 v.16b, v.8h, #
+sqrshrn2 v.4s, v.2d, #
+sqrshrn2 v.8h, v.4s, #
+sqrshrun b, h, #
+sqrshrun h, s, #
+sqrshrun s, d, #
+sqrshrun v.2s, v.2d, #
+sqrshrun v.4h, v.4s, #
+sqrshrun v.8b, v.8h, #
+sqrshrun2 v.16b, v.8h, #
+sqrshrun2 v.4s, v.2d, #
+sqrshrun2 v.8h, v.4s, #
+sqshl b, b, #
+sqshl b, b, b
+sqshl d, d, #
+sqshl d, d, d
+sqshl h, h, #
+sqshl h, h, h
+sqshl s, s, #
+sqshl s, s, s
+sqshl v.16b, v.16b, #
+sqshl v.2d, v.2d, #
+sqshl v.2s, v.2s, #
+sqshl v.4h, v.4h, #
+sqshl v.4s, v.4s, #
+sqshl v.8b, v.8b, #
+sqshl v.8h, v.8h, #
+sqshlu b, b, #
+sqshlu d, d, #
+sqshlu h, h, #
+sqshlu s, s, #
+sqshlu v.16b, v.16b, #
+sqshlu v.2d, v.2d, #
+sqshlu v.2s, v.2s, #
+sqshlu v.4h, v.4h, #
+sqshlu v.4s, v.4s, #
+sqshlu v.8b, v.8b, #
+sqshlu v.8h, v.8h, #
+sqshrn b, h, #
+sqshrn h, s, #
+sqshrn s, d, #
+sqshrn v.2s, v.2d, #
+sqshrn v.4h, v.4s, #
+sqshrn v.8b, v.8h, #
+sqshrn2 v.16b, v.8h, #
+sqshrn2 v.4s, v.2d, #
+sqshrn2 v.8h, v.4s, #
+sqshrun b, h, #
+sqshrun h, s, #
+sqshrun s, d, #
+sqshrun v.2s, v.2d, #
+sqshrun v.4h, v.4s, #
+sqshrun v.8b, v.8h, #
+sqshrun2 v.16b, v.8h, #
+sqshrun2 v.4s, v.2d, #
+sqshrun2 v.8h, v.4s, #
+sqsub b, b, b
+sqsub d, d, d
+sqsub h, h, h
+sqsub s, s, s
+sqxtn b, h
+sqxtn h, s
+sqxtn s, d
+sqxtun b, h
+sqxtun h, s
+sqxtun s, d
+sri d, d, #
+sri v.16b, v.16b, #
+sri v.2d, v.2d, #
+sri v.2s, v.2s, #
+sri v.4h, v.4h, #
+sri v.4s, v.4s, #
+sri v.8b, v.8b, #
+sri v.8h, v.8h, #
+srshl d, d, d
+srshr d, d, #
+srshr v.16b, v.16b, #
+srshr v.2d, v.2d, #
+srshr v.2s, v.2s, #
+srshr v.4h, v.4h, #
+srshr v.4s, v.4s, #
+srshr v.8b, v.8b, #
+srshr v.8h, v.8h, #
+srsra d, d, #
+srsra v.16b, v.16b, #
+srsra v.2d, v.2d, #
+srsra v.2s, v.2s, #
+srsra v.4h, v.4h, #
+srsra v.4s, v.4s, #
+srsra v.8b, v.8b, #
+srsra v.8h, v.8h, #
+sshll v.2d, v.2s, #
+sshll v.4s, v.4h, #
+sshll v.8h, v.8b, #
+sshll2 v.2d, v.4s, #
+sshll2 v.4s, v.8h, #
+sshll2 v.8h, v.16b, #
+sshr d, d, #
+sshr v.16b, v.16b, #
+sshr v.2d, v.2d, #
+sshr v.2s, v.2s, #
+sshr v.4h, v.4h, #
+sshr v.4s, v.4s, #
+sshr v.8b, v.8b, #
+sshr v.8h, v.8h, #
+ssra d, d, #
+ssra v.16b, v.16b, #
+ssra v.2d, v.2d, #
+ssra v.2s, v.2s, #
+ssra v.4h, v.4h, #
+ssra v.4s, v.4s, #
+ssra v.8b, v.8b, #
+ssra v.8h, v.8h, #
+suqadd b, b
+suqadd d, d
+suqadd h, h
+suqadd s, s
+suqadd v.16b, v.16b
+suqadd v.2d, v.2d
+suqadd v.2s, v.2s
+suqadd v.4h, v.4h
+suqadd v.4s, v.4s
+suqadd v.8b, v.8b
+suqadd v.8h, v.8h
+ucvtf d, d, #
+ucvtf s, s, #
+ucvtf v.2d, v.2d, #
+ucvtf v.2s, v.2s, #
+ucvtf v.4s, v.4s, #
+uqadd b, b, b
+uqadd d, d, d
+uqadd h, h, h
+uqadd s, s, s
+uqrshl b, b, b
+uqrshl d, d, d
+uqrshl h, h, h
+uqrshl s, s, s
+uqrshrn b, h, #
+uqrshrn h, s, #
+uqrshrn s, d, #
+uqrshrn v.2s, v.2d, #
+uqrshrn v.4h, v.4s, #
+uqrshrn v.8b, v.8h, #
+uqrshrn2 v.16b, v.8h, #
+uqrshrn2 v.4s, v.2d, #
+uqrshrn2 v.8h, v.4s, #
+uqshl b, b, #
+uqshl b, b, b
+uqshl d, d, #
+uqshl d, d, d
+uqshl h, h, #
+uqshl h, h, h
+uqshl s, s, #
+uqshl s, s, s
+uqshl v.16b, v.16b, #
+uqshl v.2d, v.2d, #
+uqshl v.2s, v.2s, #
+uqshl v.4h, v.4h, #
+uqshl v.4s, v.4s, #
+uqshl v.8b, v.8b, #
+uqshl v.8h, v.8h, #
+uqshrn b, h, #
+uqshrn h, s, #
+uqshrn s, d, #
+uqshrn v.2s, v.2d, #
+uqshrn v.4h, v.4s, #
+uqshrn v.8b, v.8h, #
+uqshrn2 v.16b, v.8h, #
+uqshrn2 v.4s, v.2d, #
+uqshrn2 v.8h, v.4s, #
+uqsub b, b, b
+uqsub d, d, d
+uqsub h, h, h
+uqsub s, s, s
+uqxtn b, h
+uqxtn h, s
+uqxtn s, d
+urecpe v.2s, v.2s
+urecpe v.4s, v.4s
+urshl d, d, d
+urshr d, d, #
+urshr v.16b, v.16b, #
+urshr v.2d, v.2d, #
+urshr v.2s, v.2s, #
+urshr v.4h, v.4h, #
+urshr v.4s, v.4s, #
+urshr v.8b, v.8b, #
+urshr v.8h, v.8h, #
+ursqrte v.2s, v.2s
+ursqrte v.4s, v.4s
+ursra d, d, #
+ursra v.16b, v.16b, #
+ursra v.2d, v.2d, #
+ursra v.2s, v.2s, #
+ursra v.4h, v.4h, #
+ursra v.4s, v.4s, #
+ursra v.8b, v.8b, #
+ursra v.8h, v.8h, #
+ushl v.16b, v.16b, v.16b
+ushl v.2d, v.2d, v.2d
+ushl v.2s, v.2s, v.2s
+ushl v.4h, v.4h, v.4h
+ushl v.4s, v.4s, v.4s
+ushl v.8b, v.8b, v.8b
+ushl v.8h, v.8h, v.8h
+ushll v.2d, v.2s, #
+ushll v.4s, v.4h, #
+ushll v.8h, v.8b, #
+ushll2 v.2d, v.4s, #
+ushll2 v.4s, v.8h, #
+ushll2 v.8h, v.16b, #
+ushr d, d, #
+ushr v.16b, v.16b, #
+ushr v.2d, v.2d, #
+ushr v.2s, v.2s, #
+ushr v.4h, v.4h, #
+ushr v.4s, v.4s, #
+ushr v.8b, v.8b, #
+ushr v.8h, v.8h, #
+usqadd b, b
+usqadd d, d
+usqadd h, h
+usqadd s, s
+usqadd v.16b, v.16b
+usqadd v.2d, v.2d
+usqadd v.2s, v.2s
+usqadd v.4h, v.4h
+usqadd v.4s, v.4s
+usqadd v.8b, v.8b
+usqadd v.8h, v.8h
+usra d, d, #
+usra v.16b, v.16b, #
+usra v.2d, v.2d, #
+usra v.2s, v.2s, #
+usra v.4h, v.4h, #
+usra v.4s, v.4s, #
+usra v.8b, v.8b, #
+usra v.8h, v.8h, #

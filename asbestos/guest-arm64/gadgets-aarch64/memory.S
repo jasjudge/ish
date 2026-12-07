@@ -1450,13 +1450,11 @@ atomic_cas_segfault:
     b.eq 1f
     ldr x12, [x11, x9, lsl #3]
     add x12, x12, x10
-    and x12, x12, #0xffffffffffff
     str x12, [x11, x9, lsl #3]
     gret
 1:  // SP update
     ldr x12, [_cpu, #CPU_sp]
     add x12, x12, x10
-    and x12, x12, #0xffffffffffff
     str x12, [_cpu, #CPU_sp]
     gret
 
@@ -1710,8 +1708,7 @@ atomic_cas_segfault:
     add x11, _cpu, #CPU_x0
     ldr x12, [x11, x9, lsl #3]
     add x26, x12, x10               // new base = base + offset
-    and x26, x26, #0xffffffffffff
-    mov _addr, x26
+    and _addr, x26, #0xffffffffffff
     mov x24, _addr
     read_prep 64, ldr64_imm_preidx_fast_1
     ldr x23, [_addr]
@@ -1734,7 +1731,6 @@ atomic_cas_segfault:
     and _addr, x12, #0xffffffffffff
     mov x24, _addr
     add x26, x12, x10               // new base
-    and x26, x26, #0xffffffffffff
     read_prep 64, ldr64_imm_postidx_fast_1
     ldr x23, [_addr]
     add x11, _cpu, #CPU_x0
@@ -1754,8 +1750,7 @@ atomic_cas_segfault:
     add x11, _cpu, #CPU_x0
     ldr x12, [x11, x9, lsl #3]
     add x26, x12, x10
-    and x26, x26, #0xffffffffffff
-    mov _addr, x26
+    and _addr, x26, #0xffffffffffff
     mov x24, _addr
     read_prep 32, ldr32_imm_preidx_fast_1
     ldr w23, [_addr]
@@ -1777,7 +1772,6 @@ atomic_cas_segfault:
     and _addr, x12, #0xffffffffffff
     mov x24, _addr
     add x26, x12, x10
-    and x26, x26, #0xffffffffffff
     read_prep 32, ldr32_imm_postidx_fast_1
     ldr w23, [_addr]
     add x11, _cpu, #CPU_x0
@@ -1799,8 +1793,7 @@ atomic_cas_segfault:
     sbfx x10, x22, #16, #32
     ldr x12, [x11, x9, lsl #3]
     add x26, x12, x10               // new base
-    and x26, x26, #0xffffffffffff
-    mov _addr, x26
+    and _addr, x26, #0xffffffffffff
     mov x24, _addr
     write_prep 64, str64_imm_preidx_fast_1
     str x23, [_addr]
@@ -1823,7 +1816,6 @@ atomic_cas_segfault:
     and _addr, x12, #0xffffffffffff
     mov x24, _addr
     add x26, x12, x10
-    and x26, x26, #0xffffffffffff
     write_prep 64, str64_imm_postidx_fast_1
     str x23, [_addr]
     write_done 64, str64_imm_postidx_fast_1
@@ -1843,8 +1835,7 @@ atomic_cas_segfault:
     sbfx x10, x22, #16, #32
     ldr x12, [x11, x9, lsl #3]
     add x26, x12, x10
-    and x26, x26, #0xffffffffffff
-    mov _addr, x26
+    and _addr, x26, #0xffffffffffff
     mov x24, _addr
     write_prep 32, str32_imm_preidx_fast_1
     str w23, [_addr]
@@ -1867,7 +1858,6 @@ atomic_cas_segfault:
     and _addr, x12, #0xffffffffffff
     mov x24, _addr
     add x26, x12, x10
-    and x26, x26, #0xffffffffffff
     write_prep 32, str32_imm_postidx_fast_1
     str w23, [_addr]
     write_done 32, str32_imm_postidx_fast_1
@@ -1891,8 +1881,7 @@ atomic_cas_segfault:
     add x11, _cpu, #CPU_x0
     ldr x12, [x11, x9, lsl #3]
     add x26, x12, x10
-    and x26, x26, #0xffffffffffff
-    mov _addr, x26
+    and _addr, x26, #0xffffffffffff
     mov x24, _addr
     write_prep 64, str64_xzr_imm_preidx_fast_1
     str xzr, [_addr]
@@ -1913,7 +1902,6 @@ atomic_cas_segfault:
     and _addr, x12, #0xffffffffffff
     mov x24, _addr
     add x26, x12, x10
-    and x26, x26, #0xffffffffffff
     write_prep 64, str64_xzr_imm_postidx_fast_1
     str xzr, [_addr]
     write_done 64, str64_xzr_imm_postidx_fast_1
@@ -1931,8 +1919,7 @@ atomic_cas_segfault:
     add x11, _cpu, #CPU_x0
     ldr x12, [x11, x9, lsl #3]
     add x26, x12, x10
-    and x26, x26, #0xffffffffffff
-    mov _addr, x26
+    and _addr, x26, #0xffffffffffff
     mov x24, _addr
     write_prep 32, str32_xzr_imm_preidx_fast_1
     str wzr, [_addr]
@@ -1953,7 +1940,6 @@ atomic_cas_segfault:
     and _addr, x12, #0xffffffffffff
     mov x24, _addr
     add x26, x12, x10
-    and x26, x26, #0xffffffffffff
     write_prep 32, str32_xzr_imm_postidx_fast_1
     str wzr, [_addr]
     write_done 32, str32_xzr_imm_postidx_fast_1
@@ -1976,8 +1962,7 @@ atomic_cas_segfault:
     sbfx x10, x22, #16, #32         // signed offset
     ldr x12, [_cpu, #CPU_sp]        // base = SP
     add x26, x12, x10               // new SP = SP + offset
-    and x26, x26, #0xffffffffffff
-    mov _addr, x26
+    and _addr, x26, #0xffffffffffff
     mov x24, _addr
     read_prep 128, ldp64_imm_preidx_sp_1
     ldr x23, [_addr]
@@ -2000,7 +1985,6 @@ atomic_cas_segfault:
     and _addr, x12, #0xffffffffffff
     mov x24, _addr
     add x26, x12, x10               // new SP = SP + offset
-    and x26, x26, #0xffffffffffff
     read_prep 128, ldp64_imm_postidx_sp_1
     ldr x23, [_addr]
     ldr x25, [_addr, #8]
@@ -2034,8 +2018,7 @@ atomic_cas_segfault:
 4:  sbfx x10, x22, #16, #32
     ldr x12, [_cpu, #CPU_sp]
     add x26, x12, x10               // new SP
-    and x26, x26, #0xffffffffffff
-    mov _addr, x26
+    and _addr, x26, #0xffffffffffff
     mov x24, _addr
     write_prep 128, stp64_imm_preidx_sp_1
     str x23, [_addr]
@@ -2067,7 +2050,6 @@ atomic_cas_segfault:
     and _addr, x12, #0xffffffffffff
     mov x24, _addr
     add x26, x12, x10
-    and x26, x26, #0xffffffffffff
     write_prep 128, stp64_imm_postidx_sp_1
     str x23, [_addr]
     str x25, [_addr, #8]
@@ -2085,7 +2067,6 @@ atomic_cas_segfault:
     add x11, _cpu, #CPU_x0
     ldr x12, [x11, x9, lsl #3]      // base
     add x26, x12, x10               // new base = base + offset (callee-saved)
-    and x26, x26, #0xffffffffffff
     mov _addr, x26                  // access addr = base + offset
     mov x24, _addr
     read_prep 128, ldp64_imm_preidx_fast_1
@@ -2112,7 +2093,6 @@ atomic_cas_segfault:
     and _addr, x12, #0xffffffffffff
     mov x24, _addr
     add x26, x12, x10               // new base = base + offset (callee-saved)
-    and x26, x26, #0xffffffffffff
     read_prep 128, ldp64_imm_postidx_fast_1
     ldr x23, [_addr]
     ldr x25, [_addr, #8]
@@ -2139,8 +2119,7 @@ atomic_cas_segfault:
     sbfx x10, x22, #24, #16         // offset
     ldr x12, [x11, x9, lsl #3]      // base
     add x26, x12, x10               // new base
-    and x26, x26, #0xffffffffffff
-    mov _addr, x26
+    and _addr, x26, #0xffffffffffff
     mov x24, _addr
     write_prep 128, stp64_imm_preidx_fast_1
     str x23, [_addr]
@@ -2167,7 +2146,6 @@ atomic_cas_segfault:
     and _addr, x12, #0xffffffffffff
     mov x24, _addr
     add x26, x12, x10               // new base
-    and x26, x26, #0xffffffffffff
     write_prep 128, stp64_imm_postidx_fast_1
     str x23, [_addr]
     str x25, [_addr, #8]
@@ -2508,13 +2486,11 @@ simd_interleaved_write_segfault:
     b.eq 3f
     ldr x13, [x11, x9, lsl #3]
     add x13, x13, x12
-    and x13, x13, #0xffffffffffff
     str x13, [x11, x9, lsl #3]
     gret
 3:  // Update SP
     ldr x13, [_cpu, #CPU_sp]
     add x13, x13, x12
-    and x13, x13, #0xffffffffffff
     str x13, [_cpu, #CPU_sp]
     gret
 
@@ -3407,6 +3383,8 @@ stxp_c_segfault:
     add x9, x23, #1
     ldr x13, [x12, x23, lsl #3]   // exp_lo
     ldr x14, [x12, x9, lsl #3]    // exp_hi
+    cmp x9, #31                   // x30 is followed by xzr
+    csel x14, x14, xzr, ne
     b 2f
 1:  mov x13, #0
     mov x14, #0
@@ -3417,6 +3395,8 @@ stxp_c_segfault:
     add x10, x25, #1
     ldr x15, [x12, x25, lsl #3]   // des_lo
     ldr x16, [x12, x10, lsl #3]   // des_hi
+    cmp x10, #31
+    csel x16, x16, xzr, ne
     b 4f
 3:  mov x15, #0
     mov x16, #0
@@ -3448,6 +3428,8 @@ stxp_c_segfault:
     b.eq 5f
     add x10, x23, #1
     str x20, [x9, x23, lsl #3]
+    cmp x10, #31
+    b.eq 5f
     str x21, [x9, x10, lsl #3]
 5:  gret
 
@@ -3479,6 +3461,8 @@ atomic_casp_segfault:
     add x9, x12, x23, lsl #3      // &Ws
     ldr w13, [x9]                 // exp_lo (Ws, zero-extended)
     ldr w15, [x9, #8]            // exp_hi (W(s+1))
+    cmp x23, #30
+    csel w15, w15, wzr, ne
     orr x13, x13, x15, lsl #32
     b 2f
 1:  mov x13, #0
@@ -3489,6 +3473,8 @@ atomic_casp_segfault:
     add x10, x12, x25, lsl #3     // &Wt
     ldr w14, [x10]               // des_lo (Wt)
     ldr w15, [x10, #8]          // des_hi (W(t+1))
+    cmp x25, #30
+    csel w15, w15, wzr, ne
     orr x14, x14, x15, lsl #32
     b 4f
 3:  mov x14, #0
@@ -3505,17 +3491,20 @@ atomic_casp_segfault:
     mov w19, w0
     restore_c
     mov _addr, x24
-    cbnz w19, atomic_casp_segfault
     ldr x20, [sp]                 // old packed value
     add sp, sp, #16
+    cbnz w19, atomic_casp_segfault
 
-    // Write old value back into Ws, W(s+1) (32-bit writes zero the top half)
+    // Write old value back into Ws, W(s+1), zeroing the top halves
     cmp x23, #31
     b.eq 5f
     add x9, _cpu, #CPU_x0
     add x9, x9, x23, lsl #3       // &Ws
-    str w20, [x9]                 // Ws = old_lo
+    mov w21, w20
+    str x21, [x9]                 // Ws = old_lo
+    cmp x23, #30
+    b.eq 5f
     lsr x20, x20, #32
-    str w20, [x9, #8]           // W(s+1) = old_hi
+    str x20, [x9, #8]           // W(s+1) = old_hi
 5:  gret
 

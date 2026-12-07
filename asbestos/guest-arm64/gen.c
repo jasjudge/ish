@@ -817,7 +817,6 @@ extern void gadget_store8_reg(void);
 extern void gadget_ldxr(void);     // Load exclusive + save to monitor
 extern void gadget_stxr(void);     // Store exclusive via atomic CAS
 extern void gadget_update_base(void);
-extern void gadget_writeback_addr(void);
 // Atomic memory operation helpers
 extern void gadget_atomic_rmw(void);
 extern void gadget_atomic_cas(void);
@@ -2259,7 +2258,21 @@ static int gen_branch(struct gen_state *state, uint32_t insn) {
  * Loads and Stores
  */
 static int gen_ldst(struct gen_state *state, uint32_t insn) {
+    // LDTR/STTR and friends are the same as LDUR/STUR outside of a kernel
+    if ((insn & 0x3f200c00) == 0x38000800)
+        insn &= ~0xc00;
     uint32_t op0 = (insn >> 28) & 0xf;
+
+    // LDPSW: load two words like LDP, then sign extend both of them
+    if ((insn & 0xfe400000) == 0x68400000) {
+        if (!gen_ldst(state, insn & ~(1u << 30)))
+            return 0;
+        uint32_t regs[] = {insn & 0x1f, insn >> 10 & 0x1f};
+        for (int i = 0; i < 2; i++)
+            if (regs[i] != 31)
+                gen_dp_imm(state, 0x93407c00 | regs[i] << 5 | regs[i]); // sxtw
+        return 1;
+    }
 
     // Atomic memory operations (LSE): LDADD/LDCLR/LDEOR/LDSET/LDUMAX/LDUMIN/LDSMAX/LDSMIN/SWP
     // Encoding: size:111000:A:R:1:Rs:op:Rn:Rt (bits29-24=111000, bit21=1, bits11-10=00)
@@ -2804,8 +2817,8 @@ static int gen_ldst(struct gen_state *state, uint32_t insn) {
                     gen(state, (unsigned long) gadget_update_base);
                     gen(state, rn | ((uint64_t)simd_offset << 8));
                 } else {
-                    gen(state, (unsigned long) gadget_writeback_addr);
-                    gen(state, rn);
+                    gen(state, (unsigned long) gadget_update_base);
+                    gen(state, rn | ((uint64_t)simd_offset << 8));
                 }
             }
 
@@ -2914,8 +2927,8 @@ static int gen_ldst(struct gen_state *state, uint32_t insn) {
             gen(state, rn | ((uint64_t)offset << 8));
         } else {
             // Pre-indexed: writeback calculated address
-            gen(state, (unsigned long) gadget_writeback_addr);
-            gen(state, rn);
+            gen(state, (unsigned long) gadget_update_base);
+            gen(state, rn | ((uint64_t)offset << 8));
         }
 
         return 1;
@@ -3150,8 +3163,8 @@ static int gen_ldst(struct gen_state *state, uint32_t insn) {
         if (!is_unscaled) {
             if (is_pre_indexed) {
                 // Pre-indexed: base = address (which is base + offset)
-                gen(state, (unsigned long) gadget_writeback_addr);
-                gen(state, rn);
+                gen(state, (unsigned long) gadget_update_base);
+                gen(state, rn | ((uint64_t)(int64_t)imm9 << 8));
             } else {
                 // Post-indexed: base = base + offset
                 gen(state, (unsigned long) gadget_update_base);
@@ -3759,6 +3772,10 @@ static int gen_dp_reg(struct gen_state *state, uint32_t insn) {
         uint32_t rn = (insn >> 5) & 0x1f;
         uint32_t rd = insn & 0x1f;
 
+        // This can't use sp, so without setting flags it doesn't do anything
+        if (rd == 31 && !S && shift != 3 && (sf || imm6 < 32))
+            return 1;
+
         if (shift == 3) {
             // shift == 3 is reserved for ADD/SUB shifted register
             gen_interrupt(state, INT_UNDEFINED);
@@ -3874,6 +3891,8 @@ static int gen_dp_reg(struct gen_state *state, uint32_t insn) {
         uint32_t is_imm = (insn >> 11) & 1;
         uint32_t rm_or_imm5 = (insn >> 16) & 0x1f;
         uint32_t cond = (insn >> 12) & 0xf;
+        if (cond == 15) // nv is the same as al
+            cond = 14;
         uint32_t rn = (insn >> 5) & 0x1f;
         uint32_t nzcv = insn & 0xf;
 
@@ -4104,7 +4123,60 @@ static int gen_dp_reg(struct gen_state *state, uint32_t insn) {
  * - STUR Qn, [Xbase, #imm]
  * - STP Qn, Qm, [Xbase, #imm]
  */
+// Gadgets that run the same instruction on the host. Keep these in sync with
+// tools/gen-native-simd.py.
+extern const uint32_t native_count;
+extern const uint32_t native_keys[]; // sorted
+extern const unsigned long native_gadgets[];
+
+static int native_rm_bits(uint32_t insn) {
+    uint32_t top = insn >> 24 & 0x1f;
+    bool scalar = (insn >> 30 & 3) == 1;
+    if (top == 0x0e || (top == 0x1e && scalar)) {
+        if (insn >> 21 & 1)
+            return (insn >> 10 & 3) == 2 ? 0 : 5;
+        return (insn >> 10 & 1) && !(insn >> 15 & 1) ? 0 : 5;
+    }
+    if (top == 0x0f || (top == 0x1f && scalar)) {
+        if (insn >> 10 & 1)
+            return 0;
+        return (insn >> 22 & 3) == 1 ? 4 : 5;
+    }
+    return 0;
+}
+
+static bool gen_native(struct gen_state *state, uint32_t insn) {
+    uint32_t rm_mask = (1 << native_rm_bits(insn)) - 1;
+    uint32_t key = insn & ~0x3ff & ~(rm_mask << 16);
+    uint32_t start = 0, end = native_count;
+    while (start < end) {
+        uint32_t middle = (start + end) / 2;
+        if (native_keys[middle] < key)
+            start = middle + 1;
+        else
+            end = middle;
+    }
+    if (start == native_count || native_keys[start] != key)
+        return false;
+
+    uint32_t rd = insn & 0x1f, rn = insn >> 5 & 0x1f, rm = insn >> 16 & rm_mask;
+    // Of these, only conversions from floating point and smov write to a general
+    // purpose register
+    bool to_gpr = ((insn >> 24 & 0x5f) == 0x1e && (!(insn >> 21 & 1) || (insn >> 10 & 0x3f) == 0)) ||
+        (insn & 0xbfe0fc00) == 0x0e002c00;
+    uint64_t dst = !to_gpr ? rd * 16 : rd == 31 ? 1 << 15 : rd * 8;
+    gen(state, native_gadgets[start]);
+    gen(state, dst | (uint64_t) rn << 20 | (uint64_t) rm << 36);
+    return true;
+}
+
 static int gen_simd_fp(struct gen_state *state, uint32_t insn) {
+    if (gen_native(state, insn))
+        return 1;
+    // Some of the patterns below also match these
+    if ((insn & 0x5f000000) == 0x1f000000)
+        goto fp_three_source;
+
     // FMOV (immediate) - scalar floating-point immediate
     // Pattern: 0b00011110 0/1 1 0 imm8 10000 Rd
     // Mask 0xffa07fe0 ignores imm8 (bits 20-13), Rd (bits 4-0), and type (bit 22)
@@ -6130,6 +6202,7 @@ skip_three_different:
     //       = 01: FMSUB  (Fd = Fn * Fm - Fa)
     //       = 10: FNMADD (Fd = -(Fn * Fm) - Fa)
     //       = 11: FNMSUB (Fd = -(Fn * Fm) + Fa)
+fp_three_source:
     if ((insn & 0x5f000000) == 0x1f000000) {
         uint32_t M = (insn >> 31) & 1;
         uint32_t S = (insn >> 29) & 1;

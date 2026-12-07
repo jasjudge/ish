@@ -1288,7 +1288,17 @@ int cpu_run_to_interrupt(struct cpu_state *cpu, struct tlb *tlb) {
     struct asbestos *asbestos = cpu->mmu->asbestos;
     __atomic_add_fetch(&asbestos->active_threads, 1, __ATOMIC_RELAXED);
     tlb_refresh(tlb, cpu->mmu);
+    // The gadgets run the program's floating point instructions with the host's, so use
+    // the program's rounding mode and collect its exceptions
+    if (cpu->fpcr != 0)
+        __asm__ volatile("msr fpcr, %0" :: "r" ((uint64_t) cpu->fpcr));
+    __asm__ volatile("msr fpsr, %0" :: "r" ((uint64_t) cpu->fpsr));
     int interrupt = (CPU_HAS_SINGLE_STEP ? cpu_single_step : cpu_step_to_interrupt)(cpu, tlb);
+    uint64_t fpsr;
+    __asm__ volatile("mrs %0, fpsr" : "=r" (fpsr));
+    cpu->fpsr = fpsr;
+    if (cpu->fpcr != 0)
+        __asm__ volatile("msr fpcr, xzr");
     cpu->trapno = interrupt;
     __atomic_sub_fetch(&asbestos->active_threads, 1, __ATOMIC_RELAXED);
 

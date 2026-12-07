@@ -3608,7 +3608,10 @@ msub_store:
     b 2f
 1:  mov x10, #0
 2:
+    mov w9, #0x07c80000         // the bits that aren't about traps
+    and w10, w10, w9
     str w10, [_cpu, #CPU_fpcr]
+    msr fpcr, x10
     gret
 
 // MSR FPSR, Xt - write floating-point status register
@@ -3625,7 +3628,7 @@ msub_store:
     b 2f
 1:  mov x10, #0
 2:
-    str w10, [_cpu, #CPU_fpsr]
+    msr fpsr, x10
     gret
 
 // MSR DAIF, Xt - write interrupt mask register (NOP in emulation)
@@ -3718,7 +3721,7 @@ msub_store:
     b .Lmrs_store
 
 .Lmrs_fpsr:
-    ldr w10, [_cpu, #CPU_fpsr]
+    mrs x10, fpsr
     b .Lmrs_store
 
 .Lmrs_rndr:
