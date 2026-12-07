@@ -393,17 +393,21 @@ bool (*remove_user_default)(const char *name);
     [self _setUserTheme:[_defaults valueForKey:kPreferenceThemeKey]];
 }
 
-- (Palette *)palette {
+- (BOOL)usesDarkPalette {
     switch (self.colorScheme) {
         case ColorSchemeMatchSystem:
-            return self.class.systemThemeIsDark ? self.theme.darkPalette : self.theme.lightPalette;
+            return self.class.systemThemeIsDark;
         case ColorSchemeAlwaysDark:
-            return self.theme.darkPalette;
+            return YES;
         default:
             NSAssert(NO, @"invalid color scheme");
         case ColorSchemeAlwaysLight:
-            return self.theme.lightPalette;
+            return NO;
     }
+}
+
+- (Palette *)palette {
+    return self.usesDarkPalette ? self.theme.darkPalette : self.theme.lightPalette;
 }
 
 // MARK: shouldDisableDimming
@@ -590,7 +594,7 @@ bool (*remove_user_default)(const char *name);
 }
 
 - (BOOL)requestingDarkAppearance {
-    return (self.class.systemThemeIsDark && !self.theme.appearance.darkOverride) || (!self.class.systemThemeIsDark && self.theme.appearance.lightOverride);
+    return self.usesDarkPalette ? !self.theme.appearance.darkOverride : self.theme.appearance.lightOverride;
 }
 
 - (UIUserInterfaceStyle)userInterfaceStyle {
@@ -602,7 +606,7 @@ bool (*remove_user_default)(const char *name);
 }
 
 - (UIStatusBarStyle)statusBarStyle {
-    return self.requestingDarkAppearance ? UIStatusBarStyleLightContent : UIStatusBarStyleDefault;
+    return self.requestingDarkAppearance ? UIStatusBarStyleLightContent : UIStatusBarStyleDarkContent;
 }
 
 @end

@@ -160,6 +160,7 @@
                             options:0 owner:self usingBlock:^(typeof(self) self) {
         dispatch_async(dispatch_get_main_queue(), ^{
             [self _updateStyleFromPreferences:YES];
+            [self setNeedsStatusBarAppearanceUpdate];
         });
     }];
     [self _updateBadge];
