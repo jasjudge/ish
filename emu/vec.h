@@ -97,12 +97,12 @@ void vec_mull128(NO_CPU, const union xmm_reg *src, union xmm_reg *dst);
 void vec_madd_d128(NO_CPU, union xmm_reg *src, union xmm_reg *dst);
 void vec_sumabs_w128(NO_CPU, union xmm_reg *src, union xmm_reg *dst);
 
-void vec_add_p64(NO_CPU, union xmm_reg *src, union xmm_reg *dst);
-void vec_add_p32(NO_CPU, union xmm_reg *src, union xmm_reg *dst);
-void vec_sub_p64(NO_CPU, union xmm_reg *src, union xmm_reg *dst);
-void vec_sub_p32(NO_CPU, union xmm_reg *src, union xmm_reg *dst);
-void vec_mul_p64(NO_CPU, union xmm_reg *src, union xmm_reg *dst);
-void vec_mul_p32(NO_CPU, union xmm_reg *src, union xmm_reg *dst);
+void vec_add_pd128(NO_CPU, union xmm_reg *src, union xmm_reg *dst);
+void vec_add_ps128(NO_CPU, union xmm_reg *src, union xmm_reg *dst);
+void vec_sub_pd128(NO_CPU, union xmm_reg *src, union xmm_reg *dst);
+void vec_sub_ps128(NO_CPU, union xmm_reg *src, union xmm_reg *dst);
+void vec_mul_pd128(NO_CPU, union xmm_reg *src, union xmm_reg *dst);
+void vec_mul_ps128(NO_CPU, union xmm_reg *src, union xmm_reg *dst);
 
 void vec_or_dq128(NO_CPU, const union xmm_reg *src, union xmm_reg *dst);
 void vec_xor_dq128(NO_CPU, const union xmm_reg *src, union xmm_reg *dst);

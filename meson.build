@@ -67,7 +67,7 @@ emu_src += [
 ]
 
 if host_machine.cpu_family() == 'aarch64'
-    emu_src += [gadgets+'/fused.S']
+    emu_src += [gadgets+'/fused.S', gadgets+'/vec.S']
 endif
 
 libish_emu = library('ish_emu', emu_src, include_directories: includes)

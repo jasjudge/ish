@@ -580,7 +580,68 @@ static inline uint16_t cpu_reg_offset(enum arg arg, int index) {
     return 0;
 }
 
-static inline bool gen_vec(enum arg src, enum arg dst, void (*helper)(void), gadget_t read_mem_gadget, gadget_t write_mem_gadget, struct gen_state *state, struct modrm *modrm, uint8_t imm, bool seg_gs, bool has_imm) {
+#if defined(__aarch64__)
+// Helpers that have a gadget that does the same thing, see gadgets-aarch64/vec.S
+#define VEC_NATIVE_LIST(MOV, OP) \
+    MOV(merge32) \
+    MOV(merge64) \
+    MOV(merge128) \
+    MOV(zero128_copy32) \
+    MOV(zero128_copy64) \
+    MOV(zero128_copy128) \
+    OP(single_fadd32) \
+    OP(single_fadd64) \
+    OP(single_fsub32) \
+    OP(single_fsub64) \
+    OP(single_fmul32) \
+    OP(single_fmul64) \
+    OP(single_fdiv32) \
+    OP(single_fdiv64) \
+    OP(single_fsqrt32) \
+    OP(single_fsqrt64) \
+    OP(cvtss2sd32) \
+    OP(cvtsd2ss64) \
+    OP(add_ps128) \
+    OP(add_pd128) \
+    OP(sub_ps128) \
+    OP(sub_pd128) \
+    OP(mul_ps128) \
+    OP(mul_pd128) \
+    OP(add_b128) \
+    OP(add_w128) \
+    OP(add_d128) \
+    OP(add_q128) \
+    OP(sub_b128) \
+    OP(sub_w128) \
+    OP(sub_d128) \
+    OP(sub_q128) \
+    OP(and_dq128) \
+    OP(or_dq128) \
+    OP(xor_dq128) \
+    OP(andn128) \
+
+
+#define OP_DECL(name) extern void gadget_vec_native_reg_##name(void), gadget_vec_native_read_##name(void);
+#define MOV_DECL(name) OP_DECL(name) extern void gadget_vec_native_write_##name(void);
+VEC_NATIVE_LIST(MOV_DECL, OP_DECL)
+#define OP_ENTRY(name) {(void (*)(void)) vec_##name, gadget_vec_native_reg_##name, gadget_vec_native_read_##name, NULL},
+#define MOV_ENTRY(name) {(void (*)(void)) vec_##name, gadget_vec_native_reg_##name, gadget_vec_native_read_##name, gadget_vec_native_write_##name},
+static const struct vec_native {
+    void (*helper)(void);
+    gadget_t reg, read, write;
+} vec_natives[] = {
+    VEC_NATIVE_LIST(MOV_ENTRY, OP_ENTRY)
+};
+
+static const struct vec_native *find_vec_native(void (*helper)(void)) {
+    for (size_t i = 0; i < array_size(vec_natives); i++)
+        if (vec_natives[i].helper == helper)
+            return &vec_natives[i];
+    return NULL;
+}
+#endif
+
+static inline bool gen_vec(enum arg src, enum arg dst, void (*helper)(void), gadget_t read_mem_gadget, gadget_t write_mem_gadget, gadget_t fast_read_mem_gadget, gadget_t fast_write_mem_gadget, struct gen_state *state, struct modrm *modrm, uint8_t imm, bool seg_gs, bool has_imm) {
     bool rm_is_src = !could_be_memory(dst);
     enum arg rm = rm_is_src ? src : dst;
     enum arg reg = rm_is_src ? dst : src;
@@ -595,6 +656,46 @@ static inline bool gen_vec(enum arg src, enum arg dst, void (*helper)(void), gad
     uint64_t imm_arg = 0;
     if (has_imm)
         imm_arg = (uint64_t) imm << 32;
+
+#if defined(__aarch64__)
+    // The other gadgets are only needed if the helper uses general purpose registers
+    if (reg != arg_modrm_reg && rm != arg_modrm_val) {
+        extern void gadget_vec_fast_reg(void), gadget_vec_fast_imm(void);
+        const struct vec_native *native = has_imm ? NULL : find_vec_native(helper);
+        if (rm == arg_imm) {
+            GEN(gadget_vec_fast_imm);
+            GEN(helper);
+            GEN(((uint16_t) imm) | (cpu_reg_offset(reg, modrm->rm_opcode) << 16));
+        } else if (rm != arg_mem) {
+            assert(rm_reg_offset != 0);
+            uint64_t offsets = rm_is_src ?
+                rm_reg_offset | (reg_offset << 16) :
+                reg_offset | (rm_reg_offset << 16);
+            if (native != NULL) {
+                GEN(native->reg);
+                GEN(offsets);
+            } else {
+                GEN(gadget_vec_fast_reg);
+                GEN(helper);
+                GEN(offsets | imm_arg);
+            }
+        } else {
+            gen_addr(state, modrm, seg_gs);
+            gadget_t native_gadget = native == NULL ? NULL : rm_is_src ? native->read : native->write;
+            if (native_gadget != NULL) {
+                GEN(native_gadget);
+                GEN(state->orig_ip);
+                GEN(reg_offset);
+            } else {
+                GEN(rm_is_src ? fast_read_mem_gadget : fast_write_mem_gadget);
+                GEN(state->orig_ip);
+                GEN(helper);
+                GEN(reg_offset | imm_arg);
+            }
+        }
+        return true;
+    }
+#endif
 
     switch (rm) {
         case arg_xmm_modrm_val:
@@ -636,12 +737,22 @@ static inline bool gen_vec(enum arg src, enum arg dst, void (*helper)(void), gad
     return true;
 }
 
+#if defined(__aarch64__)
+#define vec_fast_decl(z) extern void gadget_vec_fast_read##z(void), gadget_vec_fast_write##z(void)
+#define vec_fast_read(z) gadget_vec_fast_read##z
+#define vec_fast_write(z) gadget_vec_fast_write##z
+#else
+#define vec_fast_decl(z)
+#define vec_fast_read(z) NULL
+#define vec_fast_write(z) NULL
+#endif
 #define has_imm_ false
 #define has_imm__imm true
 #define _v(src, dst, helper, _imm, z) do { \
     extern void gadget_vec_helper_read##z##_imm(void); \
     extern void gadget_vec_helper_write##z##_imm(void); \
-    if (!gen_vec(src, dst, (void (*)(void)) helper, gadget_vec_helper_read##z##_imm, gadget_vec_helper_write##z##_imm, state, &modrm, imm, seg_gs, has_imm_##_imm)) return false; \
+    vec_fast_decl(z); \
+    if (!gen_vec(src, dst, (void (*)(void)) helper, gadget_vec_helper_read##z##_imm, gadget_vec_helper_write##z##_imm, vec_fast_read(z), vec_fast_write(z), state, &modrm, imm, seg_gs, has_imm_##_imm)) return false; \
 } while (0)
 #define v_(op, src, dst, _imm,z) _v(arg_##src, arg_##dst, vec_##op##z, _imm,z)
 #define v(op, src, dst,z) v_(op, src, dst,,z)

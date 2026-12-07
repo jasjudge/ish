@@ -526,36 +526,52 @@ bool f80_gt(float80 a, float80 b) {
 }
 
 float80 f80_log2(float80 x) {
-    float80 zero = f80_from_int(0);
-    float80 one = f80_from_int(1);
-    float80 two = f80_from_int(2);
-    if (f80_isnan(x) || f80_lte(x, zero))
+    if (f80_isnan(x))
+        return x;
+    if (f80_iszero(x)) {
+        float80 f = F80_INF;
+        f.sign = 1;
+        return f;
+    }
+    if (x.sign)
         return F80_NAN;
+    if (f80_isinf(x))
+        return x;
 
-    int ipart = 0;
-    while (f80_lt(x, one)) {
-        ipart--;
-        x = f80_mul(x, two);
-    }
-    while (f80_gt(x, two)) {
-        ipart++;
-        x = f80_div(x, two);
-    }
-    float80 res = f80_from_int(ipart);
+    // split into exponent and significand, with the significand between 1 and 2
+    int exp = unbias_denormal(x.exp);
+    uint64_t signif = x.signif; // 1 bit of integer, 63 bits of fraction
+    int shift = __builtin_clzll(signif);
+    signif <<= shift;
+    exp -= shift;
 
-    float80 bit = one;
-    while (f80_gt(bit, zero)) {
-        while (f80_lte(x, two) && f80_gt(bit, zero)) {
-            x = f80_mul(x, x);
-            bit = f80_div(bit, two);
-        }
-        float80 oldres = res;
-        res = f80_add(res, bit);
-        if (oldres.signif == res.signif && oldres.exp == res.exp && oldres.sign == res.sign)
-            break;
-        x = f80_div(x, two);
+    // The calculation below is good to about 62 bits after the binary point,
+    // which isn't enough when the result is really close to 0.
+    if ((exp == 0 && signif < 0x8020000000000000) || (exp == -1 && signif > 0xffc0000000000000)) {
+        double diff = f80_to_double(f80_sub(x, f80_from_int(1)));
+        return f80_from_double(log1p(diff) * 1.4426950408889634);
     }
-    return res;
+
+    // Squaring a number doubles its logarithm. So if the square is 2 or more,
+    // the next bit of the logarithm is 1.
+    uint64_t frac = 0;
+    for (int i = 63; i >= 0; i--) {
+        uint128_t square = (uint128_t) signif * signif; // 2 bits of integer, 126 bits of fraction
+        uint64_t bit = square >> 127;
+        signif = square >> (63 + bit);
+        frac |= bit << i;
+    }
+
+    // exp + frac, with 64 bits of fraction
+    int sign = exp < 0;
+    uint128_t res = ((uint128_t) (__int128_t) exp << 64) + frac;
+    if (sign)
+        res = -res;
+    if (res == 0)
+        return f80_from_int(0);
+    float80 f = u128_normalize_round(res, 63, sign);
+    f.sign = sign;
+    return f;
 }
 
 float80 f80_sqrt(float80 x) {

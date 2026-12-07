@@ -376,12 +376,12 @@ void vec_single_ucomi64(struct cpu_state *cpu, const double *src, const double *
         } \
     }
 
-VEC_PACKED_OP(add_p, +, f64, 64, 2)
-VEC_PACKED_OP(add_p, +, f32, 32, 4)
-VEC_PACKED_OP(sub_p, -, f64, 64, 2)
-VEC_PACKED_OP(sub_p, -, f32, 32, 4)
-VEC_PACKED_OP(mul_p, *, f64, 64, 2)
-VEC_PACKED_OP(mul_p, *, f32, 32, 4)
+VEC_PACKED_OP(add_pd, +, f64, 128, 2)
+VEC_PACKED_OP(add_ps, +, f32, 128, 4)
+VEC_PACKED_OP(sub_pd, -, f64, 128, 2)
+VEC_PACKED_OP(sub_ps, -, f32, 128, 4)
+VEC_PACKED_OP(mul_pd, *, f64, 128, 2)
+VEC_PACKED_OP(mul_ps, *, f32, 128, 4)
 
 void vec_fcmp_pd128(NO_CPU, const union xmm_reg *src, union xmm_reg *dst, uint8_t type) {
     for (size_t i = 0; i < array_size(dst->f64); ++i)

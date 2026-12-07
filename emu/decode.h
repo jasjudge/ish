@@ -302,11 +302,11 @@ restart:
                 case 0x57: TRACEI("xorpd xmm:modrm, xmm");
                            READMODRM; V_OP(xor_dq, xmm_modrm_val, xmm_modrm_reg,128); break;
                 case 0x58: TRACEI("addpd xmm:modrm, xmm");
-                           READMODRM; V_OP(add_p, xmm_modrm_val, xmm_modrm_reg,64); break;
+                           READMODRM; V_OP(add_pd, xmm_modrm_val, xmm_modrm_reg,128); break;
                 case 0x59: TRACEI("mulpd xmm:modrm, xmm");
-                           READMODRM; V_OP(mul_p, xmm_modrm_val, xmm_modrm_reg,64); break;
+                           READMODRM; V_OP(mul_pd, xmm_modrm_val, xmm_modrm_reg,128); break;
                 case 0x5c: TRACEI("subpd xmm:modrm, xmm");
-                           READMODRM; V_OP(sub_p, xmm_modrm_val, xmm_modrm_reg,64); break;
+                           READMODRM; V_OP(sub_pd, xmm_modrm_val, xmm_modrm_reg,128); break;
                 case 0x60: TRACEI("punpcklbw xmm:modrm, xmm");
                            READMODRM; V_OP(unpackl_bw, xmm_modrm_val, xmm_modrm_reg,128); break;
                 case 0x61: TRACEI("punpcklwd xmm:modrm, xmm");
@@ -531,11 +531,11 @@ restart:
                            READMODRM; V_OP(xor_dq, xmm_modrm_val, xmm_modrm_reg,128); break;
 
                 case 0x58: TRACEI("addps xmm:modrm, xmm");
-                           READMODRM; V_OP(add_p, xmm_modrm_val, xmm_modrm_reg,32); break;
+                           READMODRM; V_OP(add_ps, xmm_modrm_val, xmm_modrm_reg,128); break;
                 case 0x59: TRACEI("mulps xmm:modrm, xmm");
-                           READMODRM; V_OP(mul_p, xmm_modrm_val, xmm_modrm_reg,32); break;
+                           READMODRM; V_OP(mul_ps, xmm_modrm_val, xmm_modrm_reg,128); break;
                 case 0x5c: TRACEI("subps xmm:modrm, xmm");
-                           READMODRM; V_OP(sub_p, xmm_modrm_val, xmm_modrm_reg,32); break;
+                           READMODRM; V_OP(sub_ps, xmm_modrm_val, xmm_modrm_reg,128); break;
 
                 case 0x62: TRACEI("punpckldq mm:modrm, mm");
                            READMODRM; V_OP(unpackl_dq, mm_modrm_val, mm_modrm_reg,64); break;
