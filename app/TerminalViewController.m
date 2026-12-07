@@ -263,24 +263,6 @@
 }
 
 #if !ISH_LINUX
-- (BOOL)canCloseWindow {
-    if (self.sceneSession == nil)
-        return NO;
-    if (UIDevice.currentDevice.userInterfaceIdiom == UIUserInterfaceIdiomPad)
-        return YES;
-    // iPhone Duo can show multiple windows, but only on the inner display. Only close this window if another one is on screen, otherwise a silent failure would leave the user with a dead terminal.
-    if (!UIApplication.sharedApplication.supportsMultipleScenes)
-        return NO;
-    for (UIScene *scene in UIApplication.sharedApplication.connectedScenes) {
-        if (scene.session == self.sceneSession || ![scene isKindOfClass:UIWindowScene.class])
-            continue;
-        if (scene.activationState == UISceneActivationStateForegroundActive ||
-            scene.activationState == UISceneActivationStateForegroundInactive)
-            return YES;
-    }
-    return NO;
-}
-
 - (void)processExited:(NSNotification *)notif {
     int pid = [notif.userInfo[@"pid"] intValue];
     if (pid != self.sessionPid)
@@ -290,7 +272,8 @@
     // On iOS 13, there are multiple windows, so just close this one.
     if (@available(iOS 13, *)) {
         // On iPhone, destroying scenes will fail, but the error doesn't actually go to the error handler, which is really stupid. Apple doesn't fix bugs, so I'm forced to just add a check here.
-        if (self.canCloseWindow) {
+        // This includes iPhone Duo, even though it supports multiple windows.
+        if (UIDevice.currentDevice.userInterfaceIdiom == UIUserInterfaceIdiomPad && self.sceneSession != nil) {
             [UIApplication.sharedApplication requestSceneSessionDestruction:self.sceneSession options:nil errorHandler:^(NSError *error) {
                 NSLog(@"scene destruction error %@", error);
                 self.sceneSession = nil;
