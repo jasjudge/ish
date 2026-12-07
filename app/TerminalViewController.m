@@ -95,11 +95,7 @@
         [self.bar removeArrangedSubview:self.hideKeyboardButton];
         [self.hideKeyboardButton removeFromSuperview];
     }
-    if (UIDevice.currentDevice.userInterfaceIdiom == UIUserInterfaceIdiomPhone) {
-        self.barHeight.constant = 36;
-    } else {
-        self.barHeight.constant = 43;
-    }
+    [self updateBarHeight];
     
     // SF Symbols is cool
     if (@available(iOS 13, *)) {
@@ -229,6 +225,24 @@
 }
 
 #if !ISH_LINUX
+- (BOOL)canCloseWindow {
+    if (self.sceneSession == nil)
+        return NO;
+    if (UIDevice.currentDevice.userInterfaceIdiom == UIUserInterfaceIdiomPad)
+        return YES;
+    // iPhone Duo can show multiple windows, but only on the inner display. Only close this window if another one is on screen, otherwise a silent failure would leave the user with a dead terminal.
+    if (!UIApplication.sharedApplication.supportsMultipleScenes)
+        return NO;
+    for (UIScene *scene in UIApplication.sharedApplication.connectedScenes) {
+        if (scene.session == self.sceneSession || ![scene isKindOfClass:UIWindowScene.class])
+            continue;
+        if (scene.activationState == UISceneActivationStateForegroundActive ||
+            scene.activationState == UISceneActivationStateForegroundInactive)
+            return YES;
+    }
+    return NO;
+}
+
 - (void)processExited:(NSNotification *)notif {
     int pid = [notif.userInfo[@"pid"] intValue];
     if (pid != self.sessionPid)
@@ -238,7 +252,7 @@
     // On iOS 13, there are multiple windows, so just close this one.
     if (@available(iOS 13, *)) {
         // On iPhone, destroying scenes will fail, but the error doesn't actually go to the error handler, which is really stupid. Apple doesn't fix bugs, so I'm forced to just add a check here.
-        if (UIDevice.currentDevice.userInterfaceIdiom == UIUserInterfaceIdiomPad && self.sceneSession != nil) {
+        if (self.canCloseWindow) {
             [UIApplication.sharedApplication requestSceneSessionDestruction:self.sceneSession options:nil errorHandler:^(NSError *error) {
                 NSLog(@"scene destruction error %@", error);
                 self.sceneSession = nil;
@@ -328,10 +342,9 @@
         return;
 
     CGRect screenKeyboardFrame = [notification.userInfo[UIKeyboardFrameEndUserInfoKey] CGRectValue];
-    UIScreen *screen = UIScreen.mainScreen;
     // notification.object is nil before iOS 16.1 and the correct UIScreen after iOS 16.1
-    if (notification.object != nil)
-        screen = notification.object;
+    // Avoid UIScreen.mainScreen when possible, it's ambiguous on devices with two displays
+    UIScreen *screen = notification.object ?: self.view.window.windowScene.screen ?: UIScreen.mainScreen;
     CGRect keyboardFrame = [self.view convertRect:screenKeyboardFrame fromCoordinateSpace:screen.coordinateSpace];
     if (CGRectEqualToRect(keyboardFrame, CGRectZero))
         return;
@@ -343,8 +356,10 @@
     // The keyboard appears to be undocked. This means it can either be split or
     // truly floating. In the former case we want to keep the pad, but in the
     // latter we should fall back to the input accessory view instead of the
-    // keyboard.
-    if (pad != keyboardFrame.size.height && keyboardFrame.size.width != UIScreen.mainScreen.bounds.size.width) {
+    // keyboard. Compare the whole keyboard to the screen, not just the part that
+    // overlaps this window, since the window may not be as wide as the screen.
+    BOOL floating = pad != keyboardFrame.size.height && screenKeyboardFrame.size.width != screen.bounds.size.width;
+    if (CGRectIsNull(intersection) || floating) {
         pad = MAX(self.view.safeAreaInsets.bottom, self.termView.inputAccessoryView.frame.size.height);
     }
     // NSLog(@"pad %f", pad);
@@ -387,6 +402,18 @@
             UserPreferences.shared.colorScheme = UserPreferences.shared.colorScheme;
         }
     }
+    // The size class can change at any time, e.g. when folding or unfolding iPhone Duo.
+    CGFloat oldBarHeight = self.barHeight.constant;
+    [self updateBarHeight];
+    if (self.barHeight.constant != oldBarHeight) {
+        [self.barView setNeedsLayout];
+        // The bar is in the keyboard's window, which won't notice the new height until something else causes a layout.
+        if (self.termView.isFirstResponder) {
+            dispatch_async(dispatch_get_main_queue(), ^{
+                [self.termView reloadInputViews];
+            });
+        }
+    }
 }
 
 #pragma mark Bar
@@ -406,15 +433,27 @@
     [self.termView resignFirstResponder];
 }
 
+// Whether there's room for iPad-sized keys. This is always true on iPad, and true on the inner display of iPhone Duo. Large iPhones in landscape are only regular horizontally, so they don't count.
+- (BOOL)usesLargeBar {
+    if (UIDevice.currentDevice.userInterfaceIdiom == UIUserInterfaceIdiomPad)
+        return YES;
+    return self.traitCollection.horizontalSizeClass == UIUserInterfaceSizeClassRegular &&
+        self.traitCollection.verticalSizeClass == UIUserInterfaceSizeClassRegular;
+}
+
+- (void)updateBarHeight {
+    self.barHeight.constant = self.usesLargeBar ? 43 : 36;
+}
+
 - (void)resizeBar {
     CGSize bar = self.barView.bounds.size;
     // set sizing parameters on bar
     // numbers stolen from iVim and modified somewhat
-    if (UIDevice.currentDevice.userInterfaceIdiom == UIUserInterfaceIdiomPhone) {
+    if (!self.usesLargeBar) {
         // phone
         [self setBarHorizontalPadding:6 verticalPadding:6 buttonWidth:32];
     } else if (bar.width >= 450) {
-        // wide ipad
+        // wide ipad, unfolded iPhone Duo
         [self setBarHorizontalPadding:15 verticalPadding:8 buttonWidth:43];
     } else {
         // narrow ipad (slide over)

@@ -49,6 +49,7 @@ static CGPoint anchors[] = {
     [self addTextLayer:@"←" direction:ArrowLeft];
     [self addTextLayer:@"→" direction:ArrowRight];
     [self layoutSublayersOfLayer:self.layer];
+    [self updateContentsScale];
     
     self.layer.cornerRadius = 5;
     self.layer.shadowOffset = CGSizeMake(0, 1);
@@ -93,7 +94,6 @@ static CGPoint anchors[] = {
 
 - (void)addTextLayer:(NSString *)text direction:(ArrowDirection)direction {
     CATextLayer *layer = [CATextLayer new];
-    layer.contentsScale = UIScreen.mainScreen.scale;
     layer.string = text;
     layer.fontSize = 15;
     UIFont *font = [UIFont systemFontOfSize:layer.fontSize];
@@ -106,6 +106,29 @@ static CGPoint anchors[] = {
     layer.anchorPoint = anchors[direction];
     [self.layer addSublayer:layer];
     self->arrowLayers[direction] = layer;
+}
+
+// The scale can change when moving between displays
+- (void)updateContentsScale {
+    CGFloat scale = self.traitCollection.displayScale;
+    if (scale <= 0) // unspecified
+        return;
+    for (int d = ArrowUp; d <= ArrowRight; d++) {
+        if (arrowLayers[d].contentsScale != scale) {
+            arrowLayers[d].contentsScale = scale;
+            [arrowLayers[d] setNeedsDisplay];
+        }
+    }
+}
+
+- (void)didMoveToWindow {
+    [super didMoveToWindow];
+    [self updateContentsScale];
+}
+
+- (void)traitCollectionDidChange:(UITraitCollection *)previousTraitCollection {
+    [super traitCollectionDidChange:previousTraitCollection];
+    [self updateContentsScale];
 }
 
 - (void)layoutSublayersOfLayer:(CALayer *)superlayer {
