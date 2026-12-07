@@ -761,6 +761,14 @@
 
 - (void)layoutSubviews {
     [self.terminalViewController resizeBar];
+    // The bar can show up or change size after the last keyboard notification
+    [self.terminalViewController scheduleKeyboardPaddingCorrection];
+}
+
+- (void)didMoveToWindow {
+    [super didMoveToWindow];
+    if (self.window != nil)
+        [self.terminalViewController scheduleKeyboardPaddingCorrection];
 }
 
 @end
