@@ -156,6 +156,11 @@
             [self setNeedsStatusBarAppearanceUpdate];
         });
     }];
+    [UserPreferences.shared observe:@[@"fullHeightInLaptopMode"] options:0 owner:self usingBlock:^(typeof(self) self) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            [self updateTopPadding];
+        });
+    }];
     [UserPreferences.shared observe:@[@"colorScheme", @"theme", @"hideExtraKeysWithExternalKeyboard"]
                             options:0 owner:self usingBlock:^(typeof(self) self) {
         dispatch_async(dispatch_get_main_queue(), ^{
@@ -390,7 +395,7 @@
     if (@available(iOS 26, *)) {
         static const CGFloat textPadding = 4; // screen-padding-size in term.js
         UIEdgeInsets safeArea = self.view.safeAreaInsets;
-        if (!CGRectIsNull(self.horizontalFold))
+        if (UserPreferences.shared.fullHeightInLaptopMode && !CGRectIsNull(self.horizontalFold))
             padding = -safeArea.top;
         CGFloat radii[] = {
             [self.cornerProbe effectiveRadiusForCorner:UIRectCornerTopLeft],

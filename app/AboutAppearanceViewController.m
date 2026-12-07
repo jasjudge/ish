@@ -16,6 +16,7 @@
 @property (strong, nonatomic) IBOutlet UISwitch *blinkCursor;
 @property (strong, nonatomic) IBOutlet UISegmentedControl *cursorStyle;
 @property (strong, nonatomic) IBOutlet UISwitch *hideStatusBar;
+@property (nonatomic) UISwitch *fullHeightInLaptopMode;
 @property UIFontPickerViewController *fontPicker API_AVAILABLE(ios(13));
 @end
 
@@ -62,6 +63,8 @@ char *previewString = "# cat /proc/ish/colors\r\n"
 
 - (void)viewDidLoad {
     [super viewDidLoad];
+    self.fullHeightInLaptopMode = [UISwitch new];
+    [self.fullHeightInLaptopMode addTarget:self action:@selector(fullHeightInLaptopModeChanged:) forControlEvents:UIControlEventValueChanged];
     [UserPreferences.shared observe:@[@"theme", @"fontSize", @"fontFamily", @"colorScheme"]
                             options:0 owner:self usingBlock:^(typeof(self) self) {
         dispatch_async(dispatch_get_main_queue(), ^{
@@ -69,7 +72,7 @@ char *previewString = "# cat /proc/ish/colors\r\n"
         });
     }];
     
-    [UserPreferences.shared observe:@[@"cursorStyle", @"blinkCursor", @"hideStatusBar"]
+    [UserPreferences.shared observe:@[@"cursorStyle", @"blinkCursor", @"hideStatusBar", @"fullHeightInLaptopMode"]
                             options:0 owner:self usingBlock:^(typeof(self) self) {
         dispatch_async(dispatch_get_main_queue(), ^{
             [self updateOtherControls];
@@ -111,6 +114,11 @@ enum {
     NumberOfSections,
 };
 
+- (BOOL)hasLaptopMode {
+    // iPhone Duo is the only iPhone that supports multiple windows
+    return UIDevice.currentDevice.userInterfaceIdiom == UIUserInterfaceIdiomPhone && UIApplication.sharedApplication.supportsMultipleScenes;
+}
+
 - (NSInteger)numberOfSectionsInTableView:(UITableView *)tableView {
     return NumberOfSections;
 }
@@ -121,7 +129,7 @@ enum {
         case MainSection: return 3;
         case ColorSchemeSection: return 3;
         case CursorSection: return 2;
-        case StatusBarSection: return 1;
+        case StatusBarSection: return self.hasLaptopMode ? 2 : 1;
         default: NSAssert(NO, @"unhandled section"); return 0;
     }
 }
@@ -139,6 +147,7 @@ enum {
 - (NSString *)tableView:(UITableView *)tableView titleForFooterInSection:(NSInteger)section {
     switch (section) {
         case PreviewSection: return @"Change the color scheme used for the preview.";
+        case StatusBarSection: return self.hasLaptopMode ? @"In laptop mode, when iPhone is partially folded, full height shows text next to the status bar. The status bar may cover the ends of long lines." : nil;
         default: return nil;
     }
 }
@@ -164,6 +173,14 @@ enum {
 }
 
 - (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath {
+    if (indexPath.section == StatusBarSection && indexPath.row == 1) {
+        UITableViewCell *cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:nil];
+        cell.textLabel.text = @"Full Height in Laptop Mode";
+        cell.accessoryView = self.fullHeightInLaptopMode;
+        cell.selectionStyle = UITableViewCellSelectionStyleNone;
+        return cell;
+    }
+
     UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:[self reuseIdentifierForIndexPath:indexPath] forIndexPath:indexPath];
     cell.selectionStyle = UITableViewCellSelectionStyleDefault;
     
@@ -253,6 +270,7 @@ enum {
 
 - (void)updateOtherControls {
     self.hideStatusBar.on = UserPreferences.shared.hideStatusBar;
+    self.fullHeightInLaptopMode.on = UserPreferences.shared.fullHeightInLaptopMode;
     self.cursorStyle.selectedSegmentIndex = UserPreferences.shared.cursorStyle;
     self.blinkCursor.on = UserPreferences.shared.blinkCursor;
     [self setNeedsStatusBarAppearanceUpdate];
@@ -290,6 +308,10 @@ enum {
 - (IBAction)hideStatusBarChanged:(UISwitch *)sender {
     UserPreferences.shared.hideStatusBar = sender.on;
     [self setNeedsStatusBarAppearanceUpdate];
+}
+
+- (void)fullHeightInLaptopModeChanged:(UISwitch *)sender {
+    UserPreferences.shared.fullHeightInLaptopMode = sender.on;
 }
 
 - (IBAction)cursorStyleChanged:(UISegmentedControl *)sender {
