@@ -152,7 +152,7 @@
 		BB38598127BCEC78000A1082 /* braces.png in Resources */ = {isa = PBXBuildFile; fileRef = BB38597B27BCEC78000A1082 /* braces.png */; };
 		BB38599727BCEE6B000A1082 /* braces.png in Resources */ = {isa = PBXBuildFile; fileRef = BB38597B27BCEC78000A1082 /* braces.png */; };
 		BB38599927BCEE6B000A1082 /* pixel.png in Resources */ = {isa = PBXBuildFile; fileRef = BB38597927BCEC78000A1082 /* pixel.png */; };
-		BB38599D27BCEE6B000A1082 /* icon.png in Resources */ = {isa = PBXBuildFile; fileRef = BB1B9A4223A5E96900414052 /* icon.png */; };
+		BB38599D27BCEE6B000A1082 /* midnight.png in Resources */ = {isa = PBXBuildFile; fileRef = BB1B9A4223A5E96900414052 /* midnight.png */; };
 		BB38599E27BCEE6B000A1082 /* fold.png in Resources */ = {isa = PBXBuildFile; fileRef = BB38597627BCEC70000A1082 /* fold.png */; };
 		BB38599F27BCEE6B000A1082 /* keycap.png in Resources */ = {isa = PBXBuildFile; fileRef = BB4A922D24EDA461002F5A96 /* keycap.png */; };
 		BB3859A027BCEE6B000A1082 /* phosphor.png in Resources */ = {isa = PBXBuildFile; fileRef = BB4A923124EDA560002F5A96 /* phosphor.png */; };
@@ -213,7 +213,7 @@
 		BBEF1991268066D1001225BD /* keycap.png in Resources */ = {isa = PBXBuildFile; fileRef = BB4A922D24EDA461002F5A96 /* keycap.png */; };
 		BBEF1993268066D1001225BD /* term.css in Resources */ = {isa = PBXBuildFile; fileRef = BB4A53AF1FAA787900A72ACE /* term.css */; };
 		BBEF1994268066D1001225BD /* term.js in Resources */ = {isa = PBXBuildFile; fileRef = BB4A539C1FAA490C00A72ACE /* term.js */; };
-		BBEF1996268066D1001225BD /* icon.png in Resources */ = {isa = PBXBuildFile; fileRef = BB1B9A4223A5E96900414052 /* icon.png */; };
+		BBEF1996268066D1001225BD /* midnight.png in Resources */ = {isa = PBXBuildFile; fileRef = BB1B9A4223A5E96900414052 /* midnight.png */; };
 		BBF06F6C2CC4C134009F5DB5 /* fchdir.c in Sources */ = {isa = PBXBuildFile; fileRef = BB0DF6F22CC4B01000EFECAE /* fchdir.c */; };
 		BBFB2C7E259026C200545EAB /* libish_emu.a in Frameworks */ = {isa = PBXBuildFile; fileRef = BBFB2C5B2590257E00545EAB /* libish_emu.a */; };
 		BBFB2CEC2590296B00545EAB /* libish_emu.a in Frameworks */ = {isa = PBXBuildFile; fileRef = BBFB2C5B2590257E00545EAB /* libish_emu.a */; };
@@ -599,7 +599,7 @@
 		BB13F7DC200AD81D003D1C4D /* libish.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; includeInIndex = 0; path = libish.a; sourceTree = BUILT_PRODUCTS_DIR; };
 		BB149E7E256DC97C00F57815 /* PassthroughView.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = PassthroughView.h; sourceTree = "<group>"; };
 		BB149E7F256DC97C00F57815 /* PassthroughView.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = PassthroughView.m; sourceTree = "<group>"; };
-		BB1B9A4223A5E96900414052 /* icon.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; name = icon.png; path = app/Icons/icon.png; sourceTree = SOURCE_ROOT; };
+		BB1B9A4223A5E96900414052 /* midnight.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; name = midnight.png; path = app/Icons/midnight.png; sourceTree = SOURCE_ROOT; };
 		BB1D9D91234A8FE100F364E8 /* AboutNavigationController.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = AboutNavigationController.h; sourceTree = "<group>"; };
 		BB1D9D92234A8FE100F364E8 /* AboutNavigationController.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = AboutNavigationController.m; sourceTree = "<group>"; };
 		BB21A16F2689041500BD19B4 /* libfakefs.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; includeInIndex = 0; path = libfakefs.a; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -889,7 +889,7 @@
 				BB38597927BCEC78000A1082 /* pixel.png */,
 				BB38597A27BCEC78000A1082 /* paper.png */,
 				BB38597B27BCEC78000A1082 /* braces.png */,
-				BB1B9A4223A5E96900414052 /* icon.png */,
+				BB1B9A4223A5E96900414052 /* midnight.png */,
 				BB4A922D24EDA461002F5A96 /* keycap.png */,
 			);
 			path = Icons;
@@ -1698,7 +1698,7 @@
 				BB38599927BCEE6B000A1082 /* pixel.png in Resources */,
 				BB792B5D1F96D90D00FFB7A4 /* Assets.xcassets in Resources */,
 				BB792B601F96D90D00FFB7A4 /* LaunchScreen.storyboard in Resources */,
-				BB38599D27BCEE6B000A1082 /* icon.png in Resources */,
+				BB38599D27BCEE6B000A1082 /* midnight.png in Resources */,
 				BBBF7B5C2415CDBB00EC4C14 /* Settings.bundle in Resources */,
 				BBBCE7E321D2F02200CA00B3 /* About.storyboard in Resources */,
 				BB3859A627BCEE6B000A1082 /* nautilus.png in Resources */,
@@ -1744,7 +1744,7 @@
 				BBEF1991268066D1001225BD /* keycap.png in Resources */,
 				BBEF1993268066D1001225BD /* term.css in Resources */,
 				BBEF1994268066D1001225BD /* term.js in Resources */,
-				BBEF1996268066D1001225BD /* icon.png in Resources */,
+				BBEF1996268066D1001225BD /* midnight.png in Resources */,
 				BB38598127BCEC78000A1082 /* braces.png in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

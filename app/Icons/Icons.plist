@@ -5,7 +5,7 @@
 	<key></key>
 	<dict>
 		<key>description</key>
-		<string>Midnight</string>
+		<string>Automatic</string>
 	</dict>
 	<key>braces</key>
 	<dict>
@@ -21,6 +21,11 @@
 	<dict>
 		<key>description</key>
 		<string>Keycap</string>
+	</dict>
+	<key>midnight</key>
+	<dict>
+		<key>description</key>
+		<string>Midnight</string>
 	</dict>
 	<key>nautilus</key>
 	<dict>

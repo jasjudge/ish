@@ -54,7 +54,7 @@
 - (UICollectionViewCell *)collectionView:(UICollectionView *)collectionView cellForItemAtIndexPath:(NSIndexPath *)indexPath {
     AltIconCell *cell = [collectionView dequeueReusableCellWithReuseIdentifier:@"icon" forIndexPath:indexPath];
     NSString *iconName = self.altIconNames[indexPath.item];
-    [cell updateImage:[UIImage imageNamed:iconName.length == 0 ? @"icon" : iconName]
+    [cell updateImage:[UIImage imageNamed:iconName.length == 0 ? @"DefaultIcon" : iconName]
                  name:self.altIcons[iconName][@"description"]];
     return cell;
 }
