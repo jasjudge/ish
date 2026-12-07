@@ -6,7 +6,8 @@ Changes made in this fork by [jasjudge](https://github.com/jasjudge), compared t
 
 ### Changed
 
-- Programs run faster. On a Mac, encoding H.264 video with ffmpeg takes about half as long, and other programs tested take 20 to 55% less time. Common 32-bit instructions now use combined gadgets on ARM, and compiled code stays cached between interrupts.
+- Programs run faster. On a Mac, encoding H.264 video with ffmpeg takes about half as long, and other programs tested take about 20 to 55% less time. Common 32-bit instructions now use combined gadgets on ARM, and compiled code stays cached between interrupts.
+- The app asks iOS for a higher memory limit. On an iPhone Duo, this raises it from about 3.3 GB to 6.1 GB, shared by all windows.
 
 ### Fixed
 
@@ -38,6 +39,7 @@ Changes made in this fork by [jasjudge](https://github.com/jasjudge), compared t
 - `app/AboutAppearanceViewController.m`
 - `app/ArrowBarButton.m`
 - `app/Base.lproj/Terminal.storyboard`
+- `app/iSH.entitlements`
 - `app/Terminal.m`
 - `app/TerminalView.m`
 - `app/TerminalViewController.m`
