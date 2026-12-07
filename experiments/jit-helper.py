@@ -42,12 +42,11 @@ while True:
     t=time.time()
     if x0==0:
         x0=p.AllocateMemory(x1,lldb.ePermissionsReadable|lldb.ePermissionsExecutable,e); print('allocated',hex(x0),e,flush=True)
-    n=0
-    for o in range(0,x1,PAGE):
-        b=p.ReadMemory(x0+o,1,e)
-        if not e.Success(): print('read failed',hex(x0+o),e); break
-        p.WriteMemory(x0+o,b,e)
-        if not e.Success(): print('write failed',hex(x0+o),e); break
-        n+=1
-    print(f'prepared {n} pages in {time.time()-t:.1f} s',flush=True)
+    # Every page has to be written to by the debugger. Big writes get split into
+    # as few packets as possible, which is a lot faster than one at a time.
+    CHUNK=1<<20
+    for o in range(0,x1,CHUNK):
+        p.WriteMemory(x0+o,bytes(min(CHUNK,x1-o)),e)
+        if not e.Success(): print('write failed',hex(x0+o),e,flush=True); break
+    print(f'prepared {x1>>20} MB in {time.time()-t:.1f} s',flush=True)
     f=th.GetFrameAtIndex(0); f.FindRegister('x0').SetValueFromCString(hex(x0),e); print('set x0',e,flush=True); p.Continue()

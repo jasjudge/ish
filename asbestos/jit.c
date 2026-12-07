@@ -5,6 +5,7 @@
 #include <mach/mach.h>
 #include <sys/mman.h>
 #include <libkern/OSCacheControl.h>
+#include <unistd.h>
 #endif
 #include "asbestos/asbestos.h"
 #include "asbestos/frame.h"
@@ -40,6 +41,33 @@ bool jit_init_self(size_t size) {
         return false;
     jit_init((void *) rx, rw, size);
     return true;
+}
+
+// x16 = 1: allocate x1 bytes of executable memory, and return it in x0
+// x16 = 0: detach
+__attribute__((naked, noinline)) static void *debugger_allocate(void *UNUSED(addr), size_t UNUSED(size)) {
+    __asm__("mov x16, #1\n brk #0xf00d\n ret");
+}
+__attribute__((naked, noinline)) static void debugger_detach(void) {
+    __asm__("mov x16, #0\n brk #0xf00d\n ret");
+}
+
+bool jit_init_debugger(size_t size) {
+    extern int csops(pid_t pid, unsigned ops, void *addr, size_t size);
+    uint32_t flags = 0;
+    while (csops(getpid(), 0 /* CS_OPS_STATUS */, &flags, sizeof(flags)) < 0 || !(flags & 0x10000000 /* CS_DEBUGGED */))
+        usleep(100000);
+
+    void *rx = debugger_allocate(NULL, size);
+    bool ok = rx != NULL && (uintptr_t) rx % 16384 == 0;
+    vm_address_t rw = 0;
+    vm_prot_t cur, max;
+    ok = ok && vm_remap(mach_task_self(), &rw, size, 0, VM_FLAGS_ANYWHERE, mach_task_self(), (vm_address_t) rx, FALSE, &cur, &max, VM_INHERIT_NONE) == KERN_SUCCESS;
+    ok = ok && vm_protect(mach_task_self(), rw, size, FALSE, VM_PROT_READ | VM_PROT_WRITE) == KERN_SUCCESS;
+    debugger_detach();
+    if (ok)
+        jit_init(rx, (void *) rw, size);
+    return ok;
 }
 
 bool jit_enabled(void) {
@@ -597,6 +625,7 @@ void jit_compile(struct gen_state *state) {
 #else
 void jit_init(void *UNUSED(rx), void *UNUSED(rw), size_t UNUSED(size)) {}
 bool jit_init_self(size_t UNUSED(size)) { return false; }
+bool jit_init_debugger(size_t UNUSED(size)) { return false; }
 bool jit_enabled(void) { return false; }
 struct jit_op *jit_new_op(struct gen_state *UNUSED(state), int UNUSED(kind), unsigned UNUSED(start)) { static struct jit_op dummy; return &dummy; }
 void jit_free_ops(struct gen_state *UNUSED(state)) {}

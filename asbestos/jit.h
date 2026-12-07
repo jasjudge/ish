@@ -54,6 +54,9 @@ struct jit_op {
 void jit_init(void *rx, void *rw, size_t size);
 // Allocates the memory itself, which is only possible on a Mac
 bool jit_init_self(size_t size);
+// Waits for a debugger running experiments/jit-helper.py to allocate it, which is
+// the only way on iOS. Can be called while programs are already running.
+bool jit_init_debugger(size_t size);
 bool jit_enabled(void);
 struct jit_op *jit_new_op(struct gen_state *state, int kind, unsigned start);
 // Call after gen_end
