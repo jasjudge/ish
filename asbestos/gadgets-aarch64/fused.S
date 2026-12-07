@@ -95,18 +95,65 @@ fused_array2 lea_br, REG_LIST
         gret 1
         read_bullshit \size, \name\()_br_\base_name\()_\dst_name
 .endm
+# 8 and 16 are zero extended, s8 and s16 are sign extended
+.macro do_load_all name, size, s
+    .each_reg do_load \name, \size, \s,
+    .macro x base_name, base
+        .each_reg do_load_base \name, \size, \s, \base_name, \base,
+    .endm
+    .each_reg x
+    .purgem x
+    fused_array \name\()_mr, REG_LIST
+    fused_array2 \name\()_br, REG_LIST
+.endm
+do_load_all loadm, 32,
+do_load_all loadm8, 8, b
+do_load_all loadm16, 16, h
+do_load_all loadms8, 8, sb
+do_load_all loadms16, 16, sh
+
+# calculate an address from a base register, an index register, and an offset
+# [base * 32 + index * 4 + shift]
+
+.macro do_addr_si shift, base_name, base, index_name, index
+    .gadget addr_si_\base_name\()_\index_name\()_\shift
+        ldr _addr, [_ip]
+        add _addr, _addr, \base
+        add _addr, _addr, \index, lsl \shift
+        gret 1
+.endm
+.macro do_addr_si_row shift, base_name, base
+    .each_reg do_addr_si \shift, \base_name, \base,
+.endm
+.irp shift, 0,1,2,3
+    .each_reg do_addr_si_row \shift,
+.endr
+.macro addr_si_array_entry base, index
+    .quad NAME(gadget_addr_si_\base\()_\index\()_0)
+    .quad NAME(gadget_addr_si_\base\()_\index\()_1)
+    .quad NAME(gadget_addr_si_\base\()_\index\()_2)
+    .quad NAME(gadget_addr_si_\base\()_\index\()_3)
+.endm
+.macro addr_si_array_row base, list:vararg
+    .irp index, \list
+        addr_si_array_entry \base, \index
+    .endr
+.endm
+_gadget_array_start addr_si
+.irp base, REG_LIST
+    addr_si_array_row \base, REG_LIST
+.endr
+.popsection
+
+# the end of a lea that's more complicated than a base and an offset
 .macro x name, reg
-    do_load loadm, 32, , \name, \reg
-    do_load loadm8, 8, b, \name, \reg
-    .each_reg do_load_base loadm, 32, , \name, \reg,
-    .each_reg do_load_base loadm8, 8, b, \name, \reg,
+    .gadget lea_mr_\name
+        mov \reg, _addr
+        gret
 .endm
 .each_reg x
 .purgem x
-fused_array loadm_mr, REG_LIST
-fused_array loadm8_mr, REG_LIST
-fused_array2 loadm_br, REG_LIST
-fused_array2 loadm8_br, REG_LIST
+fused_array lea_mr, REG_LIST
 
 # mov reg, mem
 
@@ -139,6 +186,20 @@ fused_array2 loadm8_br, REG_LIST
 fused_array storem_rm, REG_LIST
 fused_array2 storem_rb, REG_LIST
 
+# mov reg8, mem and mov reg16, mem, with the address in _addr already
+.macro do_store_small name, size, s, src_name, src
+    .gadget \name\()_rm_\src_name
+        write_prep \size, \name\()_rm_\src_name
+        str\s \src, [_xaddr]
+        write_done \size, \name\()_rm_\src_name
+        gret 1
+        write_bullshit \size, \name\()_rm_\src_name
+.endm
+.each_reg do_store_small storem8, 8, b,
+.each_reg do_store_small storem16, 16, h,
+fused_array storem8_rm, REG_LIST
+fused_array storem16_rm, REG_LIST
+
 # push reg and pop reg
 
 .macro x name, reg
@@ -164,40 +225,124 @@ fused_array2 storem_rb, REG_LIST
 fused_array push_r, REG_LIST
 fused_array pop_r, REG_LIST
 
-# arithmetic on a register, with a register or an immediate
+# Arithmetic on a register, with a register, an immediate, or memory (with the
+# address in _addr already). The _nf ones are the same but don't set the flags,
+# for when nothing is going to look at them. They need to have the same
+# arguments, because they get patched in later.
 
-.macro do_alu_rr op, armop, writeback, src_name, src, dst_name, dst
-    .gadget alu_\op\()_rr_\src_name\()_\dst_name
-        mov _tmp, \dst
-        _do_op \armop, \src, 32,
-        .if \writeback
-            mov \dst, _tmp
+.gadget nop
+    gret
+.gadget nop_1
+    gret 1
+
+.macro do_alu_rr op, armop, nf, writeback, src_name, src, dst_name, dst
+    .gadget alu_\op\nf\()_rr_\src_name\()_\dst_name
+        .ifb \nf
+            mov _tmp, \dst
+            _do_op \armop, \src, 32,
+            .if \writeback
+                mov \dst, _tmp
+            .endif
+        .else
+            \armop \dst, \dst, \src
         .endif
         gret
 .endm
-.macro do_alu_ri op, armop, writeback, dst_name, dst
-    .gadget alu_\op\()_ri_\dst_name
-        mov _tmp, \dst
+.macro do_alu_ri op, armop, nf, writeback, dst_name, dst
+    .gadget alu_\op\nf\()_ri_\dst_name
         ldr w8, [_ip]
-        _do_op \armop, w8, 32,
-        .if \writeback
-            mov \dst, _tmp
+        .ifb \nf
+            mov _tmp, \dst
+            _do_op \armop, w8, 32,
+            .if \writeback
+                mov \dst, _tmp
+            .endif
+        .else
+            \armop \dst, \dst, w8
         .endif
         gret 1
 .endm
-.macro do_alu_row op, armop, writeback, src_name, src
-    .each_reg do_alu_rr \op, \armop, \writeback, \src_name, \src,
+.macro do_alu_mr op, armop, nf, writeback, dst_name, dst
+    .gadget alu_\op\nf\()_mr_\dst_name
+        read_prep 32, alu_\op\nf\()_mr_\dst_name
+        ldr w8, [_xaddr]
+        .ifb \nf
+            mov _tmp, \dst
+            _do_op \armop, w8, 32,
+            .if \writeback
+                mov \dst, _tmp
+            .endif
+        .else
+            \armop \dst, \dst, w8
+        .endif
+        gret 1
+        read_bullshit 32, alu_\op\nf\()_mr_\dst_name
 .endm
-.macro do_alu op, armop, writeback
-    .each_reg do_alu_row \op, \armop, \writeback,
-    .each_reg do_alu_ri \op, \armop, \writeback,
-    fused_array2 alu_\op\()_rr, REG_LIST
+.macro do_alu_row op, armop, nf, writeback, src_name, src
+    .each_reg do_alu_rr \op, \armop, \nf, \writeback, \src_name, \src,
+.endm
+.macro do_alu op, armop, writeback, nf
+    .each_reg do_alu_row \op, \armop, \nf, \writeback,
+    .each_reg do_alu_ri \op, \armop, \nf, \writeback,
+    .each_reg do_alu_mr \op, \armop, \nf, \writeback,
+    fused_array2 alu_\op\nf\()_rr, REG_LIST
+    fused_array alu_\op\nf\()_ri, REG_LIST
+    fused_array alu_\op\nf\()_mr, REG_LIST
+.endm
+do_alu add, add, 1,
+do_alu sub, sub, 1,
+do_alu and, and, 1,
+do_alu or, orr, 1,
+do_alu xor, eor, 1,
+do_alu cmp, sub, 0,
+do_alu test, and, 0,
+do_alu add, add, 1, _nf
+do_alu sub, sub, 1, _nf
+do_alu and, and, 1, _nf
+do_alu or, orr, 1, _nf
+do_alu xor, eor, 1, _nf
+
+# Shifts by an immediate, which must be between 1 and 31. See do_shift in bits.S
+# for how the flags work.
+
+.macro do_shift_ri op, armop, dst_name, dst
+    .gadget alu_\op\()_ri_\dst_name
+        ldr w8, [_ip]
+        .ifc \op,shr
+            lsr w10, \dst, 31
+        .endif
+        sub w8, w8, 1
+        \armop w0, \dst, w8
+        .ifc \op,shl
+            ubfx w9, w0, 31, 1
+            ubfx w10, w0, 30, 1
+            eor w10, w10, w9
+        .else
+            and w9, w0, 1
+        .endif
+        .ifc \op,sar
+            mov w10, 0
+        .endif
+        strb w9, [_cpu, CPU_cf]
+        strb w10, [_cpu, CPU_of]
+        \armop _tmp, w0, 1
+        mov \dst, _tmp
+        setf_zsp
+        clearf_a
+        gret 1
+    .gadget alu_\op\()_nf_ri_\dst_name
+        ldr w8, [_ip]
+        \armop \dst, \dst, w8
+        gret 1
+.endm
+.irp op, shl,shr,sar
+    .ifc \op,shl
+        .each_reg do_shift_ri shl, lsl,
+    .else N .ifc \op,shr
+        .each_reg do_shift_ri shr, lsr,
+    .else
+        .each_reg do_shift_ri sar, asr,
+    .endif N .endif
     fused_array alu_\op\()_ri, REG_LIST
-.endm
-do_alu add, add, 1
-do_alu sub, sub, 1
-do_alu and, and, 1
-do_alu or, orr, 1
-do_alu xor, eor, 1
-do_alu cmp, sub, 0
-do_alu test, and, 0
+    fused_array alu_\op\()_nf_ri, REG_LIST
+.endr

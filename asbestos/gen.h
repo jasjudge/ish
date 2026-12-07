@@ -13,6 +13,21 @@ struct gen_state {
     unsigned capacity;
     unsigned jump_ip[2];
     unsigned block_patch_ip; // for call/call_indir gadgets
+
+    // What the current instruction does with the flags. Set by the macros that
+    // know, everything else is assumed to need them.
+    enum {
+        flags_used, // might read the flags, or leave some of them alone
+        flags_ignored, // doesn't read or write the flags
+        flags_set, // sets all the flags without reading any of them
+    } flags;
+    // If the flags set by the last instruction turn out not to be needed, the
+    // gadget at this index can be replaced. 0 if there isn't one.
+    unsigned flags_gadget;
+    void (*flags_gadget_replacement)(void);
+    // the same, for the current instruction
+    unsigned new_flags_gadget;
+    void (*new_flags_gadget_replacement)(void);
 };
 
 void gen_start(addr_t addr, struct gen_state *state);
