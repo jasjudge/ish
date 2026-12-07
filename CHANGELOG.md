@@ -6,13 +6,15 @@ Changes made in this fork by [jasjudge](https://github.com/jasjudge), compared t
 
 ### Changed
 
-- Programs run faster. On a Mac, encoding H.264 video with ffmpeg takes about half as long, and other programs tested take about 20 to 55% less time. Common 32-bit instructions now use combined gadgets on ARM, and compiled code stays cached between interrupts.
+- Programs run faster. On a Mac, encoding H.264 video with ffmpeg takes about a third of the time it used to. Common instructions use combined gadgets on ARM and don't set flags that aren't used, common vector instructions don't call a C function, compiled code stays cached between interrupts, and threads wait for each other less.
 - The app asks iOS for a higher memory limit. On an iPhone Duo, this raises it from about 3.3 GB to 6.1 GB, shared by all windows.
 
 ### Fixed
 
 - ffmpeg crashed with "Illegal instruction", because `cvtsd2si` and `cvtss2si` weren't implemented.
 - Wrong results from `cmpps`, `movhlps`, `movlhps`, and some conversions between floating point numbers and integers.
+- The x87 `log2` instruction returned the wrong result for 0, and never finished for infinity.
+- The key bar sometimes covered the end of the terminal.
 - Programs that generate code could run an old version of it after making it executable with `mprotect`.
 
 ## 2026-12-06
@@ -47,12 +49,17 @@ Changes made in this fork by [jasjudge](https://github.com/jasjudge), compared t
 - `app/UserPreferences.m`
 - `asbestos/asbestos.c`
 - `asbestos/asbestos.h`
+- `asbestos/frame.h`
 - `asbestos/gadgets-aarch64/fused.S`
 - `asbestos/gadgets-aarch64/gadgets.h`
 - `asbestos/gadgets-aarch64/math.h`
 - `asbestos/gadgets-aarch64/math.S`
+- `asbestos/gadgets-aarch64/vec.S`
 - `asbestos/gen.c`
+- `asbestos/gen.h`
+- `asbestos/offsets.c`
 - `emu/decode.h`
+- `emu/float80.c`
 - `emu/vec.c`
 - `emu/vec.h`
 - `kernel/memory.c`
