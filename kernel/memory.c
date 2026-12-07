@@ -182,6 +182,10 @@ int pt_set_flags(struct mem *mem, page_t start, pages_t pages, int flags) {
         struct pt_entry *entry = mem_pt(mem, page);
         int old_flags = entry->flags;
         entry->flags = flags;
+        // The page could have been written to while it wasn't executable, which
+        // doesn't necessarily get rid of the compiled blocks in it
+        if ((flags & ~old_flags) & P_EXEC)
+            asbestos_invalidate_page(mem->mmu.asbestos, page);
         // check if protection is increasing
         if ((flags & ~old_flags) & (P_READ|P_WRITE)) {
             void *data = (char *) entry->data->data + entry->offset;
