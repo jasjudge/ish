@@ -66,6 +66,10 @@ emu_src += [
     offsets,
 ]
 
+if host_machine.cpu_family() == 'aarch64'
+    emu_src += [gadgets+'/fused.S']
+endif
+
 libish_emu = library('ish_emu', emu_src, include_directories: includes)
 
 libfakefs = library('fakefs',

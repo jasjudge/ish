@@ -27,6 +27,11 @@ struct asbestos {
         struct list blocks[2];
     } *page_hash;
 
+    // Changes whenever a block is invalidated or freed, so threads know when to
+    // throw out the block pointers they're holding on to. Values are never
+    // reused, even by a different asbestos. Access atomically.
+    uint64_t generation;
+
     lock_t lock;
     wrlock_t jetsam_lock;
 };

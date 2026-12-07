@@ -30,8 +30,12 @@ _xaddr .req x3
     NAME(gadget_\()\name) :
 .endm
 .macro gret pop=0
-    ldr x8, [_ip, \pop*8]!
-    add _ip, _ip, 8 /* TODO get rid of this */
+    .if \pop == 0
+        ldr x8, [_ip], 8
+    .else
+        ldr x8, [_ip, \pop*8]
+        add _ip, _ip, (\pop+1)*8
+    .endif
     br x8
 .endm
 

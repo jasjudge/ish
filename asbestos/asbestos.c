@@ -14,6 +14,11 @@ static void fiber_block_free(struct asbestos *asbestos, struct fiber_block *bloc
 static void fiber_free_jetsam(struct asbestos *asbestos);
 static void fiber_resize_hash(struct asbestos *asbestos, size_t new_size);
 
+static void asbestos_new_generation(struct asbestos *asbestos) {
+    static _Atomic uint64_t last_generation = 0;
+    __atomic_store_n(&asbestos->generation, ++last_generation, __ATOMIC_SEQ_CST);
+}
+
 struct asbestos *asbestos_new(struct mmu *mmu) {
     struct asbestos *asbestos = calloc(1, sizeof(struct asbestos));
     asbestos->mmu = mmu;
@@ -22,6 +27,7 @@ struct asbestos *asbestos_new(struct mmu *mmu) {
     list_init(&asbestos->jetsam);
     lock_init(&asbestos->lock);
     wrlock_init(&asbestos->jetsam_lock);
+    asbestos_new_generation(asbestos);
     return asbestos;
 }
 
@@ -47,6 +53,7 @@ static inline struct list *blocks_list(struct asbestos *asbestos, page_t page, i
 
 void asbestos_invalidate_range(struct asbestos *absestos, page_t start, page_t end) {
     lock(&absestos->lock);
+    bool invalidated = false;
     struct fiber_block *block, *tmp;
     for (page_t page = start; page < end; page++) {
         for (int i = 0; i <= 1; i++) {
@@ -54,12 +61,18 @@ void asbestos_invalidate_range(struct asbestos *absestos, page_t start, page_t e
             if (list_null(blocks))
                 continue;
             list_for_each_entry_safe(blocks, block, tmp, page[i]) {
+                // other pages can have the same hash
+                if (PAGE(i == 0 ? block->addr : block->end_addr) != page)
+                    continue;
                 fiber_block_disconnect(absestos, block);
                 block->is_jetsam = true;
                 list_add(&absestos->jetsam, &block->jetsam);
+                invalidated = true;
             }
         }
     }
+    if (invalidated)
+        asbestos_new_generation(absestos);
     unlock(&absestos->lock);
 }
 
@@ -175,13 +188,43 @@ static inline size_t fiber_cache_hash(addr_t ip) {
     return (ip ^ (ip >> 12)) % FIBER_CACHE_SIZE;
 }
 
+// Block pointers each thread keeps from one interrupt to the next. They're only
+// valid while holding the jetsam_lock of an asbestos with the same generation.
+struct fiber_thread {
+    uint64_t generation;
+    struct fiber_block *cache[FIBER_CACHE_SIZE];
+    struct fiber_frame frame;
+};
+static pthread_key_t fiber_thread_key;
+__attribute__((constructor)) static void create_fiber_thread_key(void) {
+    pthread_key_create(&fiber_thread_key, free);
+}
+
+static struct fiber_thread *fiber_thread_get(struct asbestos *asbestos) {
+    struct fiber_thread *thread = pthread_getspecific(fiber_thread_key);
+    if (thread == NULL) {
+        thread = calloc(1, sizeof(*thread));
+        if (thread == NULL)
+            die("out of memory for fiber cache");
+        pthread_setspecific(fiber_thread_key, thread);
+    }
+    uint64_t generation = __atomic_load_n(&asbestos->generation, __ATOMIC_SEQ_CST);
+    if (thread->generation != generation) {
+        memset(thread->cache, 0, sizeof(thread->cache));
+        memset(thread->frame.ret_cache, 0, sizeof(thread->frame.ret_cache));
+        thread->generation = generation;
+    }
+    return thread;
+}
+
 static int cpu_step_to_interrupt(struct cpu_state *cpu, struct tlb *tlb) {
     struct asbestos *asbestos = cpu->mmu->asbestos;
     read_wrlock(&asbestos->jetsam_lock);
 
-    struct fiber_block **cache = calloc(FIBER_CACHE_SIZE, sizeof(*cache));
-    struct fiber_frame *frame = malloc(sizeof(struct fiber_frame));
-    memset(frame, 0, sizeof(*frame));
+    struct fiber_thread *thread = fiber_thread_get(asbestos);
+    struct fiber_block **cache = thread->cache;
+    struct fiber_frame *frame = &thread->frame;
+    frame->last_block = NULL;
     frame->cpu = *cpu;
     assert(asbestos->mmu == cpu->mmu);
 
@@ -233,11 +276,9 @@ static int cpu_step_to_interrupt(struct cpu_state *cpu, struct tlb *tlb) {
             interrupt = INT_TIMER;
         if (interrupt == INT_NONE && ++frame->cpu.cycle % (1 << 10) == 0)
             interrupt = INT_TIMER;
-        *cpu = frame->cpu;
     }
+    *cpu = frame->cpu;
 
-    free(frame);
-    free(cache);
     read_wrunlock(&asbestos->jetsam_lock);
     return interrupt;
 }
@@ -276,6 +317,7 @@ int cpu_run_to_interrupt(struct cpu_state *cpu, struct tlb *tlb) {
         write_wrlock(&asbestos->jetsam_lock);
         lock(&asbestos->lock);
         fiber_free_jetsam(asbestos);
+        asbestos_new_generation(asbestos);
         write_wrunlock(&asbestos->jetsam_lock);
     }
     unlock(&asbestos->lock);

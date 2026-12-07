@@ -223,29 +223,147 @@ static inline bool gen_op(struct gen_state *state, gadget_t *gadgets, enum arg a
 #define los(o, src, dst, z) load(dst, z); op(o, src, z); store(dst, z)
 #define lo(o, src, dst, z) load(dst, z); op(o, src, z)
 
-#define MOV(src, dst,z) load(src, z); store(dst, z)
-#define MOVZX(src, dst,zs,zd) load(src, zs); gz(zero_extend, zs); store(dst, zd)
+// Fused gadgets do the work of multiple gadgets, for the most common
+// instructions. These functions return false if there isn't one that fits, in
+// which case nothing has been generated.
+#if defined(__aarch64__)
+#define FUSED_TABLE(table) ({ extern gadget_t table##_gadgets[]; table##_gadgets; })
+#define FUSED(table, i) FUSED_TABLE(table)[i]
+#define FUSED2(table, i, j) FUSED(table, (i) * 8 + (j))
+
+// returns the register an argument refers to, or -1 if it's something else
+static inline int fused_reg(enum arg arg, struct modrm *modrm) {
+    if (arg <= arg_reg_di)
+        return arg - arg_reg_a;
+    if (arg == arg_modrm_reg)
+        return modrm->reg;
+    if (arg == arg_modrm_val && modrm->type == modrm_reg)
+        return modrm->base;
+    return -1;
+}
+static inline bool fused_is_mem(enum arg arg, struct modrm *modrm) {
+    return arg == arg_modrm_val && modrm->type != modrm_reg;
+}
+// whether the address is just a register plus an offset
+static inline bool fused_simple_addr(struct modrm *modrm, bool seg_gs) {
+    return modrm->type == modrm_mem && modrm->base != reg_none && !seg_gs;
+}
+
+static bool gen_fused_load(struct gen_state *state, gadget_t *base_gadgets, gadget_t *mem_gadgets, int reg, struct modrm *modrm, bool seg_gs) {
+    if (fused_simple_addr(modrm, seg_gs)) {
+        GEN(base_gadgets[modrm->base * 8 + reg]);
+        GEN(modrm->offset);
+    } else {
+        gen_addr(state, modrm, seg_gs);
+        GEN(mem_gadgets[reg]);
+    }
+    GEN(state->orig_ip | state->orig_ip_extra);
+    return true;
+}
+
+static bool gen_fused_mov(struct gen_state *state, enum arg src, enum arg dst, struct modrm *modrm, uint64_t imm, int size, bool seg_gs) {
+    if (size != 32)
+        return false;
+    int src_reg = fused_reg(src, modrm);
+    int dst_reg = fused_reg(dst, modrm);
+    if (src_reg >= 0 && dst_reg >= 0) {
+        GEN(FUSED2(mov_rr, src_reg, dst_reg));
+        return true;
+    }
+    if (src == arg_imm && dst_reg >= 0) {
+        GEN(FUSED(mov_ri, dst_reg));
+        GEN(imm);
+        return true;
+    }
+    if (src == arg_addr && dst_reg >= 0 && fused_simple_addr(modrm, seg_gs)) {
+        GEN(FUSED2(lea_br, modrm->base, dst_reg));
+        GEN(modrm->offset);
+        return true;
+    }
+    if (fused_is_mem(src, modrm) && dst_reg >= 0)
+        return gen_fused_load(state, FUSED_TABLE(loadm_br), FUSED_TABLE(loadm_mr), dst_reg, modrm, seg_gs);
+    if (src_reg >= 0 && fused_is_mem(dst, modrm))
+        return gen_fused_load(state, FUSED_TABLE(storem_rb), FUSED_TABLE(storem_rm), src_reg, modrm, seg_gs);
+    return false;
+}
+
+static bool gen_fused_movzx(struct gen_state *state, enum arg src, enum arg dst, struct modrm *modrm, int src_size, int dst_size, bool seg_gs) {
+    int dst_reg = fused_reg(dst, modrm);
+    if (src_size != 8 || dst_size != 32 || !fused_is_mem(src, modrm) || dst_reg < 0)
+        return false;
+    return gen_fused_load(state, FUSED_TABLE(loadm8_br), FUSED_TABLE(loadm8_mr), dst_reg, modrm, seg_gs);
+}
+
+static bool gen_fused_alu(struct gen_state *state, gadget_t *rr_gadgets, gadget_t *ri_gadgets, enum arg src, enum arg dst, struct modrm *modrm, uint64_t imm, int size) {
+    int src_reg = fused_reg(src, modrm);
+    int dst_reg = fused_reg(dst, modrm);
+    if (size != 32 || dst_reg < 0)
+        return false;
+    if (src_reg >= 0) {
+        GEN(rr_gadgets[src_reg * 8 + dst_reg]);
+        return true;
+    }
+    if (src == arg_imm) {
+        GEN(ri_gadgets[dst_reg]);
+        GEN(imm);
+        return true;
+    }
+    return false;
+}
+
+static bool gen_fused_stack(struct gen_state *state, gadget_t *gadgets, enum arg arg, struct modrm *modrm, int size) {
+    int reg = fused_reg(arg, modrm);
+    if (size != 32 || reg < 0)
+        return false;
+    GEN(gadgets[reg]);
+    GEN(state->orig_ip);
+    return true;
+}
+
+#define fused_mov(src, dst, z) gen_fused_mov(state, arg_##src, arg_##dst, &modrm, imm, z, seg_gs)
+#define fused_movzx(src, dst, zs, zd) gen_fused_movzx(state, arg_##src, arg_##dst, &modrm, zs, zd, seg_gs)
+#define fused_alu(o, src, dst, z) ({ \
+    extern gadget_t alu_##o##_rr_gadgets[], alu_##o##_ri_gadgets[]; \
+    gen_fused_alu(state, alu_##o##_rr_gadgets, alu_##o##_ri_gadgets, arg_##src, arg_##dst, &modrm, imm, z); \
+})
+#define fused_stack(o, thing, z) ({ \
+    extern gadget_t o##_r_gadgets[]; \
+    gen_fused_stack(state, o##_r_gadgets, arg_##thing, &modrm, z); \
+})
+#else
+#define fused_mov(src, dst, z) false
+#define fused_movzx(src, dst, zs, zd) false
+#define fused_alu(o, src, dst, z) false
+#define fused_stack(o, thing, z) false
+#endif
+
+#define MOV(src, dst,z) do { if (!fused_mov(src, dst, z)) { load(src, z); store(dst, z); } } while (0)
+#define MOVZX(src, dst,zs,zd) do { if (!fused_movzx(src, dst, zs, zd)) { load(src, zs); gz(zero_extend, zs); store(dst, zd); } } while (0)
 #define MOVSX(src, dst,zs,zd) load(src, zs); gz(sign_extend, zs); store(dst, zd)
 // xchg must generate in this order to be atomic
 #define XCHG(src, dst,z) load(src, z); op(xchg, dst, z); store(src, z)
 
-#define ADD(src, dst,z) los(add, src, dst, z)
-#define OR(src, dst,z) los(or, src, dst, z)
+#define fused_los(o, src, dst, z) do { if (!fused_alu(o, src, dst, z)) { los(o, src, dst, z); } } while (0)
+#define ADD(src, dst,z) fused_los(add, src, dst, z)
+#define OR(src, dst,z) fused_los(or, src, dst, z)
 #define ADC(src, dst,z) los(adc, src, dst, z)
 #define SBB(src, dst,z) los(sbb, src, dst, z)
-#define AND(src, dst,z) los(and, src, dst, z)
-#define SUB(src, dst,z) los(sub, src, dst, z)
-#define XOR(src, dst,z) los(xor, src, dst, z)
-#define CMP(src, dst,z) lo(sub, src, dst, z)
-#define TEST(src, dst,z) lo(and, src, dst, z)
+#define AND(src, dst,z) fused_los(and, src, dst, z)
+#define SUB(src, dst,z) fused_los(sub, src, dst, z)
+#define XOR(src, dst,z) fused_los(xor, src, dst, z)
+#define CMP(src, dst,z) do { if (!fused_alu(cmp, src, dst, z)) { lo(sub, src, dst, z); } } while (0)
+#define TEST(src, dst,z) do { if (!fused_alu(test, src, dst, z)) { lo(and, src, dst, z); } } while (0)
 #define NOT(val,z) load(val,z); gz(not, z); store(val,z)
 #define NEG(val,z) imm = 0; load(imm,z); op(sub, val,z); store(val,z)
 
-#define POP(thing,z) \
-    gg(pop, state->orig_ip); \
-    state->orig_ip_extra = 1ul << 62; /* marks that on segfault the stack pointer should be adjusted */\
-    store(thing, z)
-#define PUSH(thing,z) load(thing, z); gg(push, state->orig_ip)
+#define POP(thing,z) do { \
+    if (!fused_stack(pop, thing, z)) { \
+        gg(pop, state->orig_ip); \
+        state->orig_ip_extra = 1ul << 62; /* marks that on segfault the stack pointer should be adjusted */\
+        store(thing, z); \
+    } \
+} while (0)
+#define PUSH(thing,z) do { if (!fused_stack(push, thing, z)) { load(thing, z); gg(push, state->orig_ip); } } while (0)
 
 #define INC(val,z) load(val, z); gz(inc, z); store(val, z)
 #define DEC(val,z) load(val, z); gz(dec, z); store(val, z)
