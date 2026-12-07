@@ -632,11 +632,8 @@
                                 <collectionViewFlowLayout key="collectionViewLayout" automaticEstimatedItemSize="YES" minimumLineSpacing="20" minimumInteritemSpacing="0.0" id="zz1-Bs-CFW">
                                     <size key="itemSize" width="120" height="120"/>
                                     <size key="headerReferenceSize" width="0.0" height="0.0"/>
-                                    <size key="footerReferenceSize" width="50" height="50"/>
+                                    <size key="footerReferenceSize" width="0.0" height="0.0"/>
                                     <inset key="sectionInset" minX="30" minY="30" maxX="30" maxY="30"/>
-                                    <userDefinedRuntimeAttributes>
-                                        <userDefinedRuntimeAttribute type="boolean" keyPath="sectionFootersPinToVisibleBounds" value="NO"/>
-                                    </userDefinedRuntimeAttributes>
                                 </collectionViewFlowLayout>
                                 <cells>
                                     <collectionViewCell opaque="NO" clipsSubviews="YES" multipleTouchEnabled="YES" contentMode="center" reuseIdentifier="icon" id="S3m-Be-XtT" customClass="AltIconCell">
@@ -660,14 +657,12 @@
                                                         <constraint firstAttribute="height" constant="38" id="fG2-qK-0uJ"/>
                                                     </constraints>
                                                 </imageView>
-                                                <button opaque="NO" contentMode="scaleToFill" contentHorizontalAlignment="center" contentVerticalAlignment="center" buttonType="system" lineBreakMode="middleTruncation" translatesAutoresizingMaskIntoConstraints="NO" id="WNa-qg-ZN5">
-                                                    <rect key="frame" x="0.0" y="120" width="120" height="27"/>
+                                                <label opaque="NO" userInteractionEnabled="NO" contentMode="left" verticalHuggingPriority="251" text="Name" textAlignment="center" lineBreakMode="tailTruncation" baselineAdjustment="alignBaselines" adjustsFontForContentSizeCategory="YES" adjustsFontSizeToFit="NO" translatesAutoresizingMaskIntoConstraints="NO" id="WNa-qg-ZN5">
+                                                    <rect key="frame" x="0.0" y="126" width="120" height="16"/>
                                                     <fontDescription key="fontDescription" style="UICTFontTextStyleCaption1"/>
-                                                    <state key="normal" title="by @author"/>
-                                                    <connections>
-                                                        <action selector="openSource:" destination="S3m-Be-XtT" eventType="primaryActionTriggered" id="YSV-x5-8bZ"/>
-                                                    </connections>
-                                                </button>
+                                                    <nil key="textColor"/>
+                                                    <nil key="highlightedColor"/>
+                                                </label>
                                             </subviews>
                                             <constraints>
                                                 <constraint firstItem="9aw-Kk-k95" firstAttribute="bottom" secondItem="cAC-0O-uY6" secondAttribute="bottom" constant="8" id="1Nx-lw-WeM"/>
@@ -678,51 +673,16 @@
                                                 <constraint firstItem="WNa-qg-ZN5" firstAttribute="leading" secondItem="IWa-a1-skf" secondAttribute="leading" id="cdk-fK-xdr"/>
                                                 <constraint firstAttribute="trailing" secondItem="9aw-Kk-k95" secondAttribute="trailing" id="jeT-pz-ZFy"/>
                                                 <constraint firstAttribute="trailing" secondItem="cAC-0O-uY6" secondAttribute="trailing" constant="8" id="l0V-Kb-Ul1"/>
-                                                <constraint firstItem="WNa-qg-ZN5" firstAttribute="top" secondItem="9aw-Kk-k95" secondAttribute="bottom" id="oF2-JH-EmI"/>
+                                                <constraint firstItem="WNa-qg-ZN5" firstAttribute="top" secondItem="9aw-Kk-k95" secondAttribute="bottom" constant="6" id="oF2-JH-EmI"/>
                                             </constraints>
                                         </collectionViewCellContentView>
                                         <connections>
-                                            <outlet property="authorButton" destination="WNa-qg-ZN5" id="3mb-95-R06"/>
+                                            <outlet property="nameLabel" destination="WNa-qg-ZN5" id="3mb-95-R06"/>
                                             <outlet property="checkboxImageView" destination="cAC-0O-uY6" id="9Jd-uf-T9P"/>
                                             <outlet property="imageView" destination="9aw-Kk-k95" id="tW1-tN-k8G"/>
                                         </connections>
                                     </collectionViewCell>
                                 </cells>
-                                <collectionReusableView key="sectionFooterView" opaque="NO" clipsSubviews="YES" multipleTouchEnabled="YES" contentMode="center" insetsLayoutMarginsFromSafeArea="NO" reuseIdentifier="footer" id="lNw-1e-UqP">
-                                    <rect key="frame" x="0.0" y="207" width="320" height="50"/>
-                                    <autoresizingMask key="autoresizingMask"/>
-                                    <subviews>
-                                        <visualEffectView opaque="NO" contentMode="scaleToFill" translatesAutoresizingMaskIntoConstraints="NO" id="L98-Nf-4Wv">
-                                            <rect key="frame" x="0.0" y="0.0" width="320" height="50"/>
-                                            <view key="contentView" opaque="NO" clipsSubviews="YES" multipleTouchEnabled="YES" contentMode="center" insetsLayoutMarginsFromSafeArea="NO" id="qL6-vf-qc3">
-                                                <rect key="frame" x="0.0" y="0.0" width="320" height="50"/>
-                                                <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
-                                                <subviews>
-                                                    <button opaque="NO" contentMode="scaleToFill" contentHorizontalAlignment="center" contentVerticalAlignment="center" buttonType="system" lineBreakMode="middleTruncation" translatesAutoresizingMaskIntoConstraints="NO" id="E9e-hb-zQw">
-                                                        <rect key="frame" x="0.0" y="0.0" width="320" height="50"/>
-                                                        <state key="normal" title="Submit your own icon!"/>
-                                                        <connections>
-                                                            <action selector="openSubmissions:" destination="cfv-rk-mN1" eventType="primaryActionTriggered" id="d9r-k6-6Vz"/>
-                                                        </connections>
-                                                    </button>
-                                                </subviews>
-                                                <constraints>
-                                                    <constraint firstItem="E9e-hb-zQw" firstAttribute="leading" secondItem="qL6-vf-qc3" secondAttribute="leading" id="07g-r1-yQe"/>
-                                                    <constraint firstAttribute="bottom" secondItem="E9e-hb-zQw" secondAttribute="bottom" id="1Nw-tH-oGL"/>
-                                                    <constraint firstAttribute="trailing" secondItem="E9e-hb-zQw" secondAttribute="trailing" id="Mr4-0C-09T"/>
-                                                    <constraint firstItem="E9e-hb-zQw" firstAttribute="top" secondItem="qL6-vf-qc3" secondAttribute="top" id="wcu-3V-6BT"/>
-                                                </constraints>
-                                            </view>
-                                            <blurEffect style="regular"/>
-                                        </visualEffectView>
-                                    </subviews>
-                                    <constraints>
-                                        <constraint firstItem="L98-Nf-4Wv" firstAttribute="leading" secondItem="lNw-1e-UqP" secondAttribute="leading" id="6Rs-ht-afI"/>
-                                        <constraint firstAttribute="trailing" secondItem="L98-Nf-4Wv" secondAttribute="trailing" id="F9n-YU-6bs"/>
-                                        <constraint firstItem="L98-Nf-4Wv" firstAttribute="top" secondItem="lNw-1e-UqP" secondAttribute="top" id="b2D-gK-294"/>
-                                        <constraint firstAttribute="bottom" secondItem="L98-Nf-4Wv" secondAttribute="bottom" id="yy8-dN-Lqd"/>
-                                    </constraints>
-                                </collectionReusableView>
                                 <connections>
                                     <outlet property="dataSource" destination="cfv-rk-mN1" id="Ejj-y8-k4C"/>
                                     <outlet property="delegate" destination="cfv-rk-mN1" id="LaN-3H-ht3"/>

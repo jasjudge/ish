@@ -19,6 +19,7 @@ Changes made in this fork by [jasjudge](https://github.com/jasjudge), compared t
 - `ssh-agent` starts by default if it's installed, and all windows use the same one. Delete `/etc/profile.d/ssh-agent.sh` to turn this off. `ssh` adds keys to it when they're used, which is set in `/etc/ssh/ssh_config.d/ish.conf`.
 - The SSH server from Alpine 3.25 works. It needs seccomp filters, `no_new_privs`, and `PR_SET_DUMPABLE`.
 - There's more precompiled code, for Python, pip, Node.js, npm, nano, and SSH.
+- The app icon and all the alternate icons are new, to avoid confusion with the original iSH. They were generated with AI.
 
 ## 2026-12-07
 
@@ -65,14 +66,63 @@ Changes made in this fork by [jasjudge](https://github.com/jasjudge), compared t
 ## Modified files
 
 - `app/AboutAppearanceViewController.m`
+- `app/AltIconViewController.m`
 - `app/App.xcconfig`
 - `app/AppDelegate.m`
 - `app/ArrowBarButton.m`
+- `app/Assets.xcassets/AppIcon.appiconset/App Store.png`
+- `app/Assets.xcassets/AppIcon.appiconset/Icon20x20@1x.png`
+- `app/Assets.xcassets/AppIcon.appiconset/Icon20x20@2x-1.png`
+- `app/Assets.xcassets/AppIcon.appiconset/Icon20x20@2x.png`
+- `app/Assets.xcassets/AppIcon.appiconset/Icon20x20@3x.png`
+- `app/Assets.xcassets/AppIcon.appiconset/Icon29x29@1x.png`
+- `app/Assets.xcassets/AppIcon.appiconset/Icon29x29@2x-1.png`
+- `app/Assets.xcassets/AppIcon.appiconset/Icon29x29@2x.png`
+- `app/Assets.xcassets/AppIcon.appiconset/Icon29x29@3x.png`
+- `app/Assets.xcassets/AppIcon.appiconset/Icon40x40@1x.png`
+- `app/Assets.xcassets/AppIcon.appiconset/Icon40x40@2x-1.png`
+- `app/Assets.xcassets/AppIcon.appiconset/Icon40x40@2x.png`
+- `app/Assets.xcassets/AppIcon.appiconset/Icon40x40@3x.png`
+- `app/Assets.xcassets/AppIcon.appiconset/Icon60x60@2x.png`
+- `app/Assets.xcassets/AppIcon.appiconset/Icon60x60@3x.png`
+- `app/Assets.xcassets/AppIcon.appiconset/Icon76x76@1x.png`
+- `app/Assets.xcassets/AppIcon.appiconset/Icon76x76@2x.png`
+- `app/Assets.xcassets/AppIcon.appiconset/Icon83.5x83.5@2x.png`
+- `app/Base.lproj/About.storyboard`
 - `app/Base.lproj/Terminal.storyboard`
 - `app/CurrentRoot.h`
 - `app/CurrentRoot.m`
 - `app/gen_apk_repositories.py`
 - `app/gen_root.py`
+- `app/Icons/3d.png` (deleted)
+- `app/Icons/braces.png`
+- `app/Icons/circular.png` (deleted)
+- `app/Icons/colontildehash.png` (deleted)
+- `app/Icons/dollarblock1.png` (deleted)
+- `app/Icons/dollarblock2.png` (deleted)
+- `app/Icons/fold.png`
+- `app/Icons/freeiosterminal.png` (deleted)
+- `app/Icons/icon.png`
+- `app/Icons/icon1337.png` (deleted)
+- `app/Icons/Icons.plist`
+- `app/Icons/idollarhash.png` (deleted)
+- `app/Icons/ihash1.png` (deleted)
+- `app/Icons/iinhash.png` (deleted)
+- `app/Icons/is.png` (deleted)
+- `app/Icons/ishcolontildehash.png` (deleted)
+- `app/Icons/keycap.png`
+- `app/Icons/metal.png` (deleted)
+- `app/Icons/nautilus.png`
+- `app/Icons/notsurewhatthisis.png` (deleted)
+- `app/Icons/paper.png`
+- `app/Icons/phosphor.png`
+- `app/Icons/pixel.png`
+- `app/Icons/pydann1.png` (deleted)
+- `app/Icons/pydann2.png` (deleted)
+- `app/Icons/reworked.png` (deleted)
+- `app/Icons/rgb.png` (deleted)
+- `app/Icons/sprite64.png` (deleted)
+- `app/Icons/uninspired.png` (deleted)
 - `app/iSH.entitlements`
 - `app/iSH.xcconfig`
 - `app/Terminal.m`

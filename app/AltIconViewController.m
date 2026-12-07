@@ -6,7 +6,6 @@
 //
 
 #import "AltIconViewController.h"
-#import "UIApplication+OpenURL.h"
 
 @interface AltIconViewController ()
 
@@ -21,11 +20,9 @@
 
 @property (weak, nonatomic) IBOutlet UIImageView *imageView;
 @property (weak, nonatomic) IBOutlet UIImageView *checkboxImageView;
-@property (weak, nonatomic) IBOutlet UIButton *authorButton;
+@property (weak, nonatomic) IBOutlet UILabel *nameLabel;
 
-@property (nonatomic) NSString *link;
-
-- (void)updateImage:(UIImage *)image description:(NSString *)description author:(NSString *)author link:(NSURL *)link;
+- (void)updateImage:(UIImage *)image name:(NSString *)name;
 
 @end
 
@@ -40,7 +37,8 @@
     self.altIconNames = [self.altIcons.allKeys sortedArrayUsingSelector:@selector(compare:)];
     
     NSString *iconName = UIApplication.sharedApplication.alternateIconName;
-    if (iconName == nil)
+    // it could also be one from an older version that doesn't exist anymore
+    if (iconName == nil || self.altIcons[iconName] == nil)
         iconName = @"";
     NSIndexPath *indexPath = [NSIndexPath indexPathForItem:[self.altIconNames indexOfObject:iconName]
                                                 inSection:0];
@@ -53,17 +51,11 @@
     return self.altIconNames.count;
 }
 
-- (UICollectionReusableView *)collectionView:(UICollectionView *)collectionView viewForSupplementaryElementOfKind:(NSString *)kind atIndexPath:(NSIndexPath *)indexPath {
-    return [collectionView dequeueReusableSupplementaryViewOfKind:kind withReuseIdentifier:@"footer" forIndexPath:indexPath];
-}
-
 - (UICollectionViewCell *)collectionView:(UICollectionView *)collectionView cellForItemAtIndexPath:(NSIndexPath *)indexPath {
     AltIconCell *cell = [collectionView dequeueReusableCellWithReuseIdentifier:@"icon" forIndexPath:indexPath];
     NSString *iconName = self.altIconNames[indexPath.item];
     [cell updateImage:[UIImage imageNamed:iconName.length == 0 ? @"icon" : iconName]
-          description:self.altIcons[iconName][@"description"]
-               author:self.altIcons[iconName][@"author"]
-                 link:self.altIcons[iconName][@"link"]];
+                 name:self.altIcons[iconName][@"description"]];
     return cell;
 }
 
@@ -75,10 +67,6 @@
         if (err != nil)
             NSLog(@"%@", err);
     }];
-}
-
-- (IBAction)openSubmissions:(id)sender {
-    [UIApplication openURL:@"https://github.com/tbodt/ish/issues/578"];
 }
 
 - (CGFloat)sideInset:(UICollectionViewFlowLayout *)layout {
@@ -126,21 +114,13 @@
 //        self.checkboxImageView.layer.cornerRadius = self.checkboxImageView.bounds.size.width / 2;
     }
 
-    self.authorButton.titleLabel.adjustsFontForContentSizeCategory = YES;
-
     self.isAccessibilityElement = YES;
-    self.accessibilityCustomActions = @[[[UIAccessibilityCustomAction alloc] initWithName:@"Open link" target:self selector:@selector(openSource:)]];
 }
 
-- (void)updateImage:(UIImage *)image description:(NSString *)description author:(NSString *)author link:(NSString *)url {
+- (void)updateImage:(UIImage *)image name:(NSString *)name {
     self.imageView.image = image;
-    [self.authorButton setTitle:[NSString stringWithFormat:@"by %@", author] forState:UIControlStateNormal];
-    self.link = url;
-    self.accessibilityLabel = [NSString stringWithFormat:@"%@ by %@", description, author];
-}
-
-- (IBAction)openSource:(id)sender {
-    [UIApplication openURL:self.link];
+    self.nameLabel.text = name;
+    self.accessibilityLabel = name;
 }
 
 - (void)setSelected:(BOOL)selected {
