@@ -51,29 +51,42 @@ static inline struct list *blocks_list(struct asbestos *asbestos, page_t page, i
     return &asbestos->page_hash[page % FIBER_PAGE_HASH_SIZE].blocks[i];
 }
 
-void asbestos_invalidate_range(struct asbestos *absestos, page_t start, page_t end) {
-    lock(&absestos->lock);
+// Invalidates blocks in one bucket of the page hash, if they're in range
+static bool invalidate_bucket(struct asbestos *asbestos, size_t bucket, page_t start, page_t end) {
     bool invalidated = false;
-    struct fiber_block *block, *tmp;
-    for (page_t page = start; page < end; page++) {
-        for (int i = 0; i <= 1; i++) {
-            struct list *blocks = blocks_list(absestos, page, i);
-            if (list_null(blocks))
+    for (int i = 0; i <= 1; i++) {
+        struct list *blocks = &asbestos->page_hash[bucket].blocks[i];
+        if (list_null(blocks))
+            continue;
+        struct fiber_block *block, *tmp;
+        list_for_each_entry_safe(blocks, block, tmp, page[i]) {
+            // other pages can have the same hash
+            page_t page = PAGE(i == 0 ? block->addr : block->end_addr);
+            if (page < start || page >= end)
                 continue;
-            list_for_each_entry_safe(blocks, block, tmp, page[i]) {
-                // other pages can have the same hash
-                if (PAGE(i == 0 ? block->addr : block->end_addr) != page)
-                    continue;
-                fiber_block_disconnect(absestos, block);
-                block->is_jetsam = true;
-                list_add(&absestos->jetsam, &block->jetsam);
-                invalidated = true;
-            }
+            fiber_block_disconnect(asbestos, block);
+            block->is_jetsam = true;
+            list_add(&asbestos->jetsam, &block->jetsam);
+            invalidated = true;
         }
     }
+    return invalidated;
+}
+
+void asbestos_invalidate_range(struct asbestos *asbestos, page_t start, page_t end) {
+    lock(&asbestos->lock);
+    bool invalidated = false;
+    if (end - start >= FIBER_PAGE_HASH_SIZE) {
+        // every bucket has something in range, so only look at each one once
+        for (size_t bucket = 0; bucket < FIBER_PAGE_HASH_SIZE; bucket++)
+            invalidated |= invalidate_bucket(asbestos, bucket, start, end);
+    } else {
+        for (page_t page = start; page < end; page++)
+            invalidated |= invalidate_bucket(asbestos, page % FIBER_PAGE_HASH_SIZE, start, end);
+    }
     if (invalidated)
-        asbestos_new_generation(absestos);
-    unlock(&absestos->lock);
+        asbestos_new_generation(asbestos);
+    unlock(&asbestos->lock);
 }
 
 void asbestos_invalidate_page(struct asbestos *asbestos, page_t page) {

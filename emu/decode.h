@@ -1280,6 +1280,17 @@ restart:
                     }
                     break;
 
+#if OP_SIZE != 16
+                // the operand size prefix is allowed to be after the repeat prefix
+                case 0x66:
+                    READINSN;
+                    switch (insn) {
+                        case 0xa7: TRACEI("repnz cmpsw"); REPNZ(cmps, 16); break;
+                        case 0xaf: TRACEI("repnz scasw"); REPNZ(scas, 16); break;
+                        default: TRACE("undefined"); UNDEFINED;
+                    }
+                    break;
+#endif
                 case 0xa6: TRACEI("repnz cmpsb"); REPNZ(cmps, 8); break;
                 case 0xa7: TRACEI("repnz cmps"); REPNZ(cmps, oz); break;
                 case 0xae: TRACEI("repnz scasb"); REPNZ(scas, 8); break;
@@ -1356,6 +1367,20 @@ restart:
 
                 case 0x90: TRACEI("pause"); break;
 
+#if OP_SIZE != 16
+                case 0x66:
+                    READINSN;
+                    switch (insn) {
+                        case 0x90: TRACEI("nop"); break;
+                        case 0xa5: TRACEI("rep movsw"); REP(movs, 16); break;
+                        case 0xa7: TRACEI("repz cmpsw"); REPZ(cmps, 16); break;
+                        case 0xab: TRACEI("rep stosw"); REP(stos, 16); break;
+                        case 0xad: TRACEI("rep lodsw"); REP(lods, 16); break;
+                        case 0xaf: TRACEI("repz scasw"); REPZ(scas, 16); break;
+                        default: TRACE("undefined"); UNDEFINED;
+                    }
+                    break;
+#endif
                 case 0xa4: TRACEI("rep movsb"); REP(movs, 8); break;
                 case 0xa5: TRACEI("rep movs"); REP(movs, oz); break;
                 case 0xa6: TRACEI("repz cmpsb"); REPZ(cmps, 8); break;

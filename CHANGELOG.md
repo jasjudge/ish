@@ -4,10 +4,16 @@ Changes made in this fork by [jasjudge](https://github.com/jasjudge), compared t
 
 ## 2026-12-07
 
+### Added
+
+- Programs can use the hardware video encoder through `/dev/video-encoder`. The `hwencode` command uses it to convert a video to H.264 or HEVC with ffmpeg.
+
 ### Changed
 
 - Programs run faster. On a Mac, encoding H.264 video with ffmpeg takes about a third of the time it used to. Common instructions use combined gadgets on ARM and don't set flags that aren't used, common vector instructions don't call a C function, compiled code stays cached between interrupts, and threads wait for each other less.
 - The app asks iOS for a higher memory limit. On an iPhone Duo, this raises it from about 3.3 GB to 6.1 GB, shared by all windows.
+- Looking up files is faster, which helps commands like `find`.
+- Copying and filling large blocks of memory is faster.
 
 ### Fixed
 
@@ -15,6 +21,7 @@ Changes made in this fork by [jasjudge](https://github.com/jasjudge), compared t
 - Wrong results from `cmpps`, `movhlps`, `movlhps`, and some conversions between floating point numbers and integers.
 - The x87 `log2` instruction returned the wrong result for 0, and never finished for infinity.
 - The key bar sometimes covered the end of the terminal.
+- Repeated 16-bit string instructions didn't work with their prefixes in a different order.
 - Programs that generate code could run an old version of it after making it executable with `mprotect`.
 
 ## 2026-12-06
@@ -39,6 +46,8 @@ Changes made in this fork by [jasjudge](https://github.com/jasjudge), compared t
 ## Modified files
 
 - `app/AboutAppearanceViewController.m`
+- `app/App.xcconfig`
+- `app/AppDelegate.m`
 - `app/ArrowBarButton.m`
 - `app/Base.lproj/Terminal.storyboard`
 - `app/iSH.entitlements`
@@ -50,10 +59,13 @@ Changes made in this fork by [jasjudge](https://github.com/jasjudge), compared t
 - `asbestos/asbestos.c`
 - `asbestos/asbestos.h`
 - `asbestos/frame.h`
+- `asbestos/gadgets-aarch64/control.S`
+- `asbestos/gadgets-aarch64/entry.S`
 - `asbestos/gadgets-aarch64/fused.S`
 - `asbestos/gadgets-aarch64/gadgets.h`
 - `asbestos/gadgets-aarch64/math.h`
 - `asbestos/gadgets-aarch64/math.S`
+- `asbestos/gadgets-aarch64/string.S`
 - `asbestos/gadgets-aarch64/vec.S`
 - `asbestos/gen.c`
 - `asbestos/gen.h`
@@ -62,6 +74,12 @@ Changes made in this fork by [jasjudge](https://github.com/jasjudge), compared t
 - `emu/float80.c`
 - `emu/vec.c`
 - `emu/vec.h`
+- `fs/devices.h`
+- `fs/fake-db.c`
+- `fs/fake.c`
+- `fs/videoenc.c`
+- `fs/videoenc.h`
 - `kernel/memory.c`
+- `main.c`
 - `meson.build`
 - `README.md`
