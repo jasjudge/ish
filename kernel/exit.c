@@ -154,6 +154,9 @@ static void halt_system(void) {
             struct task *task = pid_get_task(i);
             if (task != NULL) {
                 tasks_found++;
+                // already exited, nothing to send a signal to
+                if (task->sighand == NULL)
+                    continue;
                 switch (state) {
                 case 0:
                     deliver_signal(task, SIGTERM_, SIGINFO_NIL);

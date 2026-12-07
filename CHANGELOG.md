@@ -15,6 +15,10 @@ Changes made in this fork by [jasjudge](https://github.com/jasjudge), compared t
 - Changing the protection of memory after a fork doesn't make it shared with the other process anymore.
 - `madvise(MADV_DONTNEED)` clears memory.
 - Added `clock_nanosleep`, more clocks, futex bitsets, futexes in memory shared between processes, `SOCK_SEQPACKET` socket pairs, and `/dev/shm`.
+- Node.js, npm, and Go work. `mmap` doesn't overwrite existing memory anymore when the suggested address is already used, `%gs` works together with the operand size prefix, and programs can change code that's already been run.
+- `ssh-agent` starts by default if it's installed, and all windows use the same one. Delete `/etc/profile.d/ssh-agent.sh` to turn this off.
+- The SSH server from Alpine 3.25 works. It needs seccomp filters, `no_new_privs`, and `PR_SET_DUMPABLE`.
+- There's more precompiled code, for Python, pip, Node.js, npm, nano, and SSH.
 
 ## 2026-12-07
 
@@ -103,6 +107,7 @@ Changes made in this fork by [jasjudge](https://github.com/jasjudge), compared t
 - `emu/fpu.c`
 - `emu/fpu.h`
 - `emu/mmx.c`
+- `emu/tlb.c`
 - `emu/vec.c`
 - `emu/vec.h`
 - `fs/devices.h`
@@ -115,13 +120,18 @@ Changes made in this fork by [jasjudge](https://github.com/jasjudge), compared t
 - `iSH.xcodeproj/project.pbxproj`
 - `kernel/calls.c`
 - `kernel/exec.c`
+- `kernel/exit.c`
 - `kernel/fork.c`
 - `kernel/futex.c`
 - `kernel/init.c`
 - `kernel/memory.c`
+- `kernel/misc.c`
 - `kernel/mmap.c`
+- `kernel/seccomp.c`
+- `kernel/seccomp.h`
 - `kernel/signal.c`
 - `kernel/signal.h`
+- `kernel/task.c`
 - `kernel/task.h`
 - `kernel/time.c`
 - `kernel/time.h`

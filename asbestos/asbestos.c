@@ -26,6 +26,9 @@ struct asbestos *asbestos_new(struct mmu *mmu) {
     asbestos->mmu = mmu;
     fiber_resize_hash(asbestos, FIBER_INITIAL_HASH_SIZE);
     asbestos->page_hash = calloc(FIBER_PAGE_HASH_SIZE, sizeof(*asbestos->page_hash));
+    asbestos->writable_code = calloc(MEM_PAGES / 8, 1);
+    if (asbestos->writable_code == NULL)
+        die("out of memory for asbestos");
     list_init(&asbestos->jetsam);
     lock_init(&asbestos->lock);
     wrlock_init(&asbestos->jetsam_lock);
@@ -44,6 +47,7 @@ void asbestos_free(struct asbestos *asbestos) {
     }
     fiber_free_jetsam(asbestos);
     free(asbestos->page_hash);
+    free(asbestos->writable_code);
     free(asbestos->hash);
     free(asbestos);
 }
@@ -244,6 +248,34 @@ static inline bool fiber_block_jumps_to(struct fiber_block *block, int i, addr_t
     return (target >> 63) != 0 && (addr_t) target == addr;
 }
 
+// Make sure that writing to the code in this block gets noticed
+static void watch_for_writes(struct asbestos *asbestos, struct fiber_block *block, struct tlb *tlb) {
+    for (page_t page = PAGE(block->addr); page <= PAGE(block->end_addr); page++) {
+        uint8_t bit = 1 << (page % 8);
+        if (asbestos->writable_code[page / 8] & bit)
+            continue;
+        if (mmu_translate(asbestos->mmu, page << PAGE_BITS, MEM_WRITE) == NULL)
+            continue;
+        __atomic_fetch_or(&asbestos->writable_code[page / 8], bit, __ATOMIC_SEQ_CST);
+        // Other threads flush their TLBs the next time they look at this
+        __atomic_fetch_add(&asbestos->mmu->changes, 1, __ATOMIC_SEQ_CST);
+        tlb_flush(tlb);
+    }
+}
+
+void asbestos_write_miss(struct asbestos *asbestos, page_t page) {
+    uint8_t bit = 1 << (page % 8);
+    if (!(__atomic_load_n(&asbestos->writable_code[page / 8], __ATOMIC_SEQ_CST) & bit))
+        return;
+    __atomic_fetch_and(&asbestos->writable_code[page / 8], ~bit, __ATOMIC_SEQ_CST);
+    asbestos_invalidate_page(asbestos, page);
+    // This thread still has pointers to those blocks in its caches. Stop at the end of
+    // the current block to get rid of them.
+    struct fiber_thread *thread = pthread_getspecific(fiber_thread_key);
+    if (thread != NULL && thread->frame.cpu.poked_ptr != NULL)
+        __atomic_store_n(thread->frame.cpu.poked_ptr, true, __ATOMIC_SEQ_CST);
+}
+
 static int cpu_step_to_interrupt(struct cpu_state *cpu, struct tlb *tlb) {
     struct asbestos *asbestos = cpu->mmu->asbestos;
     read_wrlock(&asbestos->jetsam_lock);
@@ -266,6 +298,7 @@ static int cpu_step_to_interrupt(struct cpu_state *cpu, struct tlb *tlb) {
             if (block == NULL) {
                 block = fiber_block_compile(ip, tlb);
                 fiber_insert(asbestos, block);
+                watch_for_writes(asbestos, block, tlb);
             } else {
                 TRACE("%d %08x --- missed cache\n", current_pid(), ip);
             }

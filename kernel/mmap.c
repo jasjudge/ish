@@ -51,16 +51,16 @@ static addr_t do_mmap(addr_t addr, dword_t len, dword_t prot, dword_t flags, fd_
     int err;
     pages_t pages = PAGE_ROUND_UP(len);
     if (!pages) return _EINVAL;
-    page_t page;
-    if (addr != 0) {
+    page_t page = PAGE(addr);
+    if (flags & MMAP_FIXED) {
         if (PGOFFSET(addr) != 0)
             return _EINVAL;
-        page = PAGE(addr);
-        if (!(flags & MMAP_FIXED) && !pt_is_hole(current->mem, page, pages)) {
-            addr = 0;
-        }
+        if (pages > MEM_PAGES - page)
+            return _ENOMEM;
     } else {
-        page = pt_find_hole(current->mem, pages);
+        // The address is only a suggestion, for if there's nothing there yet
+        if (page == 0 || pages > MEM_PAGES - page || !pt_is_hole(current->mem, page, pages))
+            page = pt_find_hole(current->mem, pages);
         if (page == BAD_PAGE)
             return _ENOMEM;
     }

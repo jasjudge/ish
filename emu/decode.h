@@ -831,10 +831,12 @@ restart:
         case 0x66:
 #if OP_SIZE == 32
             TRACE("entering 16 bit mode\n");
+            // Start over, so that prefixes before this one aren't lost
+            RESTORE_IP;
             return glue(DECODER_NAME, 16)(DECODER_PASS_ARGS);
 #else
-            TRACE("entering 32 bit mode\n");
-            return glue(DECODER_NAME, 32)(DECODER_PASS_ARGS);
+            // already in 16 bit mode, more than one of these doesn't do anything
+            goto restart;
 #endif
 
         case 0x67: TRACEI("address size prefix (ignored)"); goto restart;

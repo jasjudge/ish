@@ -35,6 +35,11 @@ struct asbestos {
 
     lock_t lock;
     wrlock_t jetsam_lock;
+
+    // Writable pages that might have blocks compiled from them, one bit each. Nothing
+    // has a writable TLB entry for these, so the first write ends up in
+    // asbestos_write_miss.
+    uint8_t *writable_code;
 };
 
 // this is roughly the average number of instructions in a basic block according to anonymous sources
@@ -76,5 +81,7 @@ void asbestos_free(struct asbestos *asbestos);
 void asbestos_invalidate_range(struct asbestos *asbestos, page_t start, page_t end);
 void asbestos_invalidate_page(struct asbestos *asbestos, page_t page);
 void asbestos_invalidate_all(struct asbestos *asbestos);
+// Call before making a page writable in the TLB
+void asbestos_write_miss(struct asbestos *asbestos, page_t page);
 
 #endif

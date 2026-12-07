@@ -45,6 +45,35 @@ static int remove_directory(const char *path) {
 #define remove_directory linux_remove_directory
 #endif
 
+static const char ssh_agent_script[] =
+    "# Added by iSH. Starts ssh-agent if it's installed, and uses the same one in every\n"
+    "# window. Delete this file if you don't want that.\n"
+    "if [ -z \"$SSH_AUTH_SOCK\" ] && command -v ssh-agent >/dev/null 2>&1; then\n"
+    "    export SSH_AUTH_SOCK=\"$HOME/.ssh/agent.sock\"\n"
+    "    ssh-add -l >/dev/null 2>&1\n"
+    "    if [ $? = 2 ]; then\n"
+    "        # not running, or left over from before iSH was closed\n"
+    "        [ -d \"$HOME/.ssh\" ] || mkdir -m 700 \"$HOME/.ssh\"\n"
+    "        rm -f \"$SSH_AUTH_SOCK\"\n"
+    "        ssh-agent -a \"$SSH_AUTH_SOCK\" >/dev/null 2>&1\n"
+    "    fi\n"
+    "fi\n";
+
+// Adds a script to start ssh-agent in login shells. This only happens once, so that
+// changing or deleting it works.
+static void FsInstallSshAgent(void) {
+    char buf[10];
+    if (read_file("/ish/ssh-agent", buf, sizeof(buf)) >= 0)
+        return;
+    const char *path = "/etc/profile.d/ssh-agent.sh";
+    // don't replace something that was already there
+    if (read_file(path, buf, sizeof(buf)) == _ENOENT) {
+        if (write_file(path, ssh_agent_script, sizeof(ssh_agent_script) - 1) < 0)
+            return;
+    }
+    write_file("/ish/ssh-agent", "1\n", 2);
+}
+
 void FsInitialize(void) {
     // /ish/version is the last ish version that opened this root. Used to migrate the filesystem.
     char buf[1000];
@@ -65,6 +94,8 @@ void FsInitialize(void) {
             version = [version stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
             fs_ish_apk_version = version.intValue;
         }
+
+        FsInstallSshAgent();
 
         // If no newer value for CURRENT_APK_VERSION, do silent update.
         if (fs_ish_apk_version >= CURRENT_APK_VERSION)

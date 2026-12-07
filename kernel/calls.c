@@ -1,6 +1,7 @@
 #include <string.h>
 #include "debug.h"
 #include "kernel/calls.h"
+#include "kernel/seccomp.h"
 #include "emu/interrupt.h"
 #include "kernel/memory.h"
 #include "kernel/signal.h"
@@ -229,6 +230,7 @@ syscall_t syscall_table[] = {
     [345] = (syscall_t) sys_sendmmsg,
     [352] = (syscall_t) syscall_stub, // sched_getattr
     [353] = (syscall_t) sys_renameat2,
+    [354] = (syscall_t) sys_seccomp,
     [355] = (syscall_t) sys_getrandom,
     [359] = (syscall_t) sys_socket,
     [360] = (syscall_t) sys_socketpair,
@@ -260,6 +262,8 @@ void dump_stack(int lines);
 void handle_interrupt(int interrupt) {
     struct cpu_state *cpu = &current->cpu;
     if (interrupt == INT_SYSCALL) {
+        if (current->seccomp != NULL && !seccomp_check())
+            goto syscall_done;
         unsigned syscall_num = cpu->eax;
         if (syscall_num >= NUM_SYSCALLS || syscall_table[syscall_num] == NULL) {
             printk("%d(%s) missing syscall %d\n", current->pid, current->comm, syscall_num);
@@ -273,6 +277,7 @@ void handle_interrupt(int interrupt) {
             STRACE(" = 0x%x\n", result);
             cpu->eax = result;
         }
+    syscall_done:;
     } else if (interrupt == INT_GPF) {
         // some page faults, such as stack growing or CoW clones, are handled by mem_ptr
         read_wrlock(&current->mem->lock);

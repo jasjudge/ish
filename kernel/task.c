@@ -4,6 +4,7 @@
 #include <string.h>
 #include "kernel/calls.h"
 #include "kernel/task.h"
+#include "kernel/seccomp.h"
 #include "kernel/memory.h"
 #include "emu/tlb.h"
 
@@ -58,6 +59,7 @@ struct task *task_create_(struct task *parent) {
     *task = (struct task) {};
     if (parent != NULL)
         *task = *parent;
+    seccomp_retain(task->seccomp);
     task->pid = pid->id;
     pid->task = task;
 
@@ -92,6 +94,7 @@ struct task *task_create_(struct task *parent) {
 void task_destroy(struct task *task) {
     list_remove(&task->siblings);
     pid_get(task->pid)->task = NULL;
+    seccomp_release(task->seccomp);
     free(task);
 }
 

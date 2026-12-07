@@ -25,6 +25,9 @@ struct task {
     struct list group_links;
     pid_t_ pid, tgid; // immutable
     uid_t_ uid, gid;
+    bool no_new_privs; // setuid and setgid don't do anything
+    struct seccomp_filter *seccomp;
+    bool undumpable; // reset by exec
     uid_t_ euid, egid;
     uid_t_ suid, sgid;
 #define MAX_GROUPS 32

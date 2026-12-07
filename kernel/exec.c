@@ -585,11 +585,11 @@ int __do_execve(const char *file, struct exec_args argv, struct exec_args envp) 
         return err;
 
     // setuid/setgid
-    if (stat.mode & S_ISUID) {
+    if ((stat.mode & S_ISUID) && !current->no_new_privs) {
         current->suid = current->euid;
         current->euid = stat.uid;
     }
-    if (stat.mode & S_ISGID) {
+    if ((stat.mode & S_ISGID) && !current->no_new_privs) {
         current->sgid = current->egid;
         current->egid = stat.gid;
     }
@@ -620,6 +620,7 @@ int __do_execve(const char *file, struct exec_args argv, struct exec_args envp) 
     current->altstack = 0;
     unlock(&current->sighand->lock);
 
+    current->undumpable = false;
     current->did_exec = true;
     vfork_notify(current);
 
