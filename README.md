@@ -1,5 +1,10 @@
 # [iSH](https://ish.app)
 
+> [!IMPORTANT]
+> **This is a modified version of [iSH](https://github.com/ish-app/ish)**, changed by [jasjudge](https://github.com/jasjudge) since December 2026 to support iPhone Duo. See [CHANGELOG.md](CHANGELOG.md) for what's different. It isn't affiliated with or endorsed by the iSH developers. It's available under the same license as iSH (see [LICENSE.md](LICENSE.md) and [LICENSE.IOS](LICENSE.IOS)).
+>
+> The links below, including the App Store and TestFlight, are for the original iSH.
+
 [![Build Status](https://github.com/ish-app/ish/actions/workflows/ci.yml/badge.svg)](https://github.com/ish-app/ish/actions)
 [![goto counter](https://img.shields.io/github/search/ish-app/ish/goto.svg)](https://github.com/ish-app/ish/search?q=goto)
 [![fuck counter](https://img.shields.io/github/search/ish-app/ish/fuck.svg)](https://github.com/ish-app/ish/search?q=fuck)
