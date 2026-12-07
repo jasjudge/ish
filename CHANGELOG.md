@@ -2,6 +2,18 @@
 
 Changes made in this fork by [jasjudge](https://github.com/jasjudge), compared to the [original iSH](https://github.com/ish-app/ish). The fork is based on commit [`2ff21d88`](https://github.com/ish-app/ish/commit/2ff21d88b3967650aec9a5d5425142340bb43886). For the full details, see the [commit history](https://github.com/jasjudge/ish/commits/master).
 
+## 2026-12-07
+
+### Changed
+
+- Programs run faster. On a Mac, encoding H.264 video with ffmpeg takes about half as long, and other programs tested take 20 to 55% less time. Common 32-bit instructions now use combined gadgets on ARM, and compiled code stays cached between interrupts.
+
+### Fixed
+
+- ffmpeg crashed with "Illegal instruction", because `cvtsd2si` and `cvtss2si` weren't implemented.
+- Wrong results from `cmpps`, `movhlps`, `movlhps`, and some conversions between floating point numbers and integers.
+- Programs that generate code could run an old version of it after making it executable with `mprotect`.
+
 ## 2026-12-06
 
 ### Added
@@ -21,9 +33,8 @@ Changes made in this fork by [jasjudge](https://github.com/jasjudge), compared t
 - The bottom of the terminal could be covered by the keyboard after folding or unfolding iPhone Duo.
 - Switching between light and dark mode on iPhone Duo didn't take effect until the app was relaunched.
 
-### Modified files
+## Modified files
 
-- `README.md`
 - `app/AboutAppearanceViewController.m`
 - `app/ArrowBarButton.m`
 - `app/Base.lproj/Terminal.storyboard`
@@ -32,3 +43,16 @@ Changes made in this fork by [jasjudge](https://github.com/jasjudge), compared t
 - `app/TerminalViewController.m`
 - `app/UserPreferences.h`
 - `app/UserPreferences.m`
+- `asbestos/asbestos.c`
+- `asbestos/asbestos.h`
+- `asbestos/gadgets-aarch64/fused.S`
+- `asbestos/gadgets-aarch64/gadgets.h`
+- `asbestos/gadgets-aarch64/math.h`
+- `asbestos/gadgets-aarch64/math.S`
+- `asbestos/gen.c`
+- `emu/decode.h`
+- `emu/vec.c`
+- `emu/vec.h`
+- `kernel/memory.c`
+- `meson.build`
+- `README.md`
