@@ -1,0 +1,8 @@
+const fs=require('fs'),path=require('path'),{EventEmitter}=require('events'),util=require('util'),os=require('os'),cr=require('crypto'),zl=require('zlib'),url=require('url');
+const a=Array.from({length:4000},(_,i)=>({id:i,name:'n'+(i*7919%1000),v:i/3}));const g=a.reduce((m,x)=>{(m[x.name]=m[x.name]||[]).push(x);return m},{});
+a.sort((x,y)=>x.name<y.name?-1:x.name>y.name?1:x.id-y.id);const j=JSON.stringify(a);const b=JSON.parse(j);let t='the quick brown fox '.repeat(800);const w=t.split(' ').map(s=>s.replace(/(\w)(\w*)/,(m,p,q)=>p.toUpperCase()+q)).join(' ');
+class S extends EventEmitter{#p=1;add(x){this.#p+=x;this.emit('x',this.#p);return this}get p(){return this.#p}}const s=new S;let c=0;s.on('x',()=>c++);for(let i=0;i<3000;i++)s.add(i);
+for(const f of fs.readdirSync('/usr/lib/node_modules/npm/lib')){fs.statSync(path.join('/usr/lib/node_modules/npm/lib',f))}const src=fs.readFileSync('/usr/lib/node_modules/npm/package.json','utf8');
+const mm=new Map(),ws=new Set();for(let i=0;i<9000;i++){mm.set(i%700,(mm.get(i%700)||0)+i);ws.add('s'+i%333)}const {x=3,...r}={y:1,z:2};const bi=(2n**200n)%97n;
+(async()=>{const p=await Promise.all([...Array(300).keys()].map(async i=>{await null;return i*2}));await new Promise(r=>setTimeout(r,20));const z=await util.promisify(zl.gzip)(j);
+console.log(Object.keys(g).length,b.length,w.length,s.p,c,mm.size,ws.size,x,r,bi,p.length,z.length>0,util.inspect({a:[1,{b:2}],d:new Date(0)}),cr.createHmac('sha1','k').update(j).digest('base64').length,new URL('https://a.b/c?d=1').searchParams.get('d'),JSON.parse(src).name,[..."héllo"].length,(1234.5678).toFixed(2),parseInt('ff',16),new Intl.DateTimeFormat('en').format(0))})();

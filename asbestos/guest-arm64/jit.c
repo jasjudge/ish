@@ -2254,11 +2254,42 @@ static void reg_install(struct fiber_block *b, struct jit_ctx *ctx, const struct
 
 // ISH_JIT_RECORD=<file>: at exit, write every translation of the modules whose
 // path contains ISH_JIT_RECORD_MOD (default "ld-musl") for an AOT exporter.
+// ISH_JIT_RECORD_KEEP=<file>: only the blocks in this file, which has a module and a
+// hexadecimal file offset on each line.
 static const char *rec_file, *rec_mod;
 static bool module_path_has(int mod, const char *sub);
 static bool rec_module(int mod) {
     return rec_file && module_path_has(mod, rec_mod);
 }
+
+#define REC_KEEP_SIZE (1 << 22)
+static uint64_t *rec_keep; // open addressing hash table, 0 means empty
+static uint64_t rec_keep_hash(const char *module, uint64_t off) {
+    uint64_t h = 0xcbf29ce484222325;
+    for (; *module; module++)
+        h = (h ^ (uint8_t) *module) * 0x100000001b3;
+    h = (h ^ off) * 0x9e3779b97f4a7c15;
+    return (h ^ h >> 29) | 1;
+}
+static void rec_keep_load(const char *path) {
+    FILE *f = fopen(path, "r");
+    if (!f) {
+        fprintf(stderr, "ISH_JIT_RECORD_KEEP: can't open %s\n", path);
+        exit(1);
+    }
+    rec_keep = calloc(REC_KEEP_SIZE, sizeof(*rec_keep));
+    char module[1024];
+    unsigned long long off;
+    while (fscanf(f, "%1023s %llx", module, &off) == 2) {
+        uint64_t h = rec_keep_hash(module, off);
+        size_t i = h % REC_KEEP_SIZE;
+        while (rec_keep[i] != 0 && rec_keep[i] != h)
+            i = (i + 1) % REC_KEEP_SIZE;
+        rec_keep[i] = h;
+    }
+    fclose(f);
+}
+static bool rec_wanted(int mod, uint64_t off);
 
 static unsigned *mod_next_idx;   // per module: indices handed out (reg_lock)
 static const struct aot_module **mod_aot;   // per module: its AOT image, if any (reg_lock)
@@ -2852,7 +2883,7 @@ static void jit_translate(struct fiber_block *b, const struct jit_units *U, stru
     // Recording translates only the recorded module: the others' code would
     // only take room in the code region (once it is full nothing more is
     // translated, so nothing more recorded) and their blocks run as gadgets.
-    if (rec_file && !rec_module(mod)) {
+    if (rec_file && !rec_wanted(mod, off)) {
         pthread_mutex_unlock(&reg_lock);
         return;
     }
@@ -3136,6 +3167,20 @@ static bool module_path_has(int mod, const char *sub) {
     bool has = mod >= 0 && (unsigned) mod < cm_nmods && strstr(cm_mods[mod].path, sub);
     pthread_mutex_unlock(&cm_lock);
     return has;
+}
+
+static bool rec_wanted(int mod, uint64_t off) {
+    if (!rec_module(mod))
+        return false;
+    if (!rec_keep)
+        return true;
+    pthread_mutex_lock(&cm_lock);
+    uint64_t h = rec_keep_hash((unsigned) mod < cm_nmods ? cm_mods[mod].path : "?", off);
+    pthread_mutex_unlock(&cm_lock);
+    for (size_t i = h % REC_KEEP_SIZE; rec_keep[i] != 0; i = (i + 1) % REC_KEEP_SIZE)
+        if (rec_keep[i] == h)
+            return true;
+    return false;
 }
 
 // ---- ISH_JIT_RECORD: one JSON object per translation
@@ -3487,6 +3532,8 @@ static void jit_init(void) {
     cm_on = getenv("ISH_JIT_MAP") != NULL;
     rec_file = pic_on && have_region ? getenv("ISH_JIT_RECORD") : NULL;
     rec_mod = getenv("ISH_JIT_RECORD_MOD") ? getenv("ISH_JIT_RECORD_MOD") : "ld-musl";
+    if (rec_file && getenv("ISH_JIT_RECORD_KEEP"))
+        rec_keep_load(getenv("ISH_JIT_RECORD_KEEP"));
     if (have_region) {
         make_exit_stub();
         if (pic_on && n_pinned && !env_off("ISH_JIT_STUBS"))

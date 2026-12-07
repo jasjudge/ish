@@ -1939,13 +1939,15 @@
 			);
 			inputPaths = (
 				"$(MESON_BUILD_DIR)/$(PRODUCT_NAME).a",
+				"$(MESON_BUILD_DIR)/libprecompiled.a",
 			);
 			outputPaths = (
 				"$(CONFIGURATION_BUILD_DIR)/$(PRODUCT_NAME).a",
+				"$(CONFIGURATION_BUILD_DIR)/libprecompiled.a",
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "mkdir -p \"$CONFIGURATION_BUILD_DIR\"\nln -sf \"$MESON_BUILD_DIR/$PRODUCT_NAME.a\" \"$CONFIGURATION_BUILD_DIR\"\n";
+			shellScript = "mkdir -p \"$CONFIGURATION_BUILD_DIR\"\nln -sf \"$MESON_BUILD_DIR/$PRODUCT_NAME.a\" \"$MESON_BUILD_DIR/libprecompiled.a\" \"$CONFIGURATION_BUILD_DIR\"\n";
 		};
 /* End PBXShellScriptBuildPhase section */
 

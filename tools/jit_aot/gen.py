@@ -31,7 +31,11 @@ import struct
 import subprocess
 import sys
 
-from tqdm import tqdm
+try:
+    from tqdm import tqdm
+except ImportError:
+    def tqdm(x, **_):
+        return x
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from compact import compact_lines   # noqa: E402

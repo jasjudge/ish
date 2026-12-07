@@ -9,6 +9,8 @@ Changes made in this fork by [jasjudge](https://github.com/jasjudge), compared t
 - Fixed in that engine's version of the kernel: each thread has its own alternate signal stack, futex timeouts use the right clock, futex bitsets work, futexes work in memory that's shared between processes, and programs can send files to each other over sockets.
 - Fixed in that engine: about 300 of 2,079 forms of data processing instructions and 36 of 1,349 forms of memory instructions were missing or gave the wrong result. They now do the same as an Apple silicon Mac. Most of them use the processor's own version of the instruction, see `tools/gen-native-simd.py`. The tests are in `tests/insn`.
 - Floating point rounding modes and exceptions work.
+- Common programs use precompiled ARM64 code that's built into the app, made with `tools/precompile/precompile.py`.
+- If the default filesystem is an x86 one, the app installs a new one next to it and uses that. The old one isn't changed.
 
 ## 2026-12-07: Alpine 3.25
 

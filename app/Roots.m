@@ -62,8 +62,35 @@ static NSString *kDefaultRoot = @"Default Root";
 
         if ((!self.defaultRoot || ![self.roots containsObject:self.defaultRoot]) && self.roots.count)
             self.defaultRoot = self.roots.firstObject;
+        [self replaceX86Root];
     }
     return self;
+}
+
+// This used to run x86 programs instead of ARM64. If the default filesystem is from before
+// that, it can't be started, so install a new one next to it. The old one is still there, and
+// shows up in the Files app and in settings.
+- (void)replaceX86Root {
+    NSString *oldRoot = self.defaultRoot;
+    if (oldRoot == nil)
+        return;
+    NSURL *data = [[self rootUrl:oldRoot] URLByAppendingPathComponent:@"data"];
+    NSFileManager *manager = NSFileManager.defaultManager;
+    if (![manager fileExistsAtPath:[data URLByAppendingPathComponent:@"lib/ld-musl-i386.so.1"].path])
+        return;
+
+    NSString *name = @"arm64";
+    for (int i = 2; [self.roots containsObject:name]; i++)
+        name = [NSString stringWithFormat:@"arm64-%d", i];
+    NSError *error;
+    if (![self importRootFromArchive:[NSBundle.mainBundle URLForResource:@"root" withExtension:@"tar.gz"]
+                                name:name
+                               error:&error
+                    progressReporter:nil]) {
+        NSLog(@"failed to import new root, error %@", error);
+        return;
+    }
+    self.defaultRoot = name;
 }
 
 - (NSString *)defaultRoot {

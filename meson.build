@@ -96,6 +96,15 @@ endif
 
 libish_emu = library('ish_emu', emu_src, include_directories: includes)
 
+if ish_jit
+    custom_target('precompiled',
+        input: 'app/precompiled.tar.xz', output: 'libprecompiled.a',
+        depend_files: 'tools/precompile/build.py',
+        command: [find_program('python3'), files('tools/precompile/build.py'), '@INPUT@', '@OUTPUT@'] +
+            cc.cmd_array() + (meson.is_cross_build() ? get_option('c_args') : []),
+        build_by_default: false)
+endif
+
 libfakefs = library('fakefs',
     ['fs/fake-db.c', 'fs/fake-migrate.c', 'fs/fake-rebuild.c'],
     include_directories: includes,

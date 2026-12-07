@@ -10,4 +10,4 @@ CODE_SIGN_ENTITLEMENTS = app/iSH.entitlements
 
 HEADER_SEARCH_PATHS = $(inherited) $(SRCROOT) $(SRCROOT)/deps/libarchive/libarchive
 // AccessibilityFixes.m contains a static constructor that we don't want removed
-OTHER_LDFLAGS = -ObjC $(LINUX_APP_LDFLAGS) -framework VideoToolbox -framework CoreMedia -framework CoreVideo -u _accessibilityfixes_init
+OTHER_LDFLAGS = -ObjC $(LINUX_APP_LDFLAGS) -framework VideoToolbox -framework CoreMedia -framework CoreVideo -u _accessibilityfixes_init -force_load $(BUILT_PRODUCTS_DIR)/libprecompiled.a
