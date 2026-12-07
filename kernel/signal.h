@@ -151,6 +151,9 @@ int send_group_signal(dword_t pgid, int sig, struct siginfo_ info);
 // check for and deliver pending signals on current
 // must be called without pids_lock, current->group->lock, or current->sighand->lock
 void receive_signals(void);
+// Whether the current task has a signal that receive_signals would do something with, so
+// that a system call should return EINTR instead of waiting any longer
+bool signal_pending(void);
 // set the signal mask, restore it to what it was before on the next receive_signals call
 void sigmask_set_temp(sigset_t_ mask);
 

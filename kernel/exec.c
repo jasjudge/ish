@@ -19,6 +19,7 @@
 #include "kernel/vdso.h"
 #include "kernel/mm.h"
 #include "kernel/native_offload.h"
+#include "kernel/builtin.h"
 #include "tools/ptraceomatic-config.h"
 
 #define ARGV_MAX 32 * PAGE_SIZE
@@ -1125,6 +1126,8 @@ dword_t sys_execve(addr_t filename_addr, addr_t argv_addr, addr_t envp_addr) {
     }
 
     err = do_execve(filename, argc, argv, envp);
+    if (err == 0)
+        builtin_exec(filename, argc, argv, envp);
 
 err_free_envp:
     free(envp);

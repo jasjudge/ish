@@ -14,6 +14,8 @@ Changes made in this fork by [jasjudge](https://github.com/jasjudge), compared t
 - Programs with several threads, like Node.js, exit right away instead of waiting for at least 50 ms. Freeing memory is faster, and `madvise(MADV_DONTNEED)` doesn't allocate the memory it clears. On a Mac, starting Node.js takes about half the time it did.
 - `madvise(MADV_DONTNEED)` doesn't clear shared memory anymore.
 - Added the `la` command, which is short for `ls -a`. It's in `/usr/local/bin`.
+- `sort`, `grep`, `cut`, `wc`, `gzip`, `gunzip`, `zcat`, `base64`, `md5sum`, `sha1sum`, `sha256sum`, and `sha512sum` are built into the app. This is only used in place of the versions from busybox, and only with options and files it can handle the same way. Set `ISH_BUILTINS=0` to turn it off. The test is in `tests/builtin`.
+- Signals interrupt programs that are reading from or writing to a pipe. Stopping and continuing them works.
 
 ## 2026-12-07: Alpine 3.25
 
@@ -83,26 +85,8 @@ Changes made in this fork by [jasjudge](https://github.com/jasjudge), compared t
 - `app/App.xcconfig`
 - `app/AppDelegate.m`
 - `app/ArrowBarButton.m`
-- `app/Assets.xcassets/AppIcon.appiconset/App Store.png` (deleted)
 - `app/Assets.xcassets/AppIcon.appiconset/Contents.json`
 - `app/Assets.xcassets/AppIcon.appiconset/Dark.png`
-- `app/Assets.xcassets/AppIcon.appiconset/Icon20x20@1x.png` (deleted)
-- `app/Assets.xcassets/AppIcon.appiconset/Icon20x20@2x-1.png` (deleted)
-- `app/Assets.xcassets/AppIcon.appiconset/Icon20x20@2x.png` (deleted)
-- `app/Assets.xcassets/AppIcon.appiconset/Icon20x20@3x.png` (deleted)
-- `app/Assets.xcassets/AppIcon.appiconset/Icon29x29@1x.png` (deleted)
-- `app/Assets.xcassets/AppIcon.appiconset/Icon29x29@2x-1.png` (deleted)
-- `app/Assets.xcassets/AppIcon.appiconset/Icon29x29@2x.png` (deleted)
-- `app/Assets.xcassets/AppIcon.appiconset/Icon29x29@3x.png` (deleted)
-- `app/Assets.xcassets/AppIcon.appiconset/Icon40x40@1x.png` (deleted)
-- `app/Assets.xcassets/AppIcon.appiconset/Icon40x40@2x-1.png` (deleted)
-- `app/Assets.xcassets/AppIcon.appiconset/Icon40x40@2x.png` (deleted)
-- `app/Assets.xcassets/AppIcon.appiconset/Icon40x40@3x.png` (deleted)
-- `app/Assets.xcassets/AppIcon.appiconset/Icon60x60@2x.png` (deleted)
-- `app/Assets.xcassets/AppIcon.appiconset/Icon60x60@3x.png` (deleted)
-- `app/Assets.xcassets/AppIcon.appiconset/Icon76x76@1x.png` (deleted)
-- `app/Assets.xcassets/AppIcon.appiconset/Icon76x76@2x.png` (deleted)
-- `app/Assets.xcassets/AppIcon.appiconset/Icon83.5x83.5@2x.png` (deleted)
 - `app/Assets.xcassets/AppIcon.appiconset/Light.png`
 - `app/Assets.xcassets/AppIcon.appiconset/Tinted.png`
 - `app/Assets.xcassets/DefaultIcon.imageset/Contents.json`
@@ -114,90 +98,92 @@ Changes made in this fork by [jasjudge](https://github.com/jasjudge), compared t
 - `app/CurrentRoot.m`
 - `app/gen_apk_repositories.py`
 - `app/gen_root.py`
-- `app/Icons/3d.png` (deleted)
 - `app/Icons/braces.png`
-- `app/Icons/circular.png` (deleted)
-- `app/Icons/colontildehash.png` (deleted)
-- `app/Icons/dollarblock1.png` (deleted)
-- `app/Icons/dollarblock2.png` (deleted)
 - `app/Icons/fold.png`
-- `app/Icons/freeiosterminal.png` (deleted)
-- `app/Icons/icon.png` (deleted)
-- `app/Icons/icon1337.png` (deleted)
 - `app/Icons/Icons.plist`
-- `app/Icons/idollarhash.png` (deleted)
-- `app/Icons/ihash1.png` (deleted)
-- `app/Icons/iinhash.png` (deleted)
-- `app/Icons/is.png` (deleted)
-- `app/Icons/ishcolontildehash.png` (deleted)
 - `app/Icons/keycap.png`
-- `app/Icons/metal.png` (deleted)
 - `app/Icons/midnight.png`
 - `app/Icons/nautilus.png`
-- `app/Icons/notsurewhatthisis.png` (deleted)
 - `app/Icons/paper.png`
 - `app/Icons/phosphor.png`
 - `app/Icons/pixel.png`
-- `app/Icons/pydann1.png` (deleted)
-- `app/Icons/pydann2.png` (deleted)
-- `app/Icons/reworked.png` (deleted)
-- `app/Icons/rgb.png` (deleted)
-- `app/Icons/sprite64.png` (deleted)
-- `app/Icons/uninspired.png` (deleted)
 - `app/iSH.entitlements`
 - `app/iSH.xcconfig`
+- `app/NotLinux.xcconfig`
+- `app/Project.xcconfig`
+- `app/Roots.m`
 - `app/Terminal.m`
 - `app/TerminalView.m`
 - `app/TerminalViewController.m`
 - `app/UserPreferences.h`
 - `app/UserPreferences.m`
+- `app/xcode-meson.sh`
 - `asbestos/asbestos.c`
 - `asbestos/asbestos.h`
 - `asbestos/frame.h`
-- `asbestos/gadgets-aarch64/control.S`
-- `asbestos/gadgets-aarch64/entry.S`
-- `asbestos/gadgets-aarch64/fused.S`
-- `asbestos/gadgets-aarch64/gadgets.h`
-- `asbestos/gadgets-aarch64/math.h`
-- `asbestos/gadgets-aarch64/math.S`
-- `asbestos/gadgets-aarch64/misc.S`
-- `asbestos/gadgets-aarch64/precompiled.S`
-- `asbestos/gadgets-aarch64/string.S`
-- `asbestos/gadgets-aarch64/vec.S`
-- `asbestos/gen.c`
 - `asbestos/gen.h`
 - `asbestos/helpers.c`
-- `asbestos/jit.c`
-- `asbestos/jit.h`
 - `asbestos/offsets.c`
-- `deps/rootfs/alpine-minirootfs-3.25.0-x86.tar.gz`
 - `emu/cpu.h`
-- `emu/cpuid.h`
-- `emu/decode.h`
-- `emu/float80.c`
-- `emu/fpu.c`
-- `emu/fpu.h`
-- `emu/mmx.c`
+- `emu/interrupt.h`
+- `emu/mmu.h`
 - `emu/tlb.c`
-- `emu/vec.c`
-- `emu/vec.h`
+- `emu/tlb.h`
 - `fs/devices.h`
+- `fs/dir.c`
 - `fs/fake-db.c`
+- `fs/fake-db.h`
+- `fs/fake-migrate.c`
 - `fs/fake.c`
+- `fs/fake.h`
+- `fs/fd.c`
+- `fs/fd.h`
+- `fs/generic.c`
+- `fs/inode.c`
+- `fs/inode.h`
+- `fs/lock.c`
+- `fs/mem.c`
+- `fs/mount.c`
+- `fs/path.c`
+- `fs/path.h`
+- `fs/pipe.c`
+- `fs/poll.c`
+- `fs/poll.h`
+- `fs/proc.c`
+- `fs/proc/ish.c`
+- `fs/proc/pid.c`
+- `fs/proc/root.c`
+- `fs/real.c`
 - `fs/sock.c`
 - `fs/sock.h`
+- `fs/stat.c`
+- `fs/stat.h`
+- `fs/tty.c`
 - `fs/videoenc.c`
 - `fs/videoenc.h`
 - `iSH.xcodeproj/project.pbxproj`
 - `kernel/calls.c`
+- `kernel/calls.h`
+- `kernel/elf.h`
+- `kernel/epoll.c`
+- `kernel/errno.c`
 - `kernel/exec.c`
 - `kernel/exit.c`
 - `kernel/fork.c`
+- `kernel/fs.c`
+- `kernel/fs.h`
 - `kernel/futex.c`
 - `kernel/init.c`
 - `kernel/memory.c`
+- `kernel/memory.h`
 - `kernel/misc.c`
+- `kernel/mm.h`
 - `kernel/mmap.c`
+- `kernel/poll.c`
+- `kernel/ptrace.c`
+- `kernel/ptrace.h`
+- `kernel/resource.c`
+- `kernel/resource.h`
 - `kernel/seccomp.c`
 - `kernel/seccomp.h`
 - `kernel/signal.c`
@@ -206,7 +192,16 @@ Changes made in this fork by [jasjudge](https://github.com/jasjudge), compared t
 - `kernel/task.h`
 - `kernel/time.c`
 - `kernel/time.h`
+- `kernel/uname.c`
+- `kernel/user.c`
+- `kernel/vdso.c`
 - `main.c`
 - `meson.build`
+- `meson_options.txt`
+- `misc.h`
+- `platform/darwin.c`
 - `README.md`
-- `tools/precompile.py`
+- `tools/fakefs.c`
+- `util/sync.c`
+- `util/sync.h`
+- `xX_main_Xx.h`

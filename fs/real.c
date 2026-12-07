@@ -184,7 +184,7 @@ ssize_t realfs_read(struct fd *fd, void *buf, size_t bufsize) {
     ssize_t res;
     do {
         res = read(fd->real_fd, buf, bufsize);
-    } while (res < 0 && errno == EINTR);
+    } while (res < 0 && errno == EINTR && !signal_pending());
     if (res < 0)
         return errno_map();
     return res;
@@ -194,7 +194,7 @@ ssize_t realfs_write(struct fd *fd, const void *buf, size_t bufsize) {
     ssize_t res;
     do {
         res = write(fd->real_fd, buf, bufsize);
-    } while (res < 0 && errno == EINTR);
+    } while (res < 0 && errno == EINTR && !signal_pending());
     if (res < 0)
         return errno_map();
     return res;

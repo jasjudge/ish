@@ -622,6 +622,15 @@ void signal_delivery_stop(int sig, struct siginfo_ *info) {
     lock(&current->sighand->lock);
 }
 
+bool signal_pending(void) {
+    if (current == NULL || current->sighand == NULL)
+        return false;
+    lock(&current->sighand->lock);
+    bool pending = !!(current->pending & ~current->blocked);
+    unlock(&current->sighand->lock);
+    return pending;
+}
+
 void receive_signals(void) {
     lock(&current->group->lock);
     bool was_stopped = current->group->stopped;
@@ -664,6 +673,17 @@ void receive_signals(void) {
     }
 
     unlock(&sighand->lock);
+
+#ifdef GUEST_ARM64
+    // If reading or writing was interrupted by a signal that didn't call a handler, like
+    // SIGSTOP, the program isn't supposed to notice
+    if (current->syscall_restartable && current->cpu.pc == current->syscall_restart_pc &&
+            current->syscall_restart_num >= 63 && current->syscall_restart_num <= 66) {
+        current->cpu.pc -= 4;
+        current->cpu.regs[0] = current->syscall_restart_arg0;
+    }
+    current->syscall_restartable = false;
+#endif
 
     // this got moved out of the switch case in receive_signal to fix locking problems
     if (!was_stopped) {

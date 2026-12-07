@@ -189,6 +189,8 @@ void handle_interrupt(int interrupt) {
                         case 22:  // epoll_pwait
                         case 63:  // read
                         case 64:  // write
+                        case 65:  // readv
+                        case 66:  // writev
                             current->syscall_restartable = true;
                             break;
                         default:
@@ -1397,7 +1399,7 @@ static inline int fast_read(struct cpu_state *cpu) {
     ssize_t res;
     do {
         res = read(fd->real_fd, buf, size);
-    } while (res < 0 && errno == EINTR);
+    } while (res < 0 && errno == EINTR && !signal_pending());
 
     if (res < 0)
         return errno_map();
@@ -1432,7 +1434,7 @@ static inline int fast_write(struct cpu_state *cpu) {
     ssize_t res;
     do {
         res = write(fd->real_fd, buf, size);
-    } while (res < 0 && errno == EINTR);
+    } while (res < 0 && errno == EINTR && !signal_pending());
 
     if (res < 0)
         return errno_map();
