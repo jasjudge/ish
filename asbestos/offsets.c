@@ -53,6 +53,7 @@ void cpu(void) {
     OFFSET(CPU, cpu_state, segfault_addr);
     OFFSET(CPU, cpu_state, segfault_was_write);
     OFFSET(CPU, cpu_state, poked_ptr);
+    OFFSET(CPU, cpu_state, cycle);
     MACRO(MEM_READ);
     MACRO(MEM_WRITE);
 

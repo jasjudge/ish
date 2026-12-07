@@ -346,3 +346,74 @@ do_alu xor, eor, 1, _nf
     fused_array alu_\op\()_ri, REG_LIST
     fused_array alu_\op\()_nf_ri, REG_LIST
 .endr
+
+# Comparing memory with an immediate or a register, with the address in _addr
+# already. mi arguments: original ip, immediate. rm arguments: original ip
+
+.macro do_cmp_mem op, armop, size, s, ext
+    .gadget alu_\op\size\()_mi
+        read_prep \size, alu_\op\size\()_mi
+        ldr\s _tmp, [_xaddr]
+        ldr w8, [_ip, 8]
+        _do_op \armop, w8, \size, \s
+        gret 2
+        read_bullshit \size, alu_\op\size\()_mi
+.endm
+do_cmp_mem cmp, sub, 32,
+do_cmp_mem cmp, sub, 8, b
+do_cmp_mem test, and, 8, b
+
+.macro x name, reg
+    .gadget alu_cmp32_rm_\name
+        read_prep 32, alu_cmp32_rm_\name
+        ldr _tmp, [_xaddr]
+        _do_op sub, \reg, 32,
+        gret 1
+        read_bullshit 32, alu_cmp32_rm_\name
+.endm
+.each_reg x
+.purgem x
+fused_array alu_cmp32_rm, REG_LIST
+
+# cmp and test on the low byte of a register
+
+.macro x name, reg
+    .gadget alu_test8_self_\name
+        mov _tmp, \reg
+        _do_op and, \reg, 8, b
+        gret
+    .gadget alu_cmp8_ri_\name
+        mov _tmp, \reg
+        ldr w8, [_ip]
+        _do_op sub, w8, 8, b
+        gret 1
+.endm
+.each_reg x
+.purgem x
+fused_array alu_test8_self, REG_LIST
+fused_array alu_cmp8_ri, REG_LIST
+
+# mov imm, mem. arguments: original ip, immediate
+
+.gadget storem_im
+    write_prep 32, storem_im
+    ldr w8, [_ip, 8]
+    str w8, [_xaddr]
+    write_done 32, storem_im
+    gret 2
+    write_bullshit 32, storem_im
+
+# movzx reg8, reg, for the low byte only
+
+.macro x src_name, src, dst_name, dst
+    .gadget movzx8_rr_\src_name\()_\dst_name
+        uxtb \dst, \src
+        gret
+.endm
+.macro xx name, reg
+    .each_reg x \name, \reg,
+.endm
+.each_reg xx
+.purgem x
+.purgem xx
+fused_array2 movzx8_rr, REG_LIST

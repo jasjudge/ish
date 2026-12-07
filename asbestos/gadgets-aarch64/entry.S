@@ -17,19 +17,8 @@ NAME(fiber_enter):
     load_regs
     gret
 
-.global fiber_ret_chain
-fiber_ret_chain:
-    cmp _ip, 0
-    b.lt fiber_ret
-    ldr x8, [_cpu, CPU_poked_ptr]
-    ldrb w8, [x8]
-    cmp w8, 0
-    b.ne poke
-    sub x8, _ip, FIBER_BLOCK_code
-    str x8, [_cpu, LOCAL_last_block]
-    gret
-
-poke:
+.global fiber_poke
+fiber_poke:
     ldr eip, [_ip, -FIBER_BLOCK_code+FIBER_BLOCK_addr]
     # fallthrough
 

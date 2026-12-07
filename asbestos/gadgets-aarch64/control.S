@@ -1,5 +1,25 @@
 #include "gadgets.h"
 
+# Jump to the block _ip points to, or leave if it isn't a pointer to a block yet.
+# This is repeated everywhere it's used, because the branch predictor does a lot
+# better if each kind of jump has its own branch.
+.macro ret_chain
+    cmp _ip, 0
+    b.lt local_fiber_ret
+    ldr x8, [_cpu, CPU_poked_ptr]
+    ldrb w8, [x8]
+    cbnz w8, local_fiber_poke
+    sub x8, _ip, FIBER_BLOCK_code
+    str x8, [_cpu, LOCAL_last_block]
+    gret
+.endm
+
+# conditional branches can't go to another file
+local_fiber_ret:
+    b fiber_ret
+local_fiber_poke:
+    b fiber_poke
+
 .gadget call
     // save return address
     sub _addr, esp, 4
@@ -15,7 +35,7 @@
     str _ip, [x13, x12, lsl 3]
     // jump to target
     ldr _ip, [_ip, 32]
-    b fiber_ret_chain
+    ret_chain
     write_bullshit 32, call
 
 .gadget call_indir
@@ -32,8 +52,7 @@
     add x13, _cpu, LOCAL_ret_cache
     str _ip, [x13, x12, lsl 3]
     // jump to target
-    mov eip, _tmp
-    b fiber_ret
+    b jmp_indir
     write_bullshit 32, call_indir
 
 .gadget ret
@@ -49,13 +68,13 @@
     add x13, _cpu, LOCAL_ret_cache
     ldr _ip, [x13, x12, lsl 3]
     // found?
-    cbz _ip, 2f
+    cbz _ip, jmp_indir
     // check if we jumped to the correct CALL instruction
     ldr w9, [_ip, 16]
     ldr x8, [_ip, 8]
     cmp _tmp, w9
-    b.ne 1f
-    // good, now do return chaining, the logic is similar to `fiber_ret_chain`
+    b.ne jmp_indir
+    // good, now do return chaining, the logic is similar to `ret_chain`
     ldr _ip, [_ip, 24]
     cmp _ip, 0
     b.lt 1f
@@ -64,25 +83,50 @@
     gret
 1:
     str x8, [_cpu, LOCAL_last_block]
-    // fallthrough
-2:
     mov eip, _tmp
     b fiber_ret
     read_bullshit 32, ret
 
+# Jump to the x86 address in _tmp. This looks in the same cache as
+# cpu_step_to_interrupt, so most of the time there's no need to leave.
 .gadget jmp_indir
+jmp_indir:
+    ldr x8, [_cpu, CPU_poked_ptr]
+    ldrb w8, [x8]
+    cbnz w8, 1f
+    // Everything that isn't a direct jump counts as a cycle, and every once in a
+    // while that needs to turn into a timer interrupt. Let C code do the last one.
+    ldr x9, [_cpu, CPU_cycle]
+    add x9, x9, 1
+    tst x9, 0x3ff
+    b.eq 1f
+    // sync with fiber_cache_hash
+    eor w8, _tmp, _tmp, lsr 12
+    and w8, w8, 0xfff
+    mov x10, LOCAL_block_cache
+    add x10, x10, _cpu
+    ldr x10, [x10, x8, lsl 3]
+    cbz x10, 1f
+    ldr w8, [x10, FIBER_BLOCK_addr]
+    cmp w8, _tmp
+    b.ne 1f
+    str x9, [_cpu, CPU_cycle]
+    str x10, [_cpu, LOCAL_last_block]
+    add _ip, x10, FIBER_BLOCK_code
+    gret
+1:
     mov eip, _tmp
     b fiber_ret
 .gadget jmp
     ldr _ip, [_ip]
-    b fiber_ret_chain
+    ret_chain
 .gadget jcxz
     cbnz ecx, 1f
     ldr _ip, [_ip]
-    b fiber_ret_chain
+    ret_chain
 1:
     ldr _ip, [_ip, 8]
-    b fiber_ret_chain
+    ret_chain
 
 #define COND_LIST o,c,z,cz,s,p,sxo,sxoz
 
@@ -161,9 +205,9 @@
     .gadget jmp_\cond
         do_jump \cond, 1f
         ldr _ip, [_ip, 8]
-        b fiber_ret_chain
+        ret_chain
     1:  ldr _ip, [_ip]
-        b fiber_ret_chain
+        ret_chain
 
     .gadget set_\cond
         do_jump \cond, 1f

@@ -296,6 +296,14 @@ static bool gen_fused_mov(struct gen_state *state, enum arg src, enum arg dst, s
     }
     if (size != 32)
         return false;
+    if (src == arg_imm && fused_is_mem(dst, modrm)) {
+        extern void gadget_storem_im(void);
+        gen_addr(state, modrm, seg_gs);
+        GEN(gadget_storem_im);
+        GEN(state->orig_ip | state->orig_ip_extra);
+        GEN(imm);
+        return true;
+    }
     if (src_reg >= 0 && dst_reg >= 0) {
         GEN(FUSED2(mov_rr, src_reg, dst_reg));
         return true;
@@ -324,7 +332,12 @@ static bool gen_fused_mov(struct gen_state *state, enum arg src, enum arg dst, s
 
 // movzx or movsx from memory
 static bool gen_fused_mov_extend(struct gen_state *state, enum arg src, enum arg dst, struct modrm *modrm, int src_size, int dst_size, bool sign, bool seg_gs) {
+    int src_reg = fused_reg(src, modrm);
     int dst_reg = fused_reg(dst, modrm);
+    if (src_size == 8 && dst_size == 32 && !sign && src_reg >= 0 && src_reg < 4 && dst_reg >= 0) {
+        GEN(FUSED2(movzx8_rr, src_reg, dst_reg));
+        return true;
+    }
     if (dst_size != 32 || !fused_is_mem(src, modrm) || dst_reg < 0)
         return false;
     if (src_size == 8 && !sign)
@@ -379,6 +392,43 @@ static bool gen_fused_alu(struct gen_state *state, const struct fused_alu *alu, 
     return false;
 }
 
+// cmp and test that don't fit in gen_fused_alu
+static bool gen_fused_cmp(struct gen_state *state, bool test, enum arg src, enum arg dst, struct modrm *modrm, uint64_t imm, int size, bool seg_gs) {
+    extern void gadget_alu_cmp32_mi(void), gadget_alu_cmp8_mi(void), gadget_alu_test8_mi(void);
+    int src_reg = fused_reg(src, modrm);
+    int dst_reg = fused_reg(dst, modrm);
+    if (fused_is_mem(dst, modrm) && src == arg_imm) {
+        gadget_t gadget = size == 32 && !test ? gadget_alu_cmp32_mi :
+            size == 8 && !test ? gadget_alu_cmp8_mi :
+            size == 8 && test ? gadget_alu_test8_mi : NULL;
+        if (gadget == NULL)
+            return false;
+        gen_addr(state, modrm, seg_gs);
+        GEN(gadget);
+        GEN(state->orig_ip | state->orig_ip_extra);
+        GEN(imm);
+        return true;
+    }
+    if (fused_is_mem(dst, modrm) && src_reg >= 0 && size == 32 && !test) {
+        gen_addr(state, modrm, seg_gs);
+        GEN(FUSED(alu_cmp32_rm, src_reg));
+        GEN(state->orig_ip | state->orig_ip_extra);
+        return true;
+    }
+    if (size == 8 && dst_reg >= 0 && dst_reg < 4) {
+        if (test && src_reg == dst_reg) {
+            GEN(FUSED(alu_test8_self, dst_reg));
+            return true;
+        }
+        if (!test && src == arg_imm) {
+            GEN(FUSED(alu_cmp8_ri, dst_reg));
+            GEN(imm);
+            return true;
+        }
+    }
+    return false;
+}
+
 static bool gen_fused_shift(struct gen_state *state, gadget_t *gadgets, gadget_t *nf_gadgets, enum arg count, enum arg dst, struct modrm *modrm, uint64_t imm, int size) {
     int dst_reg = fused_reg(dst, modrm);
     if (count == arg_1)
@@ -423,6 +473,7 @@ ALU_DECL(add_nf); ALU_DECL(sub_nf); ALU_DECL(and_nf); ALU_DECL(or_nf); ALU_DECL(
 #define alu_test_nf_rr_gadgets NULL
 #define alu_test_nf_ri_gadgets NULL
 #define alu_test_nf_mr_gadgets NULL
+#define fused_cmp(test, src, dst, z) gen_fused_cmp(state, test, arg_##src, arg_##dst, &modrm, imm, z, seg_gs)
 #define fused_shift(o, count, val, z) ({ \
     extern gadget_t alu_##o##_ri_gadgets[], alu_##o##_nf_ri_gadgets[]; \
     gen_fused_shift(state, alu_##o##_ri_gadgets, alu_##o##_nf_ri_gadgets, arg_##count, arg_##val, &modrm, imm, z); \
@@ -435,6 +486,7 @@ ALU_DECL(add_nf); ALU_DECL(sub_nf); ALU_DECL(and_nf); ALU_DECL(or_nf); ALU_DECL(
 #define fused_mov(src, dst, z) false
 #define fused_mov_extend(src, dst, zs, zd, sign) false
 #define fused_shift(o, count, val, z) false
+#define fused_cmp(test, src, dst, z) false
 #define fused_alu(o, src, dst, z) false
 #define fused_stack(o, thing, z) false
 #endif
@@ -454,8 +506,8 @@ ALU_DECL(add_nf); ALU_DECL(sub_nf); ALU_DECL(and_nf); ALU_DECL(or_nf); ALU_DECL(
 #define AND(src, dst,z) fused_los(and, src, dst, z)
 #define SUB(src, dst,z) fused_los(sub, src, dst, z)
 #define XOR(src, dst,z) fused_los(xor, src, dst, z)
-#define CMP(src, dst,z) do { state->flags = flags_set; if (!fused_alu(cmp, src, dst, z)) { lo(sub, src, dst, z); } } while (0)
-#define TEST(src, dst,z) do { state->flags = flags_set; if (!fused_alu(test, src, dst, z)) { lo(and, src, dst, z); } } while (0)
+#define CMP(src, dst,z) do { state->flags = flags_set; if (!fused_alu(cmp, src, dst, z) && !fused_cmp(false, src, dst, z)) { lo(sub, src, dst, z); } } while (0)
+#define TEST(src, dst,z) do { state->flags = flags_set; if (!fused_alu(test, src, dst, z) && !fused_cmp(true, src, dst, z)) { lo(and, src, dst, z); } } while (0)
 #define NOT(val,z) load(val,z); gz(not, z); store(val,z)
 #define NEG(val,z) imm = 0; load(imm,z); op(sub, val,z); store(val,z)
 

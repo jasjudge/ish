@@ -202,6 +202,13 @@ int fake_db_init(struct fakefs_db *fs, const char *db_path, int root_fd) {
     db_check_error(fs);
     sqlite3_finalize(statement);
 
+    // Otherwise every transaction has to copy pages in and out of the page cache
+    statement = db_prepare(fs, "pragma mmap_size=268435456");
+    db_check_error(fs);
+    sqlite3_step(statement);
+    db_check_error(fs);
+    sqlite3_finalize(statement);
+
 #if DEBUG_sql
     sqlite3_trace_v2(mount->db, SQLITE_TRACE_STMT, trace_callback, NULL);
 #endif
