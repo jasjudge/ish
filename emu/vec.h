@@ -137,17 +137,20 @@ void vec_single_ucomi32(struct cpu_state *cpu, const float *src, const float *ds
 void vec_single_ucomi64(struct cpu_state *cpu, const double *src, const double *dst);
 void vec_single_fcmp64(NO_CPU, const double *src, union xmm_reg *dst, uint8_t type);
 void vec_single_fcmp32(NO_CPU, const float *src, union xmm_reg *dst, uint8_t type);
-void vec_fcmp_p64(NO_CPU, const union xmm_reg *src, union xmm_reg *dst, uint8_t type);
+void vec_fcmp_pd128(NO_CPU, const union xmm_reg *src, union xmm_reg *dst, uint8_t type);
+void vec_fcmp_ps128(NO_CPU, const union xmm_reg *src, union xmm_reg *dst, uint8_t type);
 
 void vec_cvtsi2sd32(NO_CPU, const int32_t *src, double *dst);
 void vec_cvttsd2si64(NO_CPU, const double *src, int32_t *dst);
+void vec_cvtsd2si64(NO_CPU, const double *src, int32_t *dst);
 void vec_cvtsd2ss64(NO_CPU, const double *src, float *dst);
 void vec_cvtsi2ss32(NO_CPU, const int32_t *src, float *dst);
 void vec_cvttss2si32(NO_CPU, const float *src, int32_t *dst);
+void vec_cvtss2si32(NO_CPU, const float *src, int32_t *dst);
 void vec_cvtss2sd32(NO_CPU, const float *src, double *dst);
 
-void vec_cvttpd2dq64(NO_CPU, const union xmm_reg *src, union xmm_reg *dst);
-void vec_cvttps2dq32(NO_CPU, const union xmm_reg *src, union xmm_reg *dst);
+void vec_cvttpd2dq128(NO_CPU, const union xmm_reg *src, union xmm_reg *dst);
+void vec_cvttps2dq128(NO_CPU, const union xmm_reg *src, union xmm_reg *dst);
 
 // TODO organize
 void vec_packss_w128(NO_CPU, const union xmm_reg *src, union xmm_reg *dst);
@@ -194,6 +197,8 @@ void vec_compares_gtd128(NO_CPU, const union xmm_reg *src, union xmm_reg *dst);
 void vec_movl_p64(NO_CPU, const uint64_t *src, union xmm_reg *dst);
 void vec_movl_pm64(NO_CPU, const union xmm_reg *src, uint64_t *dst);
 void vec_movh_p64(NO_CPU, const uint64_t *src, union xmm_reg *dst);
+void vec_movhlps128(NO_CPU, const union xmm_reg *src, union xmm_reg *dst);
+void vec_movlhps128(NO_CPU, const union xmm_reg *src, union xmm_reg *dst);
 void vec_movh_pm64(NO_CPU, const union xmm_reg *src, uint64_t *dst);
 
 void vec_movmask_b64(NO_CPU, const union mm_reg *src, uint32_t *dst);

@@ -383,48 +383,45 @@ VEC_PACKED_OP(sub_p, -, f32, 32, 4)
 VEC_PACKED_OP(mul_p, *, f64, 64, 2)
 VEC_PACKED_OP(mul_p, *, f32, 32, 4)
 
-void vec_fcmp_p64(NO_CPU, const union xmm_reg *src, union xmm_reg *dst, uint8_t type) {
-    for (size_t i = 0; i < sizeof(dst->f64) / sizeof(*dst->f64); ++i) {
+void vec_fcmp_pd128(NO_CPU, const union xmm_reg *src, union xmm_reg *dst, uint8_t type) {
+    for (size_t i = 0; i < array_size(dst->f64); ++i)
         dst->qw[i] = cmpd(dst->f64[i], src->f64[i], type) ? -1 : 0;
-    }
+}
+void vec_fcmp_ps128(NO_CPU, const union xmm_reg *src, union xmm_reg *dst, uint8_t type) {
+    for (size_t i = 0; i < array_size(dst->f32); ++i)
+        dst->u32[i] = cmps(dst->f32[i], src->f32[i], type) ? -1 : 0;
 }
 
-// come to the dark side of macros
-#define _ISNAN_int32_t(x) false
-#define _ISNAN_float(x) isnan(x)
-#define _ISNAN_double(x) isnan(x)
-#define _ISNAN(x, t) _ISNAN_##t(x)
-#define _VEC_CVT(src, dst, src_t, dst_t, n) \
-    do { \
-        for (int i = 0; i < n; ++i) { \
-            if (_ISNAN(((src_t *)src)[i], src_t)) \
-                ((dst_t *)dst)[i] = INT32_MIN; \
-            else \
-                ((dst_t *)dst)[i] = ((src_t *)src)[i]; \
-        } \
-    } while (0)
+// NaN and anything that doesn't fit turn into the "integer indefinite" value.
+// The argument must already be rounded to an integer.
+static inline int32_t double_to_int32(double f) {
+    if (!(f >= -2147483648. && f <= 2147483647.))
+        return INT32_MIN;
+    return (int32_t) f;
+}
 
-#define VEC_CVT(name, src_t, dst_t) \
-    void vec_cvt##name(NO_CPU, const src_t *src, dst_t *dst) { \
-        _VEC_CVT(src, dst, src_t, dst_t, 1); \
-    }
+void vec_cvtsi2sd32(NO_CPU, const int32_t *src, double *dst) { *dst = *src; }
+void vec_cvtsi2ss32(NO_CPU, const int32_t *src, float *dst) { *dst = *src; }
+void vec_cvtsd2ss64(NO_CPU, const double *src, float *dst) { *dst = *src; }
+void vec_cvtss2sd32(NO_CPU, const float *src, double *dst) { *dst = *src; }
 
-#define PACKED_VEC_CVT(name, src_field, dst_field, src_t, dst_t, n) \
-    void vec_cvt##name(NO_CPU, const union xmm_reg *src, union xmm_reg *dst) { \
-        _VEC_CVT(src->src_field, dst->dst_field, src_t, dst_t, n); \
-        /* Note: this needs to be second, because src and dst may alias */ \
-        memset(dst->dst_field + n, 0, sizeof(*dst) - n * sizeof(*dst->dst_field)); \
-    }
+void vec_cvttsd2si64(NO_CPU, const double *src, int32_t *dst) { *dst = double_to_int32(trunc(*src)); }
+void vec_cvttss2si32(NO_CPU, const float *src, int32_t *dst) { *dst = double_to_int32(trunc(*src)); }
+// TODO use the rounding mode from mxcsr, once we have an mxcsr. Until then this
+// is round to nearest even, the default.
+void vec_cvtsd2si64(NO_CPU, const double *src, int32_t *dst) { *dst = double_to_int32(rint(*src)); }
+void vec_cvtss2si32(NO_CPU, const float *src, int32_t *dst) { *dst = double_to_int32(rint(*src)); }
 
-VEC_CVT(si2sd32, int32_t, double)
-VEC_CVT(tsd2si64, double, int32_t)
-VEC_CVT(sd2ss64, double, float)
-VEC_CVT(si2ss32, int32_t, float)
-VEC_CVT(tss2si32, float, int32_t)
-VEC_CVT(ss2sd32, float, double)
-
-PACKED_VEC_CVT(tpd2dq64, f64, u32, double, int32_t, 2)
-PACKED_VEC_CVT(tps2dq32, f32, u32, float, int32_t, 4)
+void vec_cvttpd2dq128(NO_CPU, const union xmm_reg *src, union xmm_reg *dst) {
+    for (int i = 0; i < 2; i++)
+        dst->u32[i] = double_to_int32(trunc(src->f64[i]));
+    // Note: this needs to be second, because src and dst may alias
+    dst->qw[1] = 0;
+}
+void vec_cvttps2dq128(NO_CPU, const union xmm_reg *src, union xmm_reg *dst) {
+    for (int i = 0; i < 4; i++)
+        dst->u32[i] = double_to_int32(trunc(src->f32[i]));
+}
 
 void vec_unpackl_bw128(NO_CPU, const union xmm_reg *src, union xmm_reg *dst) {
     for (int i = 7; i >= 0; i--) {
@@ -605,3 +602,6 @@ void vec_muluu128(NO_CPU, const union xmm_reg *src, union xmm_reg *dst) {
         dst->u16[i] = ((res >> 16) & 0xffff);
     }
 }
+
+void vec_movhlps128(NO_CPU, const union xmm_reg *src, union xmm_reg *dst) { dst->qw[0] = src->qw[1]; }
+void vec_movlhps128(NO_CPU, const union xmm_reg *src, union xmm_reg *dst) { dst->qw[1] = src->qw[0]; }
