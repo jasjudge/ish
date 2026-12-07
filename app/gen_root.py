@@ -14,9 +14,9 @@ import sys
 import tarfile
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
-ROOTFS = os.path.join(ROOT, 'deps/rootfs/alpine-minirootfs-3.25.0-x86.tar.gz')
-# From https://dl-cdn.alpinelinux.org/alpine/v3.25/releases/x86/
-SHA256 = '61ac1cc5ade20a8ffdfd7d021924448b9967498e00e1912eed1106ed8aeaa030'
+ROOTFS = os.path.join(ROOT, 'deps/rootfs/alpine-minirootfs-3.25.0-aarch64.tar.gz')
+# From https://dl-cdn.alpinelinux.org/alpine/v3.25/releases/aarch64/
+SHA256 = 'd5b86450b26f7c28fd3a9384615e5b7054d1fb16addcabd8444478598dfb7672'
 
 MOTD = b"""Welcome to Alpine!
 

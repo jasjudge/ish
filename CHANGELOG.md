@@ -2,6 +2,12 @@
 
 Changes made in this fork by [jasjudge](https://github.com/jasjudge), compared to the [original iSH](https://github.com/ish-app/ish). The fork is based on commit [`2ff21d88`](https://github.com/ish-app/ish/commit/2ff21d88b3967650aec9a5d5425142340bb43886). For the full details, see the [commit history](https://github.com/jasjudge/ish/commits/master).
 
+## Unreleased: ARM64
+
+- Programs are 64-bit ARM instead of 32-bit x86. Filesystems from before this don't work, because the programs in them are x86. The default filesystem is Alpine 3.25.0 for aarch64.
+- The engine is from [OpenMinis/ish-arm64](https://github.com/OpenMinis/ish-arm64), see [CREDITS.md](CREDITS.md). The x86 engine and its precompiled code are gone.
+- Fixed in that engine's version of the kernel: each thread has its own alternate signal stack, futex timeouts use the right clock, futex bitsets work, futexes work in memory that's shared between processes, and programs can send files to each other over sockets.
+
 ## 2026-12-07: Alpine 3.25
 
 - The default filesystem is the official Alpine 3.25.0 mini root filesystem, which is now part of this repository (`deps/rootfs`). Existing filesystems can be upgraded in Settings.

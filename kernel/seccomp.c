@@ -16,7 +16,7 @@
 #define SECCOMP_RET_ACTION_ 0xffff0000
 #define SECCOMP_RET_DATA_ 0x0000ffff
 
-#define AUDIT_ARCH_I386_ 0x40000003
+#define AUDIT_ARCH_AARCH64_ 0xc00000b7
 
 struct seccomp_data {
     dword_t nr;
@@ -32,9 +32,10 @@ struct bpf_insn {
 };
 struct bpf_prog {
     word_t len;
-    word_t pad;
+    word_t pad[3];
     addr_t insns;
 };
+static_assert(sizeof(struct bpf_prog) == 16, "bpf_prog size");
 #define BPF_MAX_INSNS 4096
 #define BPF_MEM_WORDS 16
 
@@ -213,10 +214,10 @@ int_t sys_seccomp(uint_t op, uint_t flags, addr_t args) {
 bool seccomp_check(void) {
     struct cpu_state *cpu = &current->cpu;
     struct seccomp_data data = {
-        .nr = cpu->eax,
-        .arch = AUDIT_ARCH_I386_,
-        .ip = cpu->eip,
-        .args = {cpu->ebx, cpu->ecx, cpu->edx, cpu->esi, cpu->edi, cpu->ebp},
+        .nr = cpu->regs[8],
+        .arch = AUDIT_ARCH_AARCH64_,
+        .ip = cpu->pc,
+        .args = {cpu->regs[0], cpu->regs[1], cpu->regs[2], cpu->regs[3], cpu->regs[4], cpu->regs[5]},
     };
     // All of them run, and the strictest one wins. That's the lowest number, except
     // that KILL_PROCESS is negative.
@@ -233,11 +234,11 @@ bool seccomp_check(void) {
             return true;
         case SECCOMP_RET_ERRNO_: {
             dword_t err = result & SECCOMP_RET_DATA_;
-            cpu->eax = -(err > 4095 ? 4095 : err);
+            cpu->regs[0] = -(int64_t) (err > 4095 ? 4095 : err);
             return false;
         }
         case SECCOMP_RET_TRACE_:
-            cpu->eax = _ENOSYS;
+            cpu->regs[0] = (int64_t) _ENOSYS;
             return false;
         case SECCOMP_RET_TRAP_:
             deliver_signal(current, SIGSYS_, (struct siginfo_) {.code = 1 /* SYS_SECCOMP */});

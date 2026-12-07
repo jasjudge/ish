@@ -1,8 +1,10 @@
 #ifndef EMU_GEN_H
 #define EMU_GEN_H
 
+#include <stdbool.h>
+#include <stdint.h>
+
 #include "asbestos/asbestos.h"
-#include "asbestos/jit.h"
 #include "emu/tlb.h"
 
 struct gen_state {
@@ -14,30 +16,29 @@ struct gen_state {
     unsigned capacity;
     unsigned jump_ip[2];
     unsigned block_patch_ip; // for call/call_indir gadgets
-
-    // What the current instruction does with the flags. Set by the macros that
-    // know, everything else is assumed to need them.
-    enum {
-        flags_used, // might read the flags, or leave some of them alone
-        flags_ignored, // doesn't read or write the flags
-        flags_set, // sets all the flags without reading any of them
-    } flags;
-    // If the flags set by the last instruction turn out not to be needed, the
-    // gadget at this index can be replaced. 0 if there isn't one.
-    unsigned flags_gadget;
-    void (*flags_gadget_replacement)(void);
-    // the same, for the current instruction
-    unsigned new_flags_gadget;
-    void (*new_flags_gadget_replacement)(void);
-
-    struct jit_op *jit_ops;
-    unsigned jit_count, jit_capacity;
+    uint32_t last_insn;
+    struct tlb *tlb; // for peephole optimization (peek at next instruction)
+    unsigned b_follow_depth; // how many unconditional B's we've followed inline
+    // Set when growing the gadget buffer ran out of memory. gen() cannot report
+    // failure to its ~2000 call sites, so it records it here and emits nothing
+    // further; fiber_block_compile() checks this and fails the compile, which
+    // the run loop turns into a guest INT_GPF. See [T-ish-jit-oom-abort].
+    bool oom;
+    // The JIT turns this block's gadgets into units of at most two
+    // instructions (jit_step_end()): no peephole may fuse more than that.
+    bool units;
 };
 
-void gen_start(addr_t addr, struct gen_state *state);
+bool gen_start(addr_t addr, struct gen_state *state);
 void gen_exit(struct gen_state *state);
 void gen_end(struct gen_state *state);
 
 int gen_step(struct gen_state *state, struct tlb *tlb);
+
+// Emit a single "prebuilt gadget" for a whole registered function: replaces the
+// normal gadget stream with [gadget_prebuilt_entry][spec_fn]. spec_fn is a native
+// void(*)(cpu, tlb) that reproduces the guest function; the block resumes at
+// guest LR (ret). See kernel/native_offload_prebuilt.
+void gen_prebuilt_block(struct gen_state *state, void *spec_fn);
 
 #endif

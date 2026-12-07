@@ -11,19 +11,36 @@
 #define PRCTL_SET_NO_NEW_PRIVS_ 38
 #define PRCTL_GET_NO_NEW_PRIVS_ 39
 
-int_t sys_prctl(dword_t option, uint_t arg2, uint_t arg3, uint_t arg4, uint_t arg5) {
+int_t sys_prctl(dword_t option, addr_t arg2, addr_t arg3, addr_t arg4, addr_t arg5) {
     switch (option) {
+        // Nothing dumps core here, but sftp-server, sshd and other hardened
+        // programs set this at startup and exit when it fails.
+        case PRCTL_GET_DUMPABLE_:
+            STRACE("prctl(PR_GET_DUMPABLE)");
+            return current->undumpable ? 0 : 1;
         case PRCTL_SET_DUMPABLE_:
-            STRACE("prctl(PRCTL_SET_DUMPABLE, %d)", arg2);
+            STRACE("prctl(PR_SET_DUMPABLE, %d)", arg2);
             if (arg2 > 1)
                 return _EINVAL;
-            // There are no core dumps, and a process can only be traced if it asks for
-            // it, so there's nothing to prevent.
-            current->undumpable = !arg2;
+            current->undumpable = arg2 == 0;
             return 0;
-        case PRCTL_GET_DUMPABLE_:
-            STRACE("prctl(PRCTL_GET_DUMPABLE)");
-            return !current->undumpable;
+        case PRCTL_SET_SECCOMP_:
+            STRACE("prctl(PRCTL_SET_SECCOMP, %lld, %#llx)", (long long) arg2, (long long) arg3);
+            if (arg2 != SECCOMP_MODE_FILTER_)
+                return _EINVAL;
+            return seccomp_add_filter(arg3);
+        case PRCTL_SET_NO_NEW_PRIVS_:
+            STRACE("prctl(PRCTL_SET_NO_NEW_PRIVS, %lld)", (long long) arg2);
+            // there's no way to turn this off again
+            if (arg2 != 1 || arg3 || arg4 || arg5)
+                return _EINVAL;
+            current->no_new_privs = true;
+            return 0;
+        case PRCTL_GET_NO_NEW_PRIVS_:
+            STRACE("prctl(PRCTL_GET_NO_NEW_PRIVS)");
+            if (arg2 || arg3 || arg4 || arg5)
+                return _EINVAL;
+            return current->no_new_privs;
         case PRCTL_SET_KEEPCAPS_:
             // stub
             return 0;
@@ -36,23 +53,6 @@ int_t sys_prctl(dword_t option, uint_t arg2, uint_t arg3, uint_t arg4, uint_t ar
             strcpy(current->comm, name);
             return 0;
         }
-        case PRCTL_SET_SECCOMP_:
-            STRACE("prctl(PRCTL_SET_SECCOMP, %d, %#x)", arg2, arg3);
-            if (arg2 != SECCOMP_MODE_FILTER_)
-                return _EINVAL;
-            return seccomp_add_filter(arg3);
-        case PRCTL_SET_NO_NEW_PRIVS_:
-            STRACE("prctl(PRCTL_SET_NO_NEW_PRIVS, %d)", arg2);
-            // there's no way to turn this off again
-            if (arg2 != 1 || arg3 || arg4 || arg5)
-                return _EINVAL;
-            current->no_new_privs = true;
-            return 0;
-        case PRCTL_GET_NO_NEW_PRIVS_:
-            STRACE("prctl(PRCTL_GET_NO_NEW_PRIVS)");
-            if (arg2 || arg3 || arg4 || arg5)
-                return _EINVAL;
-            return current->no_new_privs;
         default:
             STRACE("prctl(%#x)", option);
             return _EINVAL;

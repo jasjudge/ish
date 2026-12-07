@@ -12,7 +12,7 @@ void seccomp_release(struct seccomp_filter *filter);
 int_t seccomp_add_filter(addr_t prog_addr);
 int_t sys_seccomp(uint_t op, uint_t flags, addr_t args);
 // Decides what to do about the system call that's about to happen. Returns false if it
-// shouldn't, in which case eax is already set.
+// shouldn't, in which case x0 is already set.
 bool seccomp_check(void);
 
 #endif

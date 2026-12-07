@@ -22,11 +22,33 @@ endforeach
 add_project_arguments('-DLOG_HANDLER_' + get_option('log_handler').to_upper() + '=1', language: 'c')
 add_project_arguments('-DENGINE_' + get_option('engine').to_upper() + '=1', language: 'c')
 
+add_project_arguments('-DGUEST_ARM64=1', language: 'c')
+
 if get_option('no_crlf')
     add_project_arguments('-DNO_CRLF', language: 'c')
 endif
 
+# Native JIT for the ARM64 guest (asbestos/guest-arm64/jit.h). Off by default;
+# without it the build is the plain gadget engine.
+ish_jit = get_option('jit')
+if ish_jit
+    if host_machine.system() != 'darwin' or host_machine.cpu_family() != 'aarch64'
+        error('-Djit=true needs an Apple arm64 host')
+    endif
+    add_project_arguments('-DISH_JIT=1', language: 'c')
+    if not get_option('jit_emit')
+        # Run only AOT images a target links in (asbestos/guest-arm64/aot.h);
+        # never map executable memory (iOS release builds).
+        add_project_arguments('-DISH_JIT_NO_EMIT=1', language: 'c')
+    endif
+endif
+
 add_project_arguments('-Wno-switch', language: 'c')
+
+# ISH_GADGET_PROFILE: enable gadget call ring-buffer + atexit dump.
+# Activate via:  meson setup ... -Dc_args=-DISH_GADGET_PROFILE
+#                or env CFLAGS=-DISH_GADGET_PROFILE meson setup ...
+# Adds ~9 instructions per gret (ring-buffer write); not for production builds.
 
 includes = [include_directories('.')]
 
@@ -37,38 +59,38 @@ libdl = cc.find_library('dl', required: false)
 sqlite3 = cc.find_library('sqlite3')
 dependencies = [librt, libm, libdl, threads, sqlite3]
 
-subdir('vdso') # ish depends on the vdso
+subdir('vdso/arm64')
+includes += include_directories('vdso/arm64')
 
 offsets = custom_target('offsets',
     output: 'cpu-offsets.h', input: 'asbestos/offsets.c', depfile: 'cpu-offsets.h.d',
     command: [find_program('tools/staticdefine.sh'), '@OUTDIR@/compile_commands.json', '@INPUT@', '@OUTPUT@', '@DEPFILE@'])
 
+# Common emu sources
 emu_src = [
     'emu/tlb.c',
-    'emu/fpu.c',
-    'emu/vec.c',
-    'emu/mmx.c',
-    'emu/float80.c',
-
+    'emu/arch/arm64/fpu.c',
 ]
-gadgets = 'asbestos/gadgets-' + host_machine.cpu_family()
+gadgets = 'asbestos/guest-arm64/gadgets-' + host_machine.cpu_family()
 emu_src += [
     'asbestos/asbestos.c',
-    'asbestos/gen.c',
-    'asbestos/jit.c',
+    'asbestos/guest-arm64/gen.c',
+    'asbestos/guest-arm64/crypto_helpers.c',
     'asbestos/helpers.c',
+    # Runs some functions from the C library and others natively
+    'kernel/native_offload_sym.c',
+    'kernel/native_offload_sym_builtins.c',
+    'kernel/native_offload_prebuilt.c',
     gadgets+'/entry.S',
     gadgets+'/memory.S',
     gadgets+'/control.S',
     gadgets+'/math.S',
     gadgets+'/bits.S',
-    gadgets+'/string.S',
-    gadgets+'/misc.S',
+    gadgets+'/crypto.S',
     offsets,
 ]
-
-if host_machine.cpu_family() == 'aarch64'
-    emu_src += [gadgets+'/fused.S', gadgets+'/vec.S', gadgets+'/precompiled.S']
+if ish_jit
+    emu_src += 'asbestos/guest-arm64/jit.c'
 endif
 
 libish_emu = library('ish_emu', emu_src, include_directories: includes)
@@ -90,6 +112,7 @@ if get_option('kernel') == 'ish'
         'kernel/errno.c',
 
         'kernel/calls.c',
+        'kernel/arch/arm64/calls.c',
         'kernel/memory.c',
         'kernel/user.c',
         'kernel/vdso.c', vdso,
@@ -112,8 +135,12 @@ if get_option('kernel') == 'ish'
         'kernel/misc.c',
         'kernel/seccomp.c',
         'kernel/eventfd.c',
+        'kernel/pidfd.c',
+        'kernel/inotify.c',
         'kernel/ipc.c',
         'kernel/ptrace.c',
+        'kernel/native_offload.c',
+        'kernel/native_offload_policy.c',
 
         'kernel/fs.c',
         'kernel/fs_info.c',
@@ -130,6 +157,7 @@ if get_option('kernel') == 'ish'
         'fs/proc.c',
         'fs/proc/entry.c',
         'fs/proc/ish.c',
+        'fs/proc/net.c',
         'fs/proc/root.c',
         'fs/proc/pid.c',
 
@@ -137,6 +165,7 @@ if get_option('kernel') == 'ish'
 
         'fs/adhoc.c',
         'fs/sock.c',
+        'fs/netlink.c',
         'fs/pipe.c',
         'fs/sockrestart.c',
         'fs/lock.c',
@@ -155,7 +184,9 @@ if get_option('kernel') == 'ish'
         'util/timer.c',
         'util/sync.c',
         'util/fifo.c',
+        'util/verbosetrace.c',
         'util/fchdir.c',
+        'util/signpost.c',
 
         'platform/' + host_machine.system() + '.c',
     ]
@@ -171,11 +202,21 @@ if get_option('kernel') == 'ish'
         include_directories: includes)
     ish = declare_dependency(
         link_with: [libish, libish_emu, libfakefs],
+        # cpu-offsets.h is generated, and main.c includes it: every target
+        # using ish waits for it before compiling (else a fresh build dir can
+        # compile main.c before the header exists or while it is written).
+        sources: offsets,
         dependencies: dependencies + frameworks,
         include_directories: includes)
 
     if not meson.is_cross_build()
-        executable('ish', ['main.c'], dependencies: ish)
+        # AOT images are not part of ish: the CLI links them in only when
+        # given (-Dcli_aot=aot_<name>.S from tools/jit_aot/gen.py).
+        cli_aot = get_option('cli_aot')
+        if cli_aot.length() > 0 and not ish_jit
+            error('-Dcli_aot needs -Djit=true (the images register with the JIT runtime)')
+        endif
+        executable('ish', ['main.c'] + files(cli_aot), dependencies: ish)
     endif
 
 elif get_option('kernel') == 'linux'
@@ -221,12 +262,6 @@ foreach script : gdb_scripts
         command: ['ln', '-sf', '@INPUT@', '@OUTPUT@'],
         build_by_default: true)
 endforeach
-
-if not meson.is_cross_build()
-    # test for floating point library
-    float80_test = executable('float80_test', ['emu/float80.c', 'emu/float80-test.c'], dependencies: [libm])
-    test('float80', float80_test)
-endif
 
 e2e_test = find_program('tests/e2e/e2e.bash')
 test('e2e', e2e_test, args: ['-y'], timeout: 180)

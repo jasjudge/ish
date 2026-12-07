@@ -1864,7 +1864,7 @@
 			inputPaths = (
 				"$(SRCROOT)/app/gen_root.py",
 				"$(SRCROOT)/app/CurrentRoot.h",
-				"$(SRCROOT)/deps/rootfs/alpine-minirootfs-3.25.0-x86.tar.gz",
+				"$(SRCROOT)/deps/rootfs/alpine-minirootfs-3.25.0-aarch64.tar.gz",
 			);
 			name = "Generate Root";
 			outputPaths = (
@@ -1920,7 +1920,7 @@
 			inputPaths = (
 				"$(SRCROOT)/app/gen_root.py",
 				"$(SRCROOT)/app/CurrentRoot.h",
-				"$(SRCROOT)/deps/rootfs/alpine-minirootfs-3.25.0-x86.tar.gz",
+				"$(SRCROOT)/deps/rootfs/alpine-minirootfs-3.25.0-aarch64.tar.gz",
 			);
 			name = "Generate Root";
 			outputPaths = (
