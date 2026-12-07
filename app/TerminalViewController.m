@@ -383,12 +383,15 @@
 }
 
 // The safe area doesn't necessarily include the rounded corners at the top of the screen, e.g. on the inner display of iPhone Duo in landscape. Move down just enough that the corners don't cut off the first line.
+// When iPhone Duo is folded like a laptop, there isn't much height to spare, and the top safe area is only there for the status bar and camera in one corner. Go past it, up to where the rounded corners start to matter. The end of a long line at the top can be covered, but it's worth it for the extra lines.
 - (void)updateTopPadding {
     CGFloat padding = 0;
 #ifdef __IPHONE_26_0
     if (@available(iOS 26, *)) {
         static const CGFloat textPadding = 4; // screen-padding-size in term.js
         UIEdgeInsets safeArea = self.view.safeAreaInsets;
+        if (!CGRectIsNull(self.horizontalFold))
+            padding = -safeArea.top;
         CGFloat radii[] = {
             [self.cornerProbe effectiveRadiusForCorner:UIRectCornerTopLeft],
             [self.cornerProbe effectiveRadiusForCorner:UIRectCornerTopRight],
@@ -497,6 +500,7 @@
             [self resizeBar];
         }
     }
+    [self updateTopPadding];
 }
 
 // How much of the view is below the terminal when the bar has been moved by updateBarForFold
