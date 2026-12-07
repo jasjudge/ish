@@ -64,7 +64,9 @@ includes += include_directories('vdso/arm64')
 
 offsets = custom_target('offsets',
     output: 'cpu-offsets.h', input: 'asbestos/offsets.c', depfile: 'cpu-offsets.h.d',
-    command: [find_program('tools/staticdefine.sh'), '@OUTDIR@/compile_commands.json', '@INPUT@', '@OUTPUT@', '@DEPFILE@'])
+    # The last argument isn't used. It's there to run this again when the option changes,
+    # because that changes the layout of structs.
+    command: [find_program('tools/staticdefine.sh'), '@OUTDIR@/compile_commands.json', '@INPUT@', '@OUTPUT@', '@DEPFILE@', 'jit=' + ish_jit.to_string()])
 
 # Common emu sources
 emu_src = [

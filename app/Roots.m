@@ -41,7 +41,7 @@ static NSString *kDefaultRoot = @"Default Root";
         NSError *error = nil;
         NSArray<NSString *> *rootNames = [NSFileManager.defaultManager contentsOfDirectoryAtPath:RootsDir().path error:&error];
         NSAssert(error == nil, @"couldn't list roots: %@", error);
-        self.roots = [rootNames mutableCopy];
+        self.roots = [[self removeX86Roots:rootNames] mutableCopy];
         if (!self.roots.count) {
             // import default root
             NSError *error;
@@ -62,35 +62,27 @@ static NSString *kDefaultRoot = @"Default Root";
 
         if ((!self.defaultRoot || ![self.roots containsObject:self.defaultRoot]) && self.roots.count)
             self.defaultRoot = self.roots.firstObject;
-        [self replaceX86Root];
     }
     return self;
 }
 
-// This used to run x86 programs instead of ARM64. If the default filesystem is from before
-// that, it can't be started, so install a new one next to it. The old one is still there, and
-// shows up in the Files app and in settings.
-- (void)replaceX86Root {
-    NSString *oldRoot = self.defaultRoot;
-    if (oldRoot == nil)
-        return;
-    NSURL *data = [[self rootUrl:oldRoot] URLByAppendingPathComponent:@"data"];
+// This used to run x86 programs instead of ARM64. Filesystems from before that can't be
+// started, so delete them. If nothing is left, a new one gets installed.
+- (NSArray<NSString *> *)removeX86Roots:(NSArray<NSString *> *)names {
+    NSMutableArray<NSString *> *remaining = [names mutableCopy];
     NSFileManager *manager = NSFileManager.defaultManager;
-    if (![manager fileExistsAtPath:[data URLByAppendingPathComponent:@"lib/ld-musl-i386.so.1"].path])
-        return;
-
-    NSString *name = @"arm64";
-    for (int i = 2; [self.roots containsObject:name]; i++)
-        name = [NSString stringWithFormat:@"arm64-%d", i];
-    NSError *error;
-    if (![self importRootFromArchive:[NSBundle.mainBundle URLForResource:@"root" withExtension:@"tar.gz"]
-                                name:name
-                               error:&error
-                    progressReporter:nil]) {
-        NSLog(@"failed to import new root, error %@", error);
-        return;
+    for (NSString *name in names) {
+        NSURL *root = [self rootUrl:name];
+        if (![manager fileExistsAtPath:[root URLByAppendingPathComponent:@"data/lib/ld-musl-i386.so.1"].path])
+            continue;
+        NSError *error;
+        if (![manager removeItemAtURL:root error:&error]) {
+            NSLog(@"failed to remove x86 root %@: %@", name, error);
+            continue;
+        }
+        [remaining removeObject:name];
     }
-    self.defaultRoot = name;
+    return remaining;
 }
 
 - (NSString *)defaultRoot {
