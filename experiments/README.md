@@ -63,3 +63,20 @@ Known problems:
 - Memory is never reused. The test above used 49 of the 64 MB. When it's full, new code just uses gadgets.
 - Everything gets compiled, even if it only runs once. On a Mac, starting lots of small programs is about 20% slower.
 - Vector, floating point, multiply, call, and return instructions aren't compiled.
+
+## Precompiled code
+
+The JIT can also run ahead of time on a Mac, for programs that are used a lot. The result is built into the app, so it's signed like everything else, and doesn't need a debugger. `asbestos/jit.c` looks for each run of instructions in a table, and uses a regular gadget if it isn't there. This doesn't depend on which program the instructions are from, but in practice only the exact same version of a program matches.
+
+To generate it, run programs with the command line tool with `ISH_JIT=1 ISH_RECORD=<file>`, then run `tools/precompile.py`.
+
+On the same iPhone Duo, with 8 MB of code, one run each. The programs were trained with different input than this.
+
+| | Gadgets | Precompiled | JIT |
+|---|---|---|---|
+| ffmpeg, 10 s of 640x360 H.264 | 12.06 s | 6.30 s | 5.86 s |
+| ffmpeg, 1 thread | 4.97 s | 2.49 s | 2.45 s |
+| ffmpeg, AAC | 2.40 s | 1.91 s | 1.90 s |
+| Shell loop, 60,000 steps | 2.60 s | 0.83 s | 0.80 s |
+| gzip | 3.01 s | 2.16 s | 2.18 s |
+| sha256sum (not trained) | 1.55 s | 1.49 s | 0.87 s |

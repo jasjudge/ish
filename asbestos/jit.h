@@ -62,8 +62,10 @@ struct jit_op *jit_new_op(struct gen_state *state, int kind, unsigned start);
 // Call after gen_end
 void jit_compile(struct gen_state *state);
 void jit_free_ops(struct gen_state *state);
+// Write everything that gets compiled to a file, for tools/precompile.py
+void jit_record(const char *path);
 
-struct jit_stats { size_t used, size; unsigned long blocks, runs, ops, words, words_jitted; };
+struct jit_stats { size_t used, size; unsigned long blocks, runs, precompiled_runs, ops, words, words_jitted; };
 extern struct jit_stats jit_stats;
 
 #endif
