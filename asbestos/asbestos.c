@@ -157,6 +157,8 @@ static struct fiber_block *fiber_block_compile(addr_t ip, struct tlb *tlb) {
     }
     gen_end(&state);
     assert(state.ip - ip <= PAGE_SIZE);
+    jit_compile(&state);
+    jit_free_ops(&state);
     state.block->used = state.capacity;
     return state.block;
 }
@@ -313,6 +315,7 @@ static int cpu_single_step(struct cpu_state *cpu, struct tlb *tlb) {
     gen_step(&state, tlb);
     gen_exit(&state);
     gen_end(&state);
+    jit_free_ops(&state);
 
     struct fiber_block *block = state.block;
     struct fiber_frame frame = {.cpu = *cpu};

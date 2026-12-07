@@ -54,6 +54,8 @@ void gen_start(addr_t addr, struct gen_state *state) {
     }
     state->block_patch_ip = 0;
     state->flags_gadget = 0;
+    state->jit_ops = NULL;
+    state->jit_count = state->jit_capacity = 0;
 
     struct fiber_block *block = malloc(sizeof(struct fiber_block) + state->capacity * sizeof(unsigned long));
     state->block = block;
@@ -455,14 +457,134 @@ static bool gen_fused_stack(struct gen_state *state, gadget_t *gadgets, enum arg
     return true;
 }
 
-#define fused_mov(src, dst, z) gen_fused_mov(state, arg_##src, arg_##dst, &modrm, imm, z, seg_gs)
-#define fused_mov_extend(src, dst, zs, zd, sign) gen_fused_mov_extend(state, arg_##src, arg_##dst, &modrm, zs, zd, sign, seg_gs)
+// Same thing again, but for the JIT. These get called after the functions above
+// return true.
+static void jit_set_addr(struct jit_op *op, struct modrm *modrm, bool seg_gs) {
+    op->has_mem = true;
+    op->base = modrm->base == reg_none ? -1 : (int) modrm->base;
+    if (modrm->type == modrm_mem_si) {
+        op->index = modrm->index;
+        op->shift = modrm->shift;
+    }
+    op->offset = modrm->offset;
+    op->gs = seg_gs;
+}
+
+static bool jit_record_mov(struct gen_state *state, unsigned start, enum arg src, enum arg dst, struct modrm *modrm, uint64_t imm, int size, bool seg_gs) {
+    int src_reg = fused_reg(src, modrm);
+    int dst_reg = fused_reg(dst, modrm);
+    struct jit_op *op;
+    if (fused_is_mem(dst, modrm)) {
+        op = jit_new_op(state, jit_store, start);
+        jit_set_addr(op, modrm, seg_gs);
+        // mov imm, mem has the immediate after the ip
+        op->ip_index = src_reg >= 0 ? op->end - 1 : op->end - 2;
+    } else if (fused_is_mem(src, modrm)) {
+        op = jit_new_op(state, jit_load, start);
+        jit_set_addr(op, modrm, seg_gs);
+        op->ip_index = op->end - 1;
+    } else if (src == arg_addr) {
+        op = jit_new_op(state, jit_lea, start);
+        jit_set_addr(op, modrm, seg_gs);
+    } else {
+        op = jit_new_op(state, jit_mov, start);
+    }
+    op->src_reg = src_reg;
+    op->dst_reg = dst_reg;
+    op->imm = imm;
+    op->size = size;
+    return true;
+}
+
+static bool jit_record_mov_extend(struct gen_state *state, unsigned start, enum arg src, enum arg dst, struct modrm *modrm, int src_size, bool sign, bool seg_gs) {
+    struct jit_op *op = jit_new_op(state, fused_is_mem(src, modrm) ? jit_load : jit_movzx8, start);
+    if (fused_is_mem(src, modrm)) {
+        jit_set_addr(op, modrm, seg_gs);
+        op->ip_index = op->end - 1;
+    }
+    op->src_reg = fused_reg(src, modrm);
+    op->dst_reg = fused_reg(dst, modrm);
+    op->size = src_size;
+    op->sign = sign;
+    return true;
+}
+
+static bool jit_record_alu(struct gen_state *state, unsigned start, int alu, enum arg src, enum arg dst, struct modrm *modrm, uint64_t imm, int size, bool seg_gs) {
+    bool mem_dst = fused_is_mem(dst, modrm);
+    struct jit_op *op = jit_new_op(state, mem_dst ? jit_alu_mem_dst : jit_alu, start);
+    op->alu = alu;
+    op->size = size;
+    op->src_reg = fused_reg(src, modrm);
+    op->dst_reg = fused_reg(dst, modrm);
+    op->imm = imm;
+    if (mem_dst || fused_is_mem(src, modrm)) {
+        jit_set_addr(op, modrm, seg_gs);
+        // cmp imm, mem has the immediate after the ip
+        op->ip_index = mem_dst && src == arg_imm ? op->end - 2 : op->end - 1;
+    }
+    if (!mem_dst && size == 32 && state->new_flags_gadget >= start) {
+        op->flags_index = state->new_flags_gadget;
+        op->flags_gadget = jit_enabled() ? state->block->code[op->flags_index] : 0;
+    }
+    return true;
+}
+
+static bool jit_record_shift(struct gen_state *state, unsigned start, int alu, enum arg count, enum arg dst, struct modrm *modrm, uint64_t imm) {
+    struct jit_op *op = jit_new_op(state, jit_shift, start);
+    op->alu = alu;
+    op->imm = count == arg_1 ? 1 : imm & 31;
+    op->dst_reg = fused_reg(dst, modrm);
+    op->flags_index = state->new_flags_gadget;
+    op->flags_gadget = jit_enabled() ? state->block->code[op->flags_index] : 0;
+    return true;
+}
+
+static bool jit_record_stack(struct gen_state *state, unsigned start, int kind, enum arg arg, struct modrm *modrm) {
+    struct jit_op *op = jit_new_op(state, kind, start);
+    op->src_reg = op->dst_reg = fused_reg(arg, modrm);
+    op->ip_index = op->end - 1;
+    return true;
+}
+
+static void jit_record_incdec(struct gen_state *state, unsigned start, enum arg val, struct modrm *modrm, int size, bool dec) {
+    if (size != 32 || fused_reg(val, modrm) < 0)
+        return;
+    struct jit_op *op = jit_new_op(state, jit_incdec, start);
+    op->dst_reg = fused_reg(val, modrm);
+    op->negate = dec;
+}
+
+static void jit_record_cmov(struct gen_state *state, unsigned start, unsigned first_op, int cond, bool negate, enum arg src, enum arg dst, struct modrm *modrm, int size) {
+    if (!jit_enabled())
+        return;
+    // get rid of the mov that's inside of it
+    state->jit_count = first_op;
+    int src_reg = fused_reg(src, modrm);
+    int dst_reg = fused_reg(dst, modrm);
+    if (size != 32 || src_reg < 0 || dst_reg < 0)
+        return;
+    struct jit_op *op = jit_new_op(state, jit_cmov, start);
+    op->cond = cond;
+    op->negate = negate;
+    op->src_reg = src_reg;
+    op->dst_reg = dst_reg;
+}
+
+static void jit_record_jump(struct gen_state *state, unsigned start, int cond) {
+    struct jit_op *op = jit_new_op(state, cond < 0 ? jit_jmp : jit_jcc, start);
+    op->cond = cond;
+}
+
+#define jit_start unsigned jit_start_ = state->size
+#define fused_mov(src, dst, z) ({ jit_start; gen_fused_mov(state, arg_##src, arg_##dst, &modrm, imm, z, seg_gs) && jit_record_mov(state, jit_start_, arg_##src, arg_##dst, &modrm, imm, z, seg_gs); })
+#define fused_mov_extend(src, dst, zs, zd, sign) ({ jit_start; gen_fused_mov_extend(state, arg_##src, arg_##dst, &modrm, zs, zd, sign, seg_gs) && jit_record_mov_extend(state, jit_start_, arg_##src, arg_##dst, &modrm, zs, sign, seg_gs); })
 #define fused_alu(o, src, dst, z) ({ \
     static const struct fused_alu alu = { \
         alu_##o##_rr_gadgets, alu_##o##_ri_gadgets, alu_##o##_mr_gadgets, \
         alu_##o##_nf_rr_gadgets, alu_##o##_nf_ri_gadgets, alu_##o##_nf_mr_gadgets, \
     }; \
-    gen_fused_alu(state, &alu, arg_##src, arg_##dst, &modrm, imm, z, seg_gs); \
+    jit_start; \
+    gen_fused_alu(state, &alu, arg_##src, arg_##dst, &modrm, imm, z, seg_gs) && jit_record_alu(state, jit_start_, jit_##o, arg_##src, arg_##dst, &modrm, imm, z, seg_gs); \
 })
 #define ALU_DECL(o) extern gadget_t alu_##o##_rr_gadgets[], alu_##o##_ri_gadgets[], alu_##o##_mr_gadgets[]
 ALU_DECL(add); ALU_DECL(sub); ALU_DECL(and); ALU_DECL(or); ALU_DECL(xor); ALU_DECL(cmp); ALU_DECL(test);
@@ -473,17 +595,23 @@ ALU_DECL(add_nf); ALU_DECL(sub_nf); ALU_DECL(and_nf); ALU_DECL(or_nf); ALU_DECL(
 #define alu_test_nf_rr_gadgets NULL
 #define alu_test_nf_ri_gadgets NULL
 #define alu_test_nf_mr_gadgets NULL
-#define fused_cmp(test, src, dst, z) gen_fused_cmp(state, test, arg_##src, arg_##dst, &modrm, imm, z, seg_gs)
+#define fused_cmp(test, src, dst, z) ({ jit_start; gen_fused_cmp(state, test, arg_##src, arg_##dst, &modrm, imm, z, seg_gs) && jit_record_alu(state, jit_start_, test ? jit_test : jit_cmp, arg_##src, arg_##dst, &modrm, imm, z, seg_gs); })
 #define fused_shift(o, count, val, z) ({ \
     extern gadget_t alu_##o##_ri_gadgets[], alu_##o##_nf_ri_gadgets[]; \
-    gen_fused_shift(state, alu_##o##_ri_gadgets, alu_##o##_nf_ri_gadgets, arg_##count, arg_##val, &modrm, imm, z); \
+    jit_start; \
+    gen_fused_shift(state, alu_##o##_ri_gadgets, alu_##o##_nf_ri_gadgets, arg_##count, arg_##val, &modrm, imm, z) && jit_record_shift(state, jit_start_, jit_##o, arg_##count, arg_##val, &modrm, imm); \
 })
 #define fused_stack(o, thing, z) ({ \
     extern gadget_t o##_r_gadgets[]; \
-    gen_fused_stack(state, o##_r_gadgets, arg_##thing, &modrm, z); \
+    jit_start; \
+    gen_fused_stack(state, o##_r_gadgets, arg_##thing, &modrm, z) && jit_record_stack(state, jit_start_, jit_##o, arg_##thing, &modrm); \
 })
 #else
 #define fused_mov(src, dst, z) false
+#define jit_start
+#define jit_record_incdec(...)
+#define jit_record_cmov(...)
+#define jit_record_jump(...)
 #define fused_mov_extend(src, dst, zs, zd, sign) false
 #define fused_shift(o, count, val, z) false
 #define fused_cmp(test, src, dst, z) false
@@ -521,8 +649,8 @@ ALU_DECL(add_nf); ALU_DECL(sub_nf); ALU_DECL(and_nf); ALU_DECL(or_nf); ALU_DECL(
 } while (0)
 #define PUSH(thing,z) do { state->flags = flags_ignored; if (!fused_stack(push, thing, z)) { load(thing, z); gg(push, state->orig_ip); } } while (0)
 
-#define INC(val,z) load(val, z); gz(inc, z); store(val, z)
-#define DEC(val,z) load(val, z); gz(dec, z); store(val, z)
+#define INC(val,z) do { jit_start; load(val, z); gz(inc, z); store(val, z); jit_record_incdec(state, jit_start_, arg_##val, &modrm, z, false); } while (0)
+#define DEC(val,z) do { jit_start; load(val, z); gz(dec, z); store(val, z); jit_record_incdec(state, jit_start_, arg_##val, &modrm, z, true); } while (0)
 
 #define fake_ip (state->ip | (1ul << 63))
 
@@ -531,9 +659,9 @@ ALU_DECL(add_nf); ALU_DECL(sub_nf); ALU_DECL(and_nf); ALU_DECL(or_nf); ALU_DECL(
     if (off2 != 0) \
         state->jump_ip[1] = state->size + off2
 #define JMP(loc) load(loc, OP_SIZE); g(jmp_indir); end_block = true
-#define JMP_REL(off) gg(jmp, fake_ip + off); jump_ips(-1, 0); end_block = true
+#define JMP_REL(off) do { jit_start; gg(jmp, fake_ip + off); jump_ips(-1, 0); end_block = true; jit_record_jump(state, jit_start_, -1); } while (0)
 #define JCXZ_REL(off) ggg(jcxz, fake_ip + off, fake_ip); jump_ips(-2, -1); end_block = true
-#define jcc(cc, to, else) gagg(jmp, cond_##cc, to, else); jump_ips(-2, -1); end_block = true
+#define jcc(cc, to, else) do { jit_start; gagg(jmp, cond_##cc, to, else); jump_ips(-2, -1); end_block = true; jit_record_jump(state, jit_start_, cond_##cc); } while (0)
 #define J_REL(cc, off)  jcc(cc, fake_ip + off, fake_ip)
 #define JN_REL(cc, off) jcc(cc, fake_ip, fake_ip + off)
 
@@ -563,16 +691,22 @@ ALU_DECL(add_nf); ALU_DECL(sub_nf); ALU_DECL(and_nf); ALU_DECL(or_nf); ALU_DECL(
 #define SETN(cc, dst) ga(setn, cond_##cc); store(dst, 8)
 // wins the prize for the most annoying instruction to generate
 #define CMOV(cc, src, dst,z) do { \
+    jit_start; \
+    unsigned first_op = state->jit_count; \
     gag(skipn, cond_##cc, 0); \
     int start = state->size; \
     mov_keep_flags(src, dst, z); \
     state->block->code[start - 1] = (state->size - start) * sizeof(long); \
+    jit_record_cmov(state, jit_start_, first_op, cond_##cc, false, arg_##src, arg_##dst, &modrm, z); \
 } while (0)
 #define CMOVN(cc, src, dst,z) do { \
+    jit_start; \
+    unsigned first_op = state->jit_count; \
     gag(skip, cond_##cc, 0); \
     int start = state->size; \
     mov_keep_flags(src, dst, z); \
     state->block->code[start - 1] = (state->size - start) * sizeof(long); \
+    jit_record_cmov(state, jit_start_, first_op, cond_##cc, true, arg_##src, arg_##dst, &modrm, z); \
 } while (0)
 
 #define PUSHF() g(pushf)

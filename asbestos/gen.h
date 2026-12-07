@@ -2,6 +2,7 @@
 #define EMU_GEN_H
 
 #include "asbestos/asbestos.h"
+#include "asbestos/jit.h"
 #include "emu/tlb.h"
 
 struct gen_state {
@@ -28,6 +29,9 @@ struct gen_state {
     // the same, for the current instruction
     unsigned new_flags_gadget;
     void (*new_flags_gadget_replacement)(void);
+
+    struct jit_op *jit_ops;
+    unsigned jit_count, jit_capacity;
 };
 
 void gen_start(addr_t addr, struct gen_state *state);

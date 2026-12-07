@@ -55,6 +55,7 @@ gadgets = 'asbestos/gadgets-' + host_machine.cpu_family()
 emu_src += [
     'asbestos/asbestos.c',
     'asbestos/gen.c',
+    'asbestos/jit.c',
     'asbestos/helpers.c',
     gadgets+'/entry.S',
     gadgets+'/memory.S',
