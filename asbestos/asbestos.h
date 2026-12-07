@@ -9,6 +9,9 @@
 #define FIBER_CACHE_SIZE (1 << 12)  // 4096 entries
 #define FIBER_PAGE_HASH_SIZE (1 << 14)  // ~4-5 blocks per bucket on big programs; invalidation walks a bucket
 
+// One bit per guest page that has ever had blocks, see code_pages
+#define FIBER_CODE_PAGES (1 << 18)
+
 struct asbestos {
     // there is one asbestos per address space
     struct mmu *mmu;
@@ -50,6 +53,11 @@ struct asbestos {
 #ifdef ISH_JIT
     void *jit_ctxs;             // guest-arm64/jit.c: per-module contexts of this address space
 #endif
+
+    // Bit page % FIBER_CODE_PAGES is set if the page has ever had blocks. The buckets of
+    // page_hash are shared by many pages, so without this, freeing memory that never
+    // contained code would walk through the blocks of other pages.
+    _Atomic uint64_t code_pages[FIBER_CODE_PAGES / 64];
 };
 
 // this is roughly the average number of instructions in a basic block according to anonymous sources

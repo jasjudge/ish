@@ -306,7 +306,9 @@ noreturn void do_exit_group(int status) {
         // slot (a leaked task is never removed from the pid table) and racing
         // the valve's fdtable_release (sys_epoll_ctl faults on freed members).
         if (max_wait_ms < 1500) max_wait_ms = 1500;
-        int wait_interval_ms = 10;  // Check every 10ms
+        // Most threads are gone almost immediately, so start with short waits
+        long wait_interval_us = 50;
+        long waited_us = 0;
         int waited_ms = 0;
         int last_remaining = -1;
 
@@ -351,9 +353,12 @@ noreturn void do_exit_group(int status) {
             }
 
             // Sleep a bit to let threads exit
-            struct timespec ts = {0, wait_interval_ms * 1000000L};
+            struct timespec ts = {0, wait_interval_us * 1000L};
             nanosleep(&ts, NULL);
-            waited_ms += wait_interval_ms;
+            waited_us += wait_interval_us;
+            waited_ms = (int) (waited_us / 1000);
+            if (wait_interval_us < 10000)
+                wait_interval_us *= 2;
         }
 
         // Some thread is still in the group after the wait: either stuck
@@ -447,22 +452,6 @@ noreturn void do_exit_group(int status) {
             if (leaked > 0)
                 printk("[iSH][SAFETY-VALVE] pid=%d leaked %d stuck threads, mm_release deferred\n",
                        current->pid, leaked);
-        } else {
-
-            // Give extra time for pthread cleanup on host system
-            // This ensures:
-            // 1. pthread_exit() completes for all threads
-            // 2. TLS destructors run
-            // 3. Host malloc/arena cleanup happens
-            // 4. Stack unwinding completes (glibc on ARM64)
-            struct timespec extra_delay = {0, 50 * 1000000L};  // 50ms for pthread cleanup
-            nanosleep(&extra_delay, NULL);
-
-#if __APPLE__
-            // Force malloc zone cleanup to release thread-specific caches
-            // This helps prevent pollution between guest processes
-            malloc_zone_pressure_relief(NULL, 0);
-#endif
         }
 
         lock(&pids_lock);

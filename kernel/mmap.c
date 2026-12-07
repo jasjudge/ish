@@ -2,6 +2,7 @@
 #include <stdatomic.h>
 #include <time.h>
 #include <unistd.h>
+#include <sys/mman.h>
 #include "debug.h"
 #include "kernel/calls.h"
 #include "kernel/errno.h"
@@ -621,6 +622,24 @@ int_t sys_mprotect(addr_t addr, addr_t len, int_t prot) {
     return err;
 }
 
+// Programs often do this to memory they've barely used. Writing zeros to it would make the
+// host allocate all of it, so ask the host to only clear what's there.
+static void zero_host_memory(char *ptr, size_t size) {
+#ifdef MADV_ZERO
+    if (size >= 4 * real_page_size) {
+        size_t before = -(uintptr_t) ptr & (real_page_size - 1);
+        size_t middle = (size - before) & ~(real_page_size - 1);
+        if (madvise(ptr + before, middle, MADV_ZERO) == 0) {
+            memset(ptr, 0, before);
+            memset(ptr + before + middle, 0, size - before - middle);
+            return;
+        }
+    }
+#endif
+    if (size != 0)
+        memset(ptr, 0, size);
+}
+
 dword_t sys_madvise(addr_t addr, dword_t len, dword_t advice) {
     STRACE("madvise(0x%llx, 0x%x, %d)", (unsigned long long)addr, len, advice);
     if (advice == 4 && vma_trace_hits_file(addr, len))
@@ -701,24 +720,40 @@ dword_t sys_madvise(addr_t addr, dword_t len, dword_t advice) {
         //        page to emulate the dirty-page revert: that reintroduced a
         //        ~60k-synchronous-read exit hang (a Bun program printed its version
         //        then never returned, main thread parked in sys_madvise→pread).
-        addr_t end = addr + len;
+        //   3. Clear memory that's contiguous on the host all at once, see
+        //      zero_host_memory. Let go of the lock now and then.
+        struct mem *mem = current->mem;
+        page_t end = PAGE(addr) + PAGE_ROUND_UP(len);
         bool any = false;
-        for (addr_t p = addr; p < end; p += PAGE_SIZE) {
-            read_wrlock(&current->mem->lock);
-            struct pt_entry *pt = mem_pt(current->mem, PAGE(p));
-            bool skip = pt == NULL ||
-                        (!(pt->flags & P_ANONYMOUS) &&
-                         pt->data != NULL && pt->data->fd != NULL);
-            if (skip) {
-                read_wrunlock(&current->mem->lock);
-                continue;
-            }
-            void *ptr = mem_ptr(current->mem, p, MEM_WRITE);
-            if (ptr != NULL) {
-                memset(ptr, 0, PAGE_SIZE);
+        for (page_t page = PAGE(addr); page < end; ) {
+            page_t chunk_end = end - page > 1024 ? page + 1024 : end;
+            char *run = NULL;
+            size_t run_size = 0;
+            read_wrlock(&mem->lock);
+            for (; page < chunk_end; page++) {
+                struct pt_entry *pt = mem_pt(mem, page);
+                // Shared memory keeps its contents
+                if (pt == NULL || pt->flags & P_SHARED ||
+                        (!(pt->flags & P_ANONYMOUS) && pt->data != NULL && pt->data->fd != NULL))
+                    continue;
+                if (!P_WRITABLE(pt->flags) || pt->flags & P_CODE) {
+                    // mem_ptr can let go of the lock, so finish the run first
+                    zero_host_memory(run, run_size);
+                    run_size = 0;
+                }
+                char *ptr = mem_ptr(mem, (addr_t) page << PAGE_BITS, MEM_WRITE);
+                if (ptr == NULL)
+                    continue;
                 any = true;
+                if (run_size == 0 || ptr != run + run_size) {
+                    zero_host_memory(run, run_size);
+                    run = ptr;
+                    run_size = 0;
+                }
+                run_size += PAGE_SIZE;
             }
-            read_wrunlock(&current->mem->lock);
+            zero_host_memory(run, run_size);
+            read_wrunlock(&mem->lock);
         }
         if (any)
             mem_changed_pub(current->mem);

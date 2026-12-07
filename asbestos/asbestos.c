@@ -417,6 +417,16 @@ static inline struct list *blocks_list(struct asbestos *asbestos, page_t page, i
     return &asbestos->page_hash[page % FIBER_PAGE_HASH_SIZE].blocks[i];
 }
 
+static inline bool page_had_code(struct asbestos *asbestos, page_t page) {
+    size_t bit = page % FIBER_CODE_PAGES;
+    return atomic_load_explicit(&asbestos->code_pages[bit / 64], memory_order_acquire) >> (bit % 64) & 1;
+}
+static inline void page_set_had_code(struct asbestos *asbestos, page_t page) {
+    size_t bit = page % FIBER_CODE_PAGES;
+    if (!page_had_code(asbestos, page))
+        atomic_fetch_or(&asbestos->code_pages[bit / 64], UINT64_C(1) << (bit % 64));
+}
+
 void asbestos_invalidate_range(struct asbestos *absestos, page_t start, page_t end) {
     // [T-ish-mm-double-destroy-crash] Under CLONE_VM exit_group races the
     // second cleanup path may run pt_unmap_always after asbestos has already
@@ -451,6 +461,8 @@ void asbestos_invalidate_range(struct asbestos *absestos, page_t start, page_t e
         start = end;  // nothing left for the per-page walk
     }
     for (page_t page = start; page < end; page++) {
+        if (!page_had_code(absestos, page))
+            continue;
         for (int i = 0; i <= 1; i++) {
             struct list *blocks = blocks_list(absestos, page, i);
             if (list_null(blocks))
@@ -479,6 +491,8 @@ void asbestos_invalidate_page(struct asbestos *asbestos, page_t page) {
     // [T-ish-mm-double-destroy-crash] See asbestos_invalidate_range —
     // a racing exit_group cleanup can reach this after asbestos was freed.
     if (asbestos == NULL) return;
+    if (!page_had_code(asbestos, page))
+        return;
     // Fast path: skip lock if no blocks exist on this page.
     // page_hash is only modified under asbestos->lock, and list_null is a
     // single pointer read, so a racy false-negative just means we take
@@ -549,6 +563,8 @@ static void fiber_insert(struct asbestos *asbestos, struct fiber_block *block) {
         fiber_resize_hash(asbestos, asbestos->hash_size * 2);
 
     list_init_add(&asbestos->hash[fiber_hash(block->addr, asbestos->hash_size)], &block->chain);
+    page_set_had_code(asbestos, PAGE(block->addr));
+    page_set_had_code(asbestos, PAGE(block->end_addr));
     list_init_add(blocks_list(asbestos, PAGE(block->addr), 0), &block->page[0]);
     if (PAGE(block->addr) != PAGE(block->end_addr))
         list_init_add(blocks_list(asbestos, PAGE(block->end_addr), 1), &block->page[1]);
