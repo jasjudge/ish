@@ -59,19 +59,40 @@ static const char ssh_agent_script[] =
     "    fi\n"
     "fi\n";
 
-// Adds a script to start ssh-agent in login shells. This only happens once, so that
-// changing or deleting it works.
+static const char ssh_config[] =
+    "# Added by iSH. After you type the passphrase for a key, ssh-agent remembers it until\n"
+    "# iSH is closed. Delete this file if you don't want that.\n"
+    "AddKeysToAgent yes\n";
+
+// Don't replace something that was already there
+static bool write_new_file(const char *path, const char *contents) {
+    char buf[1];
+    if (read_file(path, buf, sizeof(buf)) != _ENOENT)
+        return true;
+    return write_file(path, contents, strlen(contents)) >= 0;
+}
+
+// Adds a script to start ssh-agent in login shells, and makes ssh add keys to it. Each
+// of these only happens once, so that changing or deleting the files works.
+// /ish/ssh-agent is how many of them have been done.
 static void FsInstallSshAgent(void) {
-    char buf[10];
-    if (read_file("/ish/ssh-agent", buf, sizeof(buf)) >= 0)
+    char buf[10] = {};
+    int version = 0;
+    if (read_file("/ish/ssh-agent", buf, sizeof(buf) - 1) > 0)
+        version = atoi(buf);
+    if (version >= 2)
         return;
-    const char *path = "/etc/profile.d/ssh-agent.sh";
-    // don't replace something that was already there
-    if (read_file(path, buf, sizeof(buf)) == _ENOENT) {
-        if (write_file(path, ssh_agent_script, sizeof(ssh_agent_script) - 1) < 0)
-            return;
-    }
-    write_file("/ish/ssh-agent", "1\n", 2);
+
+    if (version < 1 && !write_new_file("/etc/profile.d/ssh-agent.sh", ssh_agent_script))
+        return;
+#if !ISH_LINUX
+    // ssh might not be installed yet
+    generic_mkdirat(AT_PWD, "/etc/ssh", 0755);
+    generic_mkdirat(AT_PWD, "/etc/ssh/ssh_config.d", 0755);
+#endif
+    if (!write_new_file("/etc/ssh/ssh_config.d/ish.conf", ssh_config))
+        return;
+    write_file("/ish/ssh-agent", "2\n", 2);
 }
 
 void FsInitialize(void) {

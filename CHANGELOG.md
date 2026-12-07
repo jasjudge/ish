@@ -16,7 +16,7 @@ Changes made in this fork by [jasjudge](https://github.com/jasjudge), compared t
 - `madvise(MADV_DONTNEED)` clears memory.
 - Added `clock_nanosleep`, more clocks, futex bitsets, futexes in memory shared between processes, `SOCK_SEQPACKET` socket pairs, and `/dev/shm`.
 - Node.js, npm, and Go work. `mmap` doesn't overwrite existing memory anymore when the suggested address is already used, `%gs` works together with the operand size prefix, and programs can change code that's already been run.
-- `ssh-agent` starts by default if it's installed, and all windows use the same one. Delete `/etc/profile.d/ssh-agent.sh` to turn this off.
+- `ssh-agent` starts by default if it's installed, and all windows use the same one. Delete `/etc/profile.d/ssh-agent.sh` to turn this off. `ssh` adds keys to it when they're used, which is set in `/etc/ssh/ssh_config.d/ish.conf`.
 - The SSH server from Alpine 3.25 works. It needs seccomp filters, `no_new_privs`, and `PR_SET_DUMPABLE`.
 - There's more precompiled code, for Python, pip, Node.js, npm, nano, and SSH.
 
