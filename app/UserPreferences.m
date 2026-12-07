@@ -559,9 +559,25 @@ bool (*remove_user_default)(const char *name);
     return _hostnameIsOverridden ? self.hostnameOverride : nil;
 }
 
+// The traits of a window that's on screen if there is one. The main screen isn't reliable on iPhone Duo, because it can be the display that's turned off, and then it doesn't find out when the system switches between light and dark.
++ (UITraitCollection *)systemTraitCollection {
+    UIWindowScene *best = nil;
+    for (UIScene *scene in UIApplication.sharedApplication.connectedScenes) {
+        if (![scene isKindOfClass:UIWindowScene.class])
+            continue;
+        if (scene.activationState == UISceneActivationStateForegroundActive ||
+            scene.activationState == UISceneActivationStateForegroundInactive)
+            return ((UIWindowScene *) scene).traitCollection;
+        // A scene that's still being connected is more up to date than one in the background
+        if (best == nil || scene.activationState == UISceneActivationStateUnattached)
+            best = (UIWindowScene *) scene;
+    }
+    return best.traitCollection ?: UIScreen.mainScreen.traitCollection;
+}
+
 + (BOOL)systemThemeIsDark {
     if (@available(iOS 12.0, *)) {
-        switch (UIScreen.mainScreen.traitCollection.userInterfaceStyle) {
+        switch (self.systemTraitCollection.userInterfaceStyle) {
             case UIUserInterfaceStyleLight:
                 return NO;
             case UIUserInterfaceStyleDark:
