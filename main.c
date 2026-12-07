@@ -24,7 +24,7 @@ int main(int argc, char *const argv[]) {
     }
     if (getenv("ISH_RECORD"))
         jit_record(getenv("ISH_RECORD"));
-    if (getenv("ISH_JIT") && !jit_init_self(64 << 20))
+    if (getenv("ISH_JIT") && !jit_init(64 << 20))
         fprintf(stderr, "couldn't enable the jit\n");
     if (getenv("ISH_JIT_STATS"))
         atexit(print_jit_stats);

@@ -5,10 +5,13 @@
 #include <stddef.h>
 #include <stdint.h>
 
-// An optional JIT for ARM. Blocks are generated as a list of gadgets like usual,
-// and also as a list of struct jit_op for the ones the JIT understands. Then each
-// run of those gets compiled into a single gadget, which replaces the first one
-// in the run. Everything else still uses the regular gadgets.
+// Precompiled code for ARM. Blocks are generated as a list of gadgets like usual,
+// and also as a list of struct jit_op for the ones this understands. Runs of those
+// get looked up in a table of code that was compiled ahead of time and is built
+// into the app. If it's there, it replaces the first gadget in the run. Everything
+// else still uses the regular gadgets.
+//
+// The code comes from running programs on a Mac with a JIT, see tools/precompile.py.
 
 struct gen_state;
 
@@ -50,16 +53,11 @@ struct jit_op {
     unsigned long flags_gadget;
 };
 
-// rx and rw must be the same memory
-void jit_init(void *rx, void *rw, size_t size);
-// Allocates the memory itself, which is only possible on a Mac
-bool jit_init_self(size_t size);
-// Waits for a debugger running experiments/jit-helper.py to allocate it, which is
-// the only way on iOS. Can be called while programs are already running.
-bool jit_init_debugger(size_t size);
+// Compile code when it isn't in the table. This only works on a Mac.
+bool jit_init(size_t size);
 bool jit_enabled(void);
 struct jit_op *jit_new_op(struct gen_state *state, int kind, unsigned start);
-// Call after gen_end
+// Call after gen_end. Replaces gadgets with precompiled code.
 void jit_compile(struct gen_state *state);
 void jit_free_ops(struct gen_state *state);
 // Write everything that gets compiled to a file, for tools/precompile.py

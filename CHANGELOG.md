@@ -11,6 +11,7 @@ Changes made in this fork by [jasjudge](https://github.com/jasjudge), compared t
 ### Changed
 
 - Programs run faster. On a Mac, encoding H.264 video with ffmpeg takes about a third of the time it used to. Common instructions use combined gadgets on ARM and don't set flags that aren't used, common vector instructions don't call a C function, compiled code stays cached between interrupts, and threads wait for each other less.
+- Common programs run faster using precompiled code that's built into the app. This includes the shell, Python, GCC, and ffmpeg from Alpine 3.19. On an iPhone Duo, ffmpeg takes about half the time it does without this. Other programs and versions work like before. The code is generated on a Mac with `tools/precompile.py`.
 - The app asks iOS for a higher memory limit. On an iPhone Duo, this raises it from about 3.3 GB to 6.1 GB, shared by all windows.
 - Looking up files is faster, which helps commands like `find`.
 - Copying and filling large blocks of memory is faster.
@@ -65,10 +66,13 @@ Changes made in this fork by [jasjudge](https://github.com/jasjudge), compared t
 - `asbestos/gadgets-aarch64/gadgets.h`
 - `asbestos/gadgets-aarch64/math.h`
 - `asbestos/gadgets-aarch64/math.S`
+- `asbestos/gadgets-aarch64/precompiled.S`
 - `asbestos/gadgets-aarch64/string.S`
 - `asbestos/gadgets-aarch64/vec.S`
 - `asbestos/gen.c`
 - `asbestos/gen.h`
+- `asbestos/jit.c`
+- `asbestos/jit.h`
 - `asbestos/offsets.c`
 - `emu/decode.h`
 - `emu/float80.c`
@@ -83,3 +87,4 @@ Changes made in this fork by [jasjudge](https://github.com/jasjudge), compared t
 - `main.c`
 - `meson.build`
 - `README.md`
+- `tools/precompile.py`

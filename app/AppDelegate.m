@@ -26,7 +26,6 @@
 #include "kernel/init.h"
 #include "kernel/calls.h"
 #include "fs/dyndev.h"
-#include "asbestos/jit.h"
 #include "fs/videoenc.h"
 #include "fs/devices.h"
 #include "fs/path.h"
@@ -256,21 +255,6 @@ void NetworkReachabilityCallback(SCNetworkReachabilityRef target, SCNetworkReach
 }
 
 - (BOOL)application:(UIApplication *)application didFinishLaunchingWithOptions:(NSDictionary *)launchOptions {
-#if !ISH_LINUX
-    // See experiments/README.md
-    if (getenv("ISH_JIT")) {
-        dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
-            fprintf(stderr, "JIT waiting, pid %d\n", getpid());
-            bool ok = jit_init_debugger((size_t) atoi(getenv("ISH_JIT")) << 20);
-            fprintf(stderr, "JIT %s\n", ok ? "enabled" : "failed");
-            for (;;) {
-                sleep(5);
-                fprintf(stderr, "JIT stats: %zu KB used, %lu blocks, %lu runs\n", jit_stats.used / 1024, jit_stats.blocks, jit_stats.runs);
-            }
-        });
-    }
-#endif
-
     // get the network permissions popup to appear on chinese devices
     [[NSURLSession.sharedSession dataTaskWithURL:[NSURL URLWithString:@"http://captive.apple.com"]] resume];
 
