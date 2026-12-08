@@ -99,7 +99,7 @@ void deliver_signal(struct task *task, int sig, struct siginfo_ info) {
     deliver_signal_unlocked(task, sig, info);
     unlock(&task->sighand->lock);
     cpu_poke(&task->cpu);
-    signalfd_notify(sig);
+    signalfd_notify(task, sig);
 }
 
 void send_signal(struct task *task, int sig, struct siginfo_ info) {
@@ -138,7 +138,7 @@ void send_signal(struct task *task, int sig, struct siginfo_ info) {
     }
     unlock(&sighand->lock);
     if (deliver)
-        signalfd_notify(sig);
+        signalfd_notify(task, sig);
 
     if (sig == SIGCONT_ || sig == SIGKILL_) {
         lock(&task->group->lock);

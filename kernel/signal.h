@@ -162,7 +162,7 @@ void receive_signals(void);
 // take a signal that's in the set off the queue, must be called with the task's sighand->lock
 bool signal_dequeue(struct task *task, sigset_t_ set, struct siginfo_ *info);
 // wake up anyone waiting for this signal with a signalfd
-void signalfd_notify(int sig);
+void signalfd_notify(struct task *task, int sig);
 // Whether the current task has a signal that receive_signals would do something with, so
 // that a system call should return EINTR instead of waiting any longer
 bool signal_pending(void);

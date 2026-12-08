@@ -332,7 +332,7 @@ struct uname {
     char system[UNAME_LENGTH];   // Linux
     char hostname[UNAME_LENGTH]; // my-compotar
     char release[UNAME_LENGTH];  // 1.2.3-ish
-    char version[UNAME_LENGTH];  // SUPER AWESOME
+    char version[UNAME_LENGTH];  // Shellix
     char arch[UNAME_LENGTH];     // i686
     char domain[UNAME_LENGTH];   // lol
 };

@@ -53,6 +53,7 @@ struct fd {
         } eventfd;
         struct {
             _Atomic uint64_t mask;
+            _Atomic int tgid; // the process that last waited for this
         } signalfd;
         struct {
             struct mqueue *queue;

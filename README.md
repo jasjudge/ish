@@ -13,7 +13,7 @@ It isn't on the App Store. For now, the way to get it is to [build it yourself](
 
 ## What it can do
 
-- **Runs 64-bit ARM Linux programs.** The default system is Alpine 3.25. Python, Node.js, Go, GCC, Git, ffmpeg, and OpenSSH all work, and many more can be installed with `apk add`.
+- **Runs 64-bit ARM Linux programs.** The default system is Alpine 3.25. Python, Node.js, Go, GCC, Git, PostgreSQL, ffmpeg, and OpenSSH all work, and many more can be installed with `apk add`.
 - **Uses the hardware.** Programs can use all of the device's cores, and the app asks iOS for a higher memory limit.
 - **Speeds up common programs** with code that's compiled ahead of time, and commands like `sort`, `grep`, and `gzip` that are built into the app.
 - **Encodes video in hardware** with the `hwencode` command.
@@ -104,6 +104,7 @@ Use `meson setup build -Djit=true` for a version that compiles code while it's r
 ### Tests
 
 - [`tests/insn`](tests/insn/README.md) compares instructions with the Mac's processor.
+- `tests/syscalls` tests system calls. Compile and run these inside Shellix.
 - `tests/builtin` compares the built-in commands with the ones in busybox. Run these scripts inside Shellix.
 - [`tests/regress`](tests/regress/README.md) has tests from the ARM64 engine.
 

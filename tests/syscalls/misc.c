@@ -216,6 +216,9 @@ static void test_rest(void) {
     CHECK(syncfs(fd) == 0 && sync_file_range(fd, 0, 4, SYNC_FILE_RANGE_WRITE) == 0 && readahead(fd, 0, 4) == 0);
     ERR(sync_file_range(p[0], 0, 1, 2), ESPIPE);
     ERR(syncfs(1000), EBADF);
+    struct stat st;
+    CHECK(truncate("/tmp/misc-sync", 100) == 0 && fstat(fd, &st) == 0 && st.st_size == 100);
+    ERR(truncate("/tmp/misc-missing", 0), ENOENT);
     unlink("/tmp/misc-sync"); close(fd);
     struct iovec iov[2] = {{"ab", 2}, {"cd", 2}};
     char buf[10] = "";

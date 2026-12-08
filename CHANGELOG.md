@@ -4,6 +4,14 @@ Changes made in this fork by [jasjudge](https://github.com/jasjudge), compared t
 
 ## Unreleased: ARM64
 
+- Programs see Linux 5.10 instead of 4.20. All of the system calls that musl 1.2.6 can use work, except for a few that need more control over the device than iOS gives to apps, and `tee` and `remap_file_pages`. The tests are in `tests/syscalls`.
+  - New: `signalfd`, `memfd_create`, `openat2`, `execveat`, `epoll_pwait2`, `fchmodat2`, `pidfd_send_signal`, `pidfd_getfd`, `CLONE_PIDFD`, waiting for a pidfd with `waitid`, extended attributes, System V and POSIX message queues, System V shared memory and semaphores, `process_vm_readv` and `process_vm_writev`, signals with data, `PR_SET_PDEATHSIG`, `getitimer`, and others.
+  - `truncate` doesn't crash the app.
+  - Futexes work between processes that mapped the same file separately, and robust mutexes are released when a process exits.
+  - Signals that are ignored by default, like `SIGCHLD`, aren't lost if they're blocked.
+  - Files can be mapped from after the first 4 GB.
+  - Added `/dev/fd`, `/dev/stdin`, `/dev/stdout`, and `/dev/stderr`. This makes process substitution in Bash work.
+  - PostgreSQL works.
 - Added "Install Recommended Programs" and "Reset Filesystem" to the Filesystems settings. The first one installs ffmpeg, Python, pip, nano, and OpenSSH with `apk`. The second one deletes all filesystems and installs a new one.
 - The app doesn't contain code made from GPLv3 programs, so that it can be on the App Store. This makes Bash, GCC, and a few others slower. ffmpeg is about as fast as before. Set `ISH_PRECOMPILED_GPL3` to `YES` in `app/iSH.xcconfig` to include it.
 - The app is called Shellix. The About screen's links for feedback and GitHub go to this fork.

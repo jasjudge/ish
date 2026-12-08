@@ -61,6 +61,7 @@ fd_t sys_signalfd4(fd_t f, addr_t mask_addr, dword_t mask_size, int_t flags) {
     if (fd == NULL)
         return _ENOMEM;
     atomic_init(&fd->signalfd.mask, mask);
+    atomic_init(&fd->signalfd.tgid, current->tgid);
     lock(&signalfds_lock);
     list_add(&signalfds, &fd->kernel_links);
     signalfd_count++;
@@ -85,6 +86,7 @@ static ssize_t signalfd_read(struct fd *fd, void *buf, size_t bufsize) {
         return _EINVAL;
 
     size_t n = 0;
+    atomic_store(&fd->signalfd.tgid, current->tgid);
     lock(&current->sighand->lock);
     while (n < max) {
         sigset_t_ mask = atomic_load(&fd->signalfd.mask);
@@ -142,6 +144,7 @@ static int signalfd_poll(struct fd *fd) {
     // This is called with the poll's lock, and signalfd_notify can be called with
     // pids_lock and then takes the poll's lock. So this can't take any locks, and it
     // doesn't need to, since there's always a wakeup after changing pending.
+    atomic_store(&fd->signalfd.tgid, current->tgid);
     return signalfd_find(atomic_load(&fd->signalfd.mask)) != NULL ? POLL_READ : 0;
 }
 
@@ -154,13 +157,14 @@ static int signalfd_close(struct fd *fd) {
 }
 
 // Must be called without any sighand's lock
-void signalfd_notify(int sig) {
+void signalfd_notify(struct task *task, int sig) {
     if (atomic_load(&signalfd_count) == 0)
         return;
     lock(&signalfds_lock);
     struct fd *fd;
     list_for_each_entry(&signalfds, fd, kernel_links) {
-        if (sigset_has(atomic_load(&fd->signalfd.mask), sig)) {
+        // There can be one in many processes, and this signal is only for one of them
+        if (sigset_has(atomic_load(&fd->signalfd.mask), sig) && atomic_load(&fd->signalfd.tgid) == task->tgid) {
             notify(&fd->cond);
             poll_wakeup(fd, POLL_READ);
         }
