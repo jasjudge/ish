@@ -12,7 +12,8 @@
 #import <objc/runtime.h>
 
 // Work around https://bugs.webkit.org/show_bug.cgi?id=249976, which causes
-// https://github.com/ish-app/ish/issues/1937.
+// https://github.com/ish-app/ish/issues/1937. It was fixed in WebKit in February 2023, so this isn't
+// needed since iOS 17.
 
 static void replacement(void) {
     NSLog(@"Hooked PageClientImpl::assistiveTechnologyMakeFirstResponder");
@@ -35,6 +36,8 @@ static void patch_if_needed(void) {
 }
 
 __attribute__((constructor)) void accessibilityfixes_init(void) {
+    if (@available(iOS 17, *))
+        return;
     if (@available(iOS 15.7, *)) {
         [NSNotificationCenter.defaultCenter addObserverForName:UIAccessibilityVoiceOverStatusDidChangeNotification
                                                         object:nil

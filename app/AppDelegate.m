@@ -39,7 +39,6 @@
 
 @interface AppDelegate ()
 
-@property BOOL exiting;
 @property SCNetworkReachabilityRef reachability;
 
 @end
@@ -71,7 +70,6 @@ void ReportPanic(const char *message) {
 #endif
 
 static int bootError;
-static NSString *const kSkipStartupMessage = @"Skip Startup Message";
 
 #if !ISH_LINUX
 // Feed the kernel's memory governor the two numbers
@@ -261,7 +259,8 @@ void SyncHostname(void) {
 #if !ISH_LINUX
     struct __res_state res;
     if (EXIT_SUCCESS != res_ninit(&res)) {
-        exit(2);
+        NSLog(@"failed to get the DNS servers");
+        return;
     }
     NSMutableString *resolvConf = [NSMutableString new];
     if (res.dnsrch[0] != NULL) {
@@ -295,26 +294,6 @@ void SyncHostname(void) {
 
 + (int)bootError {
     return bootError;
-}
-
-+ (void)maybePresentStartupMessageOnViewController:(UIViewController *)vc {
-    if ([NSUserDefaults.standardUserDefaults integerForKey:kSkipStartupMessage] >= 1)
-        return;
-    if (!FsIsManaged()) {
-        UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Install Shellix’s built-in APK?"
-                                                                       message:@"Shellix now includes the APK package manager, but it must be manually activated."
-                                                                preferredStyle:UIAlertControllerStyleAlert];
-        [alert addAction:[UIAlertAction actionWithTitle:@"Show me how"
-                                                  style:UIAlertActionStyleDefault
-                                                handler:^(UIAlertAction * _Nonnull action) {
-            [UIApplication openURL:@"https://go.ish.app/get-apk"];
-        }]];
-        [alert addAction:[UIAlertAction actionWithTitle:@"Don't show again"
-                                                  style:UIAlertActionStyleDefault
-                                                handler:nil]];
-        [vc presentViewController:alert animated:YES completion:nil];
-    }
-    [NSUserDefaults.standardUserDefaults setInteger:1 forKey:kSkipStartupMessage];
 }
 
 - (BOOL)application:(UIApplication *)application willFinishLaunchingWithOptions:(NSDictionary<UIApplicationLaunchOptionsKey,id> *)launchOptions {
@@ -417,17 +396,6 @@ void NetworkReachabilityCallback(SCNetworkReachabilityRef target, SCNetworkReach
         SCNetworkReachabilityUnscheduleFromRunLoop(self.reachability, CFRunLoopGetMain(), kCFRunLoopCommonModes);
         CFRelease(self.reachability);
     }
-}
-
-- (void)exitApp {
-    self.exiting = YES;
-    id app = [UIApplication sharedApplication];
-    [app suspend];
-}
-
-- (void)applicationDidEnterBackground:(UIApplication *)application {
-    if (self.exiting)
-        exit(0);
 }
 
 @end
