@@ -13,6 +13,10 @@ NS_ASSUME_NONNULL_BEGIN
 
 - (void)presentError:(NSError *)error title:(NSString *)title;
 
+// For changes that need the app to start again. Apps shouldn't close themselves while they're on
+// the screen, so this happens when it goes to the background.
+- (void)askToReopenWithMessage:(NSString *)message cancelTitle:(NSString *)cancelTitle cancelHandler:(void (^)(void))cancelHandler;
+
 @end
 
 NS_ASSUME_NONNULL_END

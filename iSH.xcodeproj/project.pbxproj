@@ -21,6 +21,12 @@
 /* End PBXAggregateTarget section */
 
 /* Begin PBXBuildFile section */
+		5E111C500000000000000015 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 5E111C500000000000000005 /* PrivacyInfo.xcprivacy */; };
+		5E111C500000000000000024 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 5E111C500000000000000004 /* PrivacyInfo.xcprivacy */; };
+		5E111C500000000000000023 /* Licenses in Resources */ = {isa = PBXBuildFile; fileRef = 5E111C500000000000000003 /* Licenses */; };
+		5E111C500000000000000014 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 5E111C500000000000000004 /* PrivacyInfo.xcprivacy */; };
+		5E111C500000000000000013 /* Licenses in Resources */ = {isa = PBXBuildFile; fileRef = 5E111C500000000000000003 /* Licenses */; };
+		5E111C500000000000000012 /* LicensesViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = 5E111C500000000000000002 /* LicensesViewController.m */; };
 		0FC2383C2991FBA6004C09EC /* mmx.c in Sources */ = {isa = PBXBuildFile; fileRef = 0FC2383B2991FB82004C09EC /* mmx.c */; };
 		491B31E62883BF22008EEFB0 /* ThemeViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = 491B31E52883BF22008EEFB0 /* ThemeViewController.m */; };
 		49302D8E277669D300C9885A /* ish.c in Sources */ = {isa = PBXBuildFile; fileRef = 49302D8D277669D300C9885A /* ish.c */; };
@@ -400,6 +406,11 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		5E111C500000000000000005 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		5E111C500000000000000004 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		5E111C500000000000000003 /* Licenses */ = {isa = PBXFileReference; lastKnownFileType = folder; path = Licenses; sourceTree = "<group>"; };
+		5E111C500000000000000002 /* LicensesViewController.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = LicensesViewController.m; sourceTree = "<group>"; };
+		5E111C500000000000000001 /* LicensesViewController.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = LicensesViewController.h; sourceTree = "<group>"; };
 		0FC2383B2991FB82004C09EC /* mmx.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = mmx.c; sourceTree = "<group>"; };
 		408A2639236440F8008A4E81 /* iOSFS.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = iOSFS.m; sourceTree = "<group>"; };
 		408A263B23644102008A4E81 /* iOSFS.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = iOSFS.h; sourceTree = "<group>"; };
@@ -1018,6 +1029,10 @@
 				BB10E5C1248DB961009C7A74 /* Roots */,
 				BBFB557221586C6600DFE6DE /* Utilities */,
 				BBBF7B5B2415CDBB00EC4C14 /* Settings.bundle */,
+				5E111C500000000000000001 /* LicensesViewController.h */,
+				5E111C500000000000000002 /* LicensesViewController.m */,
+				5E111C500000000000000003 /* Licenses */,
+				5E111C500000000000000004 /* PrivacyInfo.xcprivacy */,
 				BB792B5C1F96D90D00FFB7A4 /* Assets.xcassets */,
 				BB1B9A4123A5E92A00414052 /* Icons */,
 				BB792B5E1F96D90D00FFB7A4 /* LaunchScreen.storyboard */,
@@ -1213,6 +1228,7 @@
 				BB88F4932154760800A341FD /* FileProviderExtension.m */,
 				BB88F4952154760800A341FD /* FileProviderItem.h */,
 				BB88F4962154760800A341FD /* FileProviderItem.m */,
+				5E111C500000000000000005 /* PrivacyInfo.xcprivacy */,
 				BB88F4982154760800A341FD /* FileProviderEnumerator.h */,
 				BB88F4992154760800A341FD /* FileProviderEnumerator.m */,
 				BB13F4DC21C5770000343E17 /* NSError+ISHErrno.h */,
@@ -1700,6 +1716,8 @@
 				BB792B601F96D90D00FFB7A4 /* LaunchScreen.storyboard in Resources */,
 				BB38599D27BCEE6B000A1082 /* midnight.png in Resources */,
 				BBBF7B5C2415CDBB00EC4C14 /* Settings.bundle in Resources */,
+				5E111C500000000000000013 /* Licenses in Resources */,
+				5E111C500000000000000014 /* PrivacyInfo.xcprivacy in Resources */,
 				BBBCE7E321D2F02200CA00B3 /* About.storyboard in Resources */,
 				BB3859A627BCEE6B000A1082 /* nautilus.png in Resources */,
 				BB792B5B1F96D90D00FFB7A4 /* Terminal.storyboard in Resources */,
@@ -1720,6 +1738,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				5E111C500000000000000015 /* PrivacyInfo.xcprivacy in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -1733,6 +1752,8 @@
 				BBEF1981268066D1001225BD /* LaunchScreen.storyboard in Resources */,
 				BB38597D27BCEC78000A1082 /* pixel.png in Resources */,
 				BBEF1982268066D1001225BD /* Settings.bundle in Resources */,
+				5E111C500000000000000023 /* Licenses in Resources */,
+				5E111C500000000000000024 /* PrivacyInfo.xcprivacy in Resources */,
 				BBEF1984268066D1001225BD /* About.storyboard in Resources */,
 				BBEF1985268066D1001225BD /* Terminal.storyboard in Resources */,
 				BBEF1986268066D1001225BD /* Icons.plist in Resources */,
@@ -2131,6 +2152,7 @@
 				BB28C79F26896B1F00BDC834 /* PassthroughView.m in Sources */,
 				BB28C7A026896B1F00BDC834 /* UserPreferences.m in Sources */,
 				BB28C7A126896B1F00BDC834 /* RootsTableViewController.m in Sources */,
+				5E111C500000000000000012 /* LicensesViewController.m in Sources */,
 				BB28C7A326896B1F00BDC834 /* BarButton.m in Sources */,
 				BB28C7A426896B1F00BDC834 /* AppGroup.m in Sources */,
 				BBECF3BC26913F1600DEC937 /* AppDelegate.m in Sources */,
@@ -2411,7 +2433,7 @@
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = BB0B85A42586F1CB00208600 /* ProjectDebug.xcconfig */;
 			buildSettings = {
-				CURRENT_PROJECT_VERSION = 813;
+				CURRENT_PROJECT_VERSION = 814;
 			};
 			name = "Debug-ApplePleaseFixFB19282108";
 		};
@@ -2419,7 +2441,7 @@
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = BB0B85A52586F1E100208600 /* ProjectRelease.xcconfig */;
 			buildSettings = {
-				CURRENT_PROJECT_VERSION = 813;
+				CURRENT_PROJECT_VERSION = 814;
 			};
 			name = Release;
 		};
@@ -2441,7 +2463,7 @@
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = BB28C7532689522C00BDC834 /* ProjectDebugLinux.xcconfig */;
 			buildSettings = {
-				CURRENT_PROJECT_VERSION = 813;
+				CURRENT_PROJECT_VERSION = 814;
 			};
 			name = DebugLinux;
 		};
@@ -2687,7 +2709,7 @@
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = BB28C7522689522700BDC834 /* ProjectReleaseLinux.xcconfig */;
 			buildSettings = {
-				CURRENT_PROJECT_VERSION = 813;
+				CURRENT_PROJECT_VERSION = 814;
 			};
 			name = ReleaseLinux;
 		};

@@ -122,18 +122,11 @@ static NSArray<NSString *> *RecommendedPackages(void) {
 
 - (void)scheduleReset {
     Roots.instance.resetOnNextLaunch = YES;
-    // Closing the app when it's in the background makes sure it starts from the beginning when it's opened again
-    id observer = [NSNotificationCenter.defaultCenter addObserverForName:UIApplicationDidEnterBackgroundNotification object:nil queue:nil usingBlock:^(NSNotification *notification) {
-        exit(0);
-    }];
-    UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Open Shellix again to finish"
-                                                                   message:@"Go to the Home Screen, then open Shellix again. Everything will be deleted when it starts."
-                                                            preferredStyle:UIAlertControllerStyleAlert];
-    [alert addAction:[UIAlertAction actionWithTitle:@"Cancel Reset" style:UIAlertActionStyleCancel handler:^(UIAlertAction *action) {
-        [NSNotificationCenter.defaultCenter removeObserver:observer];
+    [self askToReopenWithMessage:@"Go to the Home Screen, then open Shellix again. Everything will be deleted when it starts."
+                     cancelTitle:@"Cancel Reset"
+                   cancelHandler:^{
         Roots.instance.resetOnNextLaunch = NO;
-    }]];
-    [self presentViewController:alert animated:YES completion:nil];
+    }];
 }
 
 - (void)prepareForSegue:(UIStoryboardSegue *)segue sender:(id)sender {
@@ -291,8 +284,13 @@ static NSArray<NSString *> *RecommendedPackages(void) {
 }
 
 - (void)bootThis {
+    NSString *oldRoot = Roots.instance.defaultRoot;
     Roots.instance.defaultRoot = self.rootName;
-    exit(0);
+    [self askToReopenWithMessage:[NSString stringWithFormat:@"Go to the Home Screen, then open Shellix again. It will start from %@.", self.rootName]
+                     cancelTitle:@"Cancel"
+                   cancelHandler:^{
+        Roots.instance.defaultRoot = oldRoot;
+    }];
 }
 
 - (void)deleteFilesystem {

@@ -4,6 +4,11 @@ Changes made in this fork by [jasjudge](https://github.com/jasjudge), compared t
 
 ## Unreleased: ARM64
 
+- The version is now 1.0.
+- Added the licenses of everything in the app, and a privacy policy, to the settings. Added privacy manifests.
+- The app doesn't close itself anymore when starting from another filesystem or leaving recovery mode. It asks to be opened again instead.
+- Removed the message about activating apk, which linked to iSH's site. Removed code that used a private function to close the app.
+- The workaround for a VoiceOver bug in WebKit is only used before iOS 17, where the bug was fixed.
 - Bugs are now reported as GitHub issues on this fork, including from the feedback button in the settings. Removed the translated READMEs, which were about the original iSH, and the links to iSH's Discord server, Fediverse account, and sponsor pages.
 - Programs see Linux 5.10 instead of 4.20. All of the system calls that musl 1.2.6 can use work, except for a few that need more control over the device than iOS gives to apps, and `tee` and `remap_file_pages`. The tests are in `tests/syscalls`.
   - New: `signalfd`, `memfd_create`, `openat2`, `execveat`, `epoll_pwait2`, `fchmodat2`, `pidfd_send_signal`, `pidfd_getfd`, `CLONE_PIDFD`, waiting for a pidfd with `waitid`, extended attributes, System V and POSIX message queues, System V shared memory and semaphores, `process_vm_readv` and `process_vm_writev`, signals with data, `PR_SET_PDEATHSIG`, `getitimer`, and others.
@@ -102,8 +107,11 @@ Changes made in this fork by [jasjudge](https://github.com/jasjudge), compared t
 ## Modified files
 
 - `app/AboutAppearanceViewController.m`
+- `app/AboutViewController.m`
+- `app/AccessibilityFixes.m`
 - `app/AltIconViewController.m`
 - `app/App.xcconfig`
+- `app/AppDelegate.h`
 - `app/AppDelegate.m`
 - `app/ArrowBarButton.m`
 - `app/Assets.xcassets/AppIcon.appiconset/Contents.json`
@@ -128,14 +136,18 @@ Changes made in this fork by [jasjudge](https://github.com/jasjudge), compared t
 - `app/Icons/paper.png`
 - `app/Icons/phosphor.png`
 - `app/Icons/pixel.png`
+- `app/Info.plist`
 - `app/iSH.entitlements`
 - `app/iSH.xcconfig`
 - `app/NotLinux.xcconfig`
 - `app/Project.xcconfig`
 - `app/Roots.m`
+- `app/RootsTableViewController.m`
 - `app/Terminal.m`
 - `app/TerminalView.m`
 - `app/TerminalViewController.m`
+- `app/UIViewController+Extras.h`
+- `app/UIViewController+Extras.m`
 - `app/UserPreferences.h`
 - `app/UserPreferences.m`
 - `app/xcode-meson.sh`
@@ -150,6 +162,7 @@ Changes made in this fork by [jasjudge](https://github.com/jasjudge), compared t
 - `emu/mmu.h`
 - `emu/tlb.c`
 - `emu/tlb.h`
+- `fastlane/footer.txt`
 - `fs/adhoc.c`
 - `fs/devices.h`
 - `fs/dir.c`

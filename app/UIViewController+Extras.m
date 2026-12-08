@@ -15,4 +15,19 @@
     [self presentViewController:alert animated:YES completion:nil];
 }
 
+- (void)askToReopenWithMessage:(NSString *)message cancelTitle:(NSString *)cancelTitle cancelHandler:(void (^)(void))cancelHandler {
+    id observer = [NSNotificationCenter.defaultCenter addObserverForName:UIApplicationDidEnterBackgroundNotification object:nil queue:nil usingBlock:^(NSNotification *notification) {
+        [NSUserDefaults.standardUserDefaults synchronize];
+        exit(0);
+    }];
+    UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Open Shellix again to finish"
+                                                                   message:message
+                                                            preferredStyle:UIAlertControllerStyleAlert];
+    [alert addAction:[UIAlertAction actionWithTitle:cancelTitle style:UIAlertActionStyleCancel handler:^(UIAlertAction *action) {
+        [NSNotificationCenter.defaultCenter removeObserver:observer];
+        cancelHandler();
+    }]];
+    [self presentViewController:alert animated:YES completion:nil];
+}
+
 @end

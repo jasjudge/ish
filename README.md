@@ -134,4 +134,6 @@ Shellix is based on [iSH](https://github.com/ish-app/ish) by Theodore Dubois and
 
 ## License
 
-Shellix is licensed under the GPLv3, with the same additional terms for the App Store as iSH. See [LICENSE.md](LICENSE.md) and [LICENSE.IOS](LICENSE.IOS). Alpine Linux and the programs in it have their own licenses.
+Shellix is licensed under the GPLv3, with the same additional terms for the App Store as iSH. See [LICENSE.md](LICENSE.md) and [LICENSE.IOS](LICENSE.IOS). Alpine Linux and the programs in it have their own licenses. All of them are in `app/Licenses`, and in the app's settings.
+
+Shellix doesn't collect any data, see the [privacy policy](PRIVACY.md).

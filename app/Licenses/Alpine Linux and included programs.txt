@@ -1,0 +1,139 @@
+Shellix comes with Alpine Linux 3.25. It also includes code that was translated ahead of time from some programs in Alpine Linux, to make them faster. These programs have their own licenses, which are also in this list.
+
+Source code, and the way that Alpine Linux changes and compiles each program:
+https://gitlab.alpinelinux.org/alpine/aports/-/tree/3.25-stable
+The original source code:
+https://distfiles.alpinelinux.org/distfiles/v3.25/
+The translated code, and how it's made:
+https://github.com/jasjudge/shellix
+
+Programs that you install with apk aren't part of Shellix. Run apk info --license <package> to see their licenses.
+
+
+Ada 4.1.1
+License: MIT
+https://github.com/ada-url/ada
+
+apk-tools 3.0.11
+License: GPL 2
+https://gitlab.alpinelinux.org/alpine/apk-tools
+
+busybox 1.38.0
+License: GPL 2
+https://busybox.net
+
+c-ares 1.34.9
+License: MIT
+https://c-ares.org
+
+curl 8.23.0
+License: curl
+https://curl.se
+
+file 5.48
+License: BSD
+https://www.darwinsys.com/file/
+
+GCC runtime libraries 15.2.0
+License: GPL 3 with the GCC Runtime Library Exception
+https://gcc.gnu.org
+
+Git 2.56.1
+License: GPL 2
+https://git-scm.com
+
+ICU 78.3
+License: Unicode
+https://icu.unicode.org
+
+jq 1.8.2
+License: MIT
+https://jqlang.github.io/jq/
+
+LAME 3.100
+License: LGPL 2
+https://lame.sourceforge.net
+
+less 710
+License: Less License
+https://www.greenwoodsoftware.com/less/
+
+libjxl 0.12.0
+License: BSD
+https://github.com/libjxl/libjxl
+
+musl 1.2.6
+License: MIT
+https://musl.libc.org
+
+ncurses 6.6
+License: MIT (X11)
+https://invisible-island.net/ncurses/
+
+nghttp2 1.71.0
+License: MIT
+https://nghttp2.org
+
+Node.js 26.13.1
+License: MIT and others
+https://nodejs.org
+
+OpenSSH 10.6p2
+License: BSD and others
+https://www.openssh.com
+
+OpenSSL 3.5.10
+License: Apache 2
+https://www.openssl.org
+
+Perl 5.44.0
+License: Artistic
+https://www.perl.org
+
+Python 3.14.10
+License: PSF
+https://www.python.org
+
+ripgrep 16.0.0
+License: MIT
+https://github.com/BurntSushi/ripgrep
+
+simdutf 9.4.0
+License: MIT
+https://github.com/simdutf/simdutf
+
+SQLite 3.54.1
+License: Public domain
+https://www.sqlite.org
+
+x264 0.164.3108
+License: GPL 2
+https://www.videolan.org/developers/x264.html
+
+x265 4.2
+License: GPL 2
+https://www.videolan.org/developers/x265.html
+
+XZ Utils 5.8.5
+License: 0BSD
+https://tukaani.org/xz/
+
+zlib 1.4
+License: zlib
+https://zlib.net
+
+Zstandard 1.6.0
+License: BSD
+https://facebook.github.io/zstd/
+
+alpine-baselayout 3.8.0
+License: GPL 2
+https://gitlab.alpinelinux.org/alpine/aports
+
+pax-utils (scanelf) 1.3.11
+License: GPL 2
+https://wiki.gentoo.org/wiki/Hardened/PaX_Utilities
+
+CA certificates 20261020
+License: MPL 2 and MIT
+https://gitlab.alpinelinux.org/alpine/ca-certificates

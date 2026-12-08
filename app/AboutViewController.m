@@ -6,6 +6,8 @@
 //
 
 #import "AboutViewController.h"
+#import "LicensesViewController.h"
+#import "UIViewController+Extras.h"
 #import "AppDelegate.h"
 #import "CurrentRoot.h"
 #import "AppGroup.h"
@@ -23,6 +25,8 @@
 
 @property (weak, nonatomic) IBOutlet UITableViewCell *sendFeedback;
 @property (weak, nonatomic) IBOutlet UITableViewCell *openGithub;
+@property (weak, nonatomic) IBOutlet UITableViewCell *openPrivacyPolicy;
+@property (weak, nonatomic) IBOutlet UITableViewCell *openLicenses;
 
 @property (weak, nonatomic) IBOutlet UITableViewCell *upgradeApkCell;
 @property (weak, nonatomic) IBOutlet UILabel *upgradeApkLabel;
@@ -79,7 +83,11 @@
 
 - (void)exitRecovery:(id)sender {
     [NSUserDefaults.standardUserDefaults setBool:NO forKey:@"recovery"];
-    exit(0);
+    [self askToReopenWithMessage:@"Go to the Home Screen, then open Shellix again to leave recovery mode."
+                     cancelTitle:@"Stay in Recovery Mode"
+                   cancelHandler:^{
+        [NSUserDefaults.standardUserDefaults setBool:YES forKey:@"recovery"];
+    }];
 }
 
 - (void)_updateUI:(NSNotification *)notification {
@@ -104,6 +112,10 @@
         [UIApplication openURL:@"https://github.com/jasjudge/shellix/issues"];
     } else if (cell == self.openGithub) {
         [UIApplication openURL:@"https://github.com/jasjudge/shellix"];
+    } else if (cell == self.openPrivacyPolicy) {
+        [UIApplication openURL:@"https://github.com/jasjudge/shellix/blob/master/PRIVACY.md"];
+    } else if (cell == self.openLicenses) {
+        [self.navigationController pushViewController:[LicensesViewController new] animated:YES];
     } else if (cell == self.exportContainerCell) {
         // copy the files to the app container so they can be extracted from iTunes file sharing
         NSURL *container = ContainerURL();
