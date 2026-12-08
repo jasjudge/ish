@@ -82,11 +82,15 @@ Use the iOS 27.1 SDK or later to get everything that's specific to iPhone Duo.
 2. In `app/iSH.xcconfig`, change `ROOT_BUNDLE_IDENTIFIER` to something unique, and set `DEVELOPMENT_TEAM` to your team ID.
 3. Open `iSH.xcodeproj`, choose the iSH scheme and your device, and click Run.
 
+Or build it from the command line:
+
+```
+xcodebuild -project iSH.xcodeproj -scheme iSH -configuration Release -destination 'generic/platform=iOS' -allowProvisioningUpdates build
+```
+
+To make Bash, GCC, and a few other programs faster, add `ISH_PRECOMPILED_GPL3=YES` to the end of that command. Don't use this for the App Store or TestFlight.
+
 If Xcode complains about app groups, register `group.<your bundle identifier>` in your Apple developer account, and add it to the identifiers of both the app and its `FileProvider` extension.
-
-### GPLv3 programs
-
-Some of the precompiled code is made from programs that are licensed under the GPLv3, like Bash and GCC. The GPLv3 conflicts with the terms of the App Store, so this code is left out by default. Those programs still work, but some of them are slower. To include it in a build for yourself, set `ISH_PRECOMPILED_GPL3` to `YES` in `app/iSH.xcconfig`.
 
 ## Building the command line version
 
