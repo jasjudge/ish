@@ -4,4 +4,6 @@ The goal of this project is to support a Linux shell on iOS. Its security model 
 
 This means that most types of bugs that are security issues in other projects are ordinary bugs in Shellix. That includes missing permission checks, memory corruption, and thread safety issues.
 
-Please report bugs as [GitHub issues](https://github.com/jasjudge/shellix/issues). Real security bugs should be very rare, but they're possible: for example, something that lets someone else run code in Shellix without your consent. Issues are public, so if you think you found one of those, leave out the details of how to exploit it, and ask for a private way to send them.
+Please report bugs as [GitHub issues](https://github.com/jasjudge/shellix/issues).
+
+Real security bugs should be very rare, but they're possible: for example, something that lets someone else run code in Shellix without your consent. Issues are public, so if you think you found one of those, please [report it privately](https://github.com/jasjudge/shellix/security/advisories/new) instead.

@@ -4,7 +4,7 @@ Changes made in this fork by [jasjudge](https://github.com/jasjudge), compared t
 
 ## Unreleased: ARM64
 
-- Bugs are now reported as GitHub issues on this fork, including from the feedback button in the settings. Removed the translated READMEs, which were about the original iSH.
+- Bugs are now reported as GitHub issues on this fork, including from the feedback button in the settings. Removed the translated READMEs, which were about the original iSH, and the links to iSH's Discord server, Fediverse account, and sponsor pages.
 - Programs see Linux 5.10 instead of 4.20. All of the system calls that musl 1.2.6 can use work, except for a few that need more control over the device than iOS gives to apps, and `tee` and `remap_file_pages`. The tests are in `tests/syscalls`.
   - New: `signalfd`, `memfd_create`, `openat2`, `execveat`, `epoll_pwait2`, `fchmodat2`, `pidfd_send_signal`, `pidfd_getfd`, `CLONE_PIDFD`, waiting for a pidfd with `waitid`, extended attributes, System V and POSIX message queues, System V shared memory and semaphores, `process_vm_readv` and `process_vm_writev`, signals with data, `PR_SET_PDEATHSIG`, `getitimer`, and others.
   - `truncate` doesn't crash the app.
