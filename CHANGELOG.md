@@ -4,6 +4,7 @@ Changes made in this fork by [jasjudge](https://github.com/jasjudge), compared t
 
 ## Unreleased: ARM64
 
+- The app doesn't contain code made from GPLv3 programs, so that it can be on the App Store. This makes ffmpeg, GCC, Bash, and a few others slower. Set `ISH_PRECOMPILED_GPL3` to `YES` in `app/iSH.xcconfig` to include it.
 - The app is called Shellix. The About screen's links for feedback and GitHub go to this fork.
 - Programs with several threads really run at the same time. Freeing or allocating memory could make a thread wait for a long time if other threads were busy. Encoding a 720p video with x264 on 11 cores takes less than half the time, and uses as many cores as on macOS.
 - Removed settings that the ARM64 engine used for every program. They turned off colors and pip's progress bar, stopped Python from saving compiled files, limited Go to 2 threads and Node.js to 512 MB of memory and 1 background thread, and made busy Go programs hang.

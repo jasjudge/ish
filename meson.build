@@ -103,7 +103,8 @@ if ish_jit
     custom_target('precompiled',
         input: 'app/precompiled.tar.xz', output: 'libprecompiled.a',
         depend_files: 'tools/precompile/build.py',
-        command: [find_program('python3'), files('tools/precompile/build.py'), '@INPUT@', '@OUTPUT@'] +
+        command: [find_program('python3'), files('tools/precompile/build.py'), '@INPUT@', '@OUTPUT@',
+            get_option('precompiled_gpl3').to_string()] +
             cc.cmd_array() + (meson.is_cross_build() ? get_option('c_args') : []),
         build_by_default: false)
 endif
