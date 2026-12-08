@@ -149,6 +149,7 @@ Changes made in this fork by [jasjudge](https://github.com/jasjudge), compared t
 - `emu/mmu.h`
 - `emu/tlb.c`
 - `emu/tlb.h`
+- `fs/adhoc.c`
 - `fs/devices.h`
 - `fs/dir.c`
 - `fs/fake-db.c`
@@ -187,13 +188,17 @@ Changes made in this fork by [jasjudge](https://github.com/jasjudge), compared t
 - `kernel/elf.h`
 - `kernel/epoll.c`
 - `kernel/errno.c`
+- `kernel/errno.h`
 - `kernel/exec.c`
 - `kernel/exit.c`
 - `kernel/fork.c`
 - `kernel/fs.c`
 - `kernel/fs.h`
 - `kernel/futex.c`
+- `kernel/futex.h`
+- `kernel/getset.c`
 - `kernel/init.c`
+- `kernel/ipc.c`
 - `kernel/memory.c`
 - `kernel/memory.h`
 - `kernel/misc.c`
@@ -224,4 +229,6 @@ Changes made in this fork by [jasjudge](https://github.com/jasjudge), compared t
 - `tools/fakefs.c`
 - `util/sync.c`
 - `util/sync.h`
+- `util/timer.c`
+- `util/timer.h`
 - `xX_main_Xx.h`
