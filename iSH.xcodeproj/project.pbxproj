@@ -1435,6 +1435,7 @@
 				BB792B4D1F96D90D00FFB7A4 /* Frameworks */,
 				BBF1248B1FA7BF530088FB50 /* Generate Root */,
 				BB034E8C263643C10000A498 /* Generate APK Repositories File */,
+				5E111C500000000000000030 /* Generate Icons */,
 				BB4A53AC1FAA49CA00A72ACE /* Compile JavaScript */,
 				BB792B4E1F96D90D00FFB7A4 /* Resources */,
 				BB88F4A32154760800A341FD /* Embed Foundation Extensions */,
@@ -1542,6 +1543,7 @@
 				BBEF196F268066D1001225BD /* Frameworks */,
 				BBEF1979268066D1001225BD /* Generate Root */,
 				BBEF197A268066D1001225BD /* Generate APK Repositories File */,
+				5E111C500000000000000031 /* Generate Icons */,
 				BBEF197B268066D1001225BD /* Compile JavaScript */,
 				BBEF197C268066D1001225BD /* Resources */,
 				BBEF1997268066D1001225BD /* Embed Foundation Extensions */,
@@ -1762,6 +1764,36 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXShellScriptBuildPhase section */
+		5E111C500000000000000030 /* Generate Icons */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputPaths = (
+			);
+			name = "Generate Icons";
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "python3 \"$SRCROOT/app/gen_icons.py\" images \"$BUILT_PRODUCTS_DIR/$CONTENTS_FOLDER_PATH\"\n";
+		};
+		5E111C500000000000000031 /* Generate Icons */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputPaths = (
+			);
+			name = "Generate Icons";
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "python3 \"$SRCROOT/app/gen_icons.py\" images \"$BUILT_PRODUCTS_DIR/$CONTENTS_FOLDER_PATH\"\n";
+		};
 		BB034E8C263643C10000A498 /* Generate APK Repositories File */ = {
 			isa = PBXShellScriptBuildPhase;
 			buildActionMask = 2147483647;
@@ -1840,6 +1872,7 @@
 			);
 			inputPaths = (
 				"$(SRCROOT)/app/Icons/Icons.plist",
+				"$(SRCROOT)/app/gen_icons.py",
 			);
 			name = "Add icons to Info.plist";
 			outputFileListPaths = (
@@ -1849,7 +1882,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "python3 - \"${SRCROOT}/app/Icons/Icons.plist\" \"${BUILT_PRODUCTS_DIR}/infoplisticons.h\" <<END\nimport plistlib\nimport sys\nprint(sys.argv)\nwith open(sys.argv[1], 'rb') as plist:\n    icons = plistlib.load(plist)\nalt_icons = '<key>CFBundleAlternateIcons</key><dict>'\nfor icon in icons.keys():\n    if icon == '': continue\n    alt_icons += '''<key>{0}</key>\n<dict>\n<key>CFBundleIconFiles</key>\n<array><string>{0}</string></array>\n</dict>'''.format(icon)\nalt_icons += '</dict>'\nicon_stuff = '''</string>\n<key>CFBundleIcons</key><dict>{0}</dict>\n<key>CFBundleIcons~ipad</key><dict>{0}</dict>\n<key>kxcode</key><string>'''.format(alt_icons)\nicon_define = '#define ICON_STUFF ' + icon_stuff.replace('\\n', '')\nwith open(sys.argv[2], 'w') as output:\n    output.write(icon_define)\nEND\ntouch \"${SRCROOT}/app/Info.plist\"\n";
+			shellScript = "python3 \"${SRCROOT}/app/gen_icons.py\" plist \"${BUILT_PRODUCTS_DIR}/infoplisticons.h\"\ntouch \"${SRCROOT}/app/Info.plist\"\n";
 		};
 		BBECF3B2269136E100DEC937 /* ShellScript */ = {
 			isa = PBXShellScriptBuildPhase;
@@ -2421,7 +2454,7 @@
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = BB0B85A42586F1CB00208600 /* ProjectDebug.xcconfig */;
 			buildSettings = {
-				CURRENT_PROJECT_VERSION = 815;
+				CURRENT_PROJECT_VERSION = 816;
 			};
 			name = "Debug-ApplePleaseFixFB19282108";
 		};
@@ -2429,7 +2462,7 @@
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = BB0B85A52586F1E100208600 /* ProjectRelease.xcconfig */;
 			buildSettings = {
-				CURRENT_PROJECT_VERSION = 815;
+				CURRENT_PROJECT_VERSION = 816;
 			};
 			name = Release;
 		};
@@ -2451,7 +2484,7 @@
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = BB28C7532689522C00BDC834 /* ProjectDebugLinux.xcconfig */;
 			buildSettings = {
-				CURRENT_PROJECT_VERSION = 815;
+				CURRENT_PROJECT_VERSION = 816;
 			};
 			name = DebugLinux;
 		};
@@ -2697,7 +2730,7 @@
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = BB28C7522689522700BDC834 /* ProjectReleaseLinux.xcconfig */;
 			buildSettings = {
-				CURRENT_PROJECT_VERSION = 815;
+				CURRENT_PROJECT_VERSION = 816;
 			};
 			name = ReleaseLinux;
 		};

@@ -111,10 +111,38 @@ term.scrollPort_.onTouch = (e) => {
 // Scroll to bottom wrapper
 exports.scrollToBottom = () => term.scrollEnd();
 // Set scroll position
-exports.newScrollTop = (y) => {
+exports.newScrollTop = (y, resized) => {
+    // If the native scroll view moved because its size changed, that doesn't mean that the user wants to leave the end
+    if (resized && (resizeTimer !== null ? resizedAtEnd : term.scrollPort_.isScrolledEnd)) {
+        stayAtEnd();
+        return;
+    }
     // two lines instead of one because the value you read out of scrollTop can be different from the value you write into it
     term.scrollPort_.screen_.scrollTop = y;
     lastScrollTop = term.scrollPort_.screen_.scrollTop;
+};
+
+// Rotating the device and moving the keyboard change the size a few times in a row, and scroll positions from in between can
+// arrive late. If the end was visible before all of that, make sure that it still is afterwards.
+let resizeTimer = null;
+let resizedAtEnd = false;
+function stayAtEnd() {
+    if (resizeTimer === null)
+        resizedAtEnd = term.scrollPort_.isScrolledEnd;
+    else
+        clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => {
+        resizeTimer = null;
+        if (resizedAtEnd)
+            term.scrollEnd();
+    }, 300);
+}
+// The user started scrolling, so leave it alone
+exports.userScrolled = () => resizedAtEnd = false;
+const realResize = hterm.ScrollPort.prototype.resize;
+hterm.ScrollPort.prototype.resize = function() {
+    stayAtEnd();
+    realResize.call(this);
 };
 
 // Send scroll height and position to native code

@@ -6,6 +6,8 @@ Changes made in this fork by [jasjudge](https://github.com/jasjudge), compared t
 
 - The version is now 1.0.
 - On iPad with a hardware keyboard, the bar with the extra keys doesn't cover the last lines of the terminal when the app starts.
+- On iPad, the prompt stays visible after rotating the device.
+- The icons that can be chosen in the settings include the sizes that Apple recommends.
 - Renamed "Upgrade Repositories" in the settings to "Upgrade Alpine Linux".
 - Changes to `/etc/apk/repositories` are kept when the app starts. "Reset Repositories" in the settings goes back to the default.
 - Removed `/dev/location`, and the permission to use the location. This also means that reading it can't be used to keep the app running in the background anymore.
@@ -150,6 +152,7 @@ Changes made in this fork by [jasjudge](https://github.com/jasjudge), compared t
 - `app/Roots.m`
 - `app/RootsTableViewController.m`
 - `app/Terminal.m`
+- `app/terminal/term.js`
 - `app/TerminalView.m`
 - `app/TerminalViewController.m`
 - `app/UIViewController+Extras.h`

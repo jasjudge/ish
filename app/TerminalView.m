@@ -35,6 +35,8 @@ struct rowcol {
 
 @property (nonatomic) NSMutableArray<UIKeyCommand *> *keyCommands;
 @property ScrollbarView *scrollbarView;
+@property CGSize lastSize;
+@property CFTimeInterval lastResizeTime;
 @property (nonatomic) BOOL terminalFocused;
 
 @property (nullable) NSString *markedText;
@@ -270,8 +272,27 @@ static NSString *const HANDLERS[] = {@"syncFocus", @"focus", @"newScrollHeight",
     }
 }
 
+- (void)updateLastSize {
+    if (CGSizeEqualToSize(self.bounds.size, self.lastSize))
+        return;
+    self.lastSize = self.bounds.size;
+    self.lastResizeTime = CACurrentMediaTime();
+}
+
+- (void)layoutSubviews {
+    [super layoutSubviews];
+    [self updateLastSize];
+}
+
 - (void)scrollViewDidScroll:(UIScrollView *)scrollView {
-    [self.terminal.webView evaluateJavaScript:[NSString stringWithFormat:@"exports.newScrollTop(%f)", scrollView.contentOffset.y] completionHandler:nil];
+    // This also happens when the size changes
+    [self updateLastSize];
+    BOOL resized = CACurrentMediaTime() - self.lastResizeTime < 0.5;
+    if (scrollView.tracking) {
+        resized = NO;
+        [self.terminal.webView evaluateJavaScript:@"exports.userScrolled()" completionHandler:nil];
+    }
+    [self.terminal.webView evaluateJavaScript:[NSString stringWithFormat:@"exports.newScrollTop(%f, %s)", scrollView.contentOffset.y, resized ? "true" : "false"] completionHandler:nil];
 }
 
 - (void)setKeyboardAppearance:(UIKeyboardAppearance)keyboardAppearance {
