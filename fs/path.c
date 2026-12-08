@@ -43,6 +43,7 @@ struct path_cache_entry {
     uint64_t timestamp;            // nanosecond timestamp
     uint64_t gen;                  // path_cache_gen snapshot the result belongs to
     int flags;                     // N_SYMLINK_FOLLOW or N_SYMLINK_NOFOLLOW
+    uid_t_ euid, egid;             // who was allowed to go through the directories
     bool valid;
 };
 
@@ -101,7 +102,8 @@ static int path_cache_get(const char *full_path, int flags, char *out, uint64_t 
 
     lock(&path_cache_lock);
     _Atomic uint64_t *why = NULL;
-    if (!entry->valid || strcmp(entry->input_path, full_path) != 0) why = &pc_miss_slot;
+    if (!entry->valid || entry->euid != current->euid || entry->egid != current->egid ||
+            strcmp(entry->input_path, full_path) != 0) why = &pc_miss_slot;
     else if (entry->gen != gen)                                    why = &pc_miss_gen;
     else if (now - entry->timestamp > PATH_CACHE_TTL_NS)          why = &pc_miss_ttl;
     else if (entry->flags != flags)                                why = &pc_miss_flags;
@@ -125,13 +127,16 @@ static void path_cache_set(const char *full_path, int flags, const char *normali
     strncpy(entry->normalized, normalized, MAX_PATH - 1);
     entry->normalized[MAX_PATH - 1] = '\0';
     entry->flags = flags;
+    entry->euid = current->euid;
+    entry->egid = current->egid;
     entry->timestamp = now;
     entry->gen = gen;   // the snapshot taken before the walk, not now
     entry->valid = true;
     unlock(&path_cache_lock);
 }
 
-static int __path_normalize(const char *at_path, const char *path, char *out, int flags, int levels) {
+// Sets *cacheable to false if the result only applies to the current process
+static int __path_normalize(const char *at_path, const char *path, char *out, int flags, int levels, bool *cacheable) {
     // you must choose one
     if (flags & N_SYMLINK_FOLLOW)
         assert(!(flags & N_SYMLINK_NOFOLLOW));
@@ -222,6 +227,9 @@ static int __path_normalize(const char *at_path, const char *path, char *out, in
             strcpy(possible_symlink, out);
             struct mount *mount = find_mount_and_trim_path(possible_symlink);
             assert(path_is_normalized(possible_symlink));
+            // Links in /proc, like /proc/self, aren't the same for everyone
+            if (mount->fs == &procfs)
+                *cacheable = false;
             int res = _EINVAL;
             if (mount->fs->readlink)
                 res = mount->fs->readlink(mount, possible_symlink, c, MAX_PATH - (c - out));
@@ -240,7 +248,7 @@ static int __path_normalize(const char *at_path, const char *path, char *out, in
                     strcat(expanded_path, "/");
                     strcat(expanded_path, p);
                 }
-                return __path_normalize(NULL, expanded_path, out, flags, levels + 1);
+                return __path_normalize(NULL, expanded_path, out, flags, levels + 1, cacheable);
             }
 
             // if there's a slash after this component, ensure that if it
@@ -305,10 +313,11 @@ int path_normalize(struct fd *at, const char *path, char *out, int flags) {
     if (path_cache_get(full_input, flags, out, gen) == 0)
         return 0;
 
-    int result = __path_normalize(at != NULL ? at_path : NULL, path, out, flags, 0);
+    bool cacheable = true;
+    int result = __path_normalize(at != NULL ? at_path : NULL, path, out, flags, 0, &cacheable);
 
     // Only successful results are cached; an error must be re-derived.
-    if (result == 0)
+    if (result == 0 && cacheable)
         path_cache_set(full_input, flags, out, gen);
 
     return result;

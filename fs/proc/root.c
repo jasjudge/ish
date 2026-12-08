@@ -90,7 +90,7 @@ static int proc_show_uptime(struct proc_entry *UNUSED(entry), struct proc_data *
 }
 
 static int proc_readlink_self(struct proc_entry *UNUSED(entry), char *buf) {
-    sprintf(buf, "%d/", current->pid);
+    sprintf(buf, "%d/", current->tgid);
     return 0;
 }
 
