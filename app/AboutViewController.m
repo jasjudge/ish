@@ -15,6 +15,9 @@
 #import "iOSFS.h"
 #import "UIApplication+OpenURL.h"
 #import "NSObject+SaneKVO.h"
+#if !ISH_LINUX
+#include "kernel/task.h"
+#endif
 
 @interface AboutViewController ()
 @property (weak, nonatomic) IBOutlet UITableViewCell *capsLockMappingCell;
@@ -27,6 +30,7 @@
 @property (weak, nonatomic) IBOutlet UITableViewCell *openGithub;
 @property (weak, nonatomic) IBOutlet UITableViewCell *openPrivacyPolicy;
 @property (weak, nonatomic) IBOutlet UITableViewCell *openLicenses;
+@property (weak, nonatomic) IBOutlet UITableViewCell *resetRepositoriesCell;
 
 @property (weak, nonatomic) IBOutlet UITableViewCell *upgradeApkCell;
 @property (weak, nonatomic) IBOutlet UILabel *upgradeApkLabel;
@@ -103,6 +107,8 @@
     self.upgradeApkCell.userInteractionEnabled = FsNeedsRepositoryUpdate();
     self.upgradeApkLabel.enabled = FsNeedsRepositoryUpdate();
     self.upgradeApkBadge.hidden = !FsNeedsRepositoryUpdate();
+    self.resetRepositoriesCell.userInteractionEnabled = FsIsManaged();
+    self.resetRepositoriesCell.textLabel.enabled = FsIsManaged();
     [self.tableView reloadData];
 }
 
@@ -114,6 +120,8 @@
         [UIApplication openURL:@"https://github.com/jasjudge/shellix"];
     } else if (cell == self.openPrivacyPolicy) {
         [UIApplication openURL:@"https://github.com/jasjudge/shellix/blob/master/PRIVACY.md"];
+    } else if (cell == self.resetRepositoriesCell) {
+        [self confirmResetRepositories];
     } else if (cell == self.openLicenses) {
         [self.navigationController pushViewController:[LicensesViewController new] animated:YES];
     } else if (cell == self.exportContainerCell) {
@@ -130,6 +138,34 @@
 #endif
     }
     [tableView deselectRowAtIndexPath:indexPath animated:YES];
+}
+
+- (void)confirmResetRepositories {
+    UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Reset repositories?"
+                                                                   message:@"Programs will be downloaded from Alpine Linux's own servers again. Your installed programs and files stay the same.\n\nIf you changed /etc/apk/repositories, your version will be kept in /etc/apk/repositories.old."
+                                                            preferredStyle:UIAlertControllerStyleAlert];
+    [alert addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
+    [alert addAction:[UIAlertAction actionWithTitle:@"Reset" style:UIAlertActionStyleDestructive handler:^(UIAlertAction *action) {
+        [self resetRepositories];
+    }]];
+    [self presentViewController:alert animated:YES completion:nil];
+}
+
+- (void)resetRepositories {
+#if !ISH_LINUX
+    lock(&pids_lock);
+    current = pid_get_task(1);
+    unlock(&pids_lock);
+    BOOL success = current != NULL && FsResetRepositories();
+    current = NULL;
+#else
+    BOOL success = FsResetRepositories();
+#endif
+    UIAlertController *alert = [UIAlertController alertControllerWithTitle:success ? @"Repositories reset" : @"Couldn't reset the repositories"
+                                                                   message:success ? @"Run apk update in the terminal to get the latest list of programs." : @"/etc/apk/repositories couldn't be changed."
+                                                            preferredStyle:UIAlertControllerStyleAlert];
+    [alert addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:nil]];
+    [self presentViewController:alert animated:YES completion:nil];
 }
 
 - (NSString *)tableView:(UITableView *)tableView titleForFooterInSection:(NSInteger)section {

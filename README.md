@@ -31,6 +31,8 @@ apk update
 apk add python3 git
 ```
 
+To use other repositories, edit `/etc/apk/repositories`. If one of them stops working, **Settings → Reset Repositories** goes back to the default, and keeps your version in `/etc/apk/repositories.old`.
+
 **Settings → Filesystems** has two shortcuts:
 
 - **Install Recommended Programs** installs or updates ffmpeg, Python, pip, nano, and OpenSSH.

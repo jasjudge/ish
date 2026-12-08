@@ -15,7 +15,10 @@ extern int fs_ish_apk_version;
 void FsInitialize(void);
 bool FsIsManaged(void);
 bool FsNeedsRepositoryUpdate(void);
+/// Updates /etc/apk/repositories, unless the user changed it. When upgrading, this also switches those to the new version of Alpine.
 void FsUpdateOnlyRepositoriesFile(void);
+/// Goes back to the default, and keeps the old ones in /etc/apk/repositories.old. Like the rest of these, current has to be set.
+BOOL FsResetRepositories(void);
 void FsUpdateRepositories(void);
 
 /// An integer representing the current major version of the apk repositories. An upgrade will be run if the number in /ish/apk-version is smaller. After a successful upgrade, the newer number is copied into /ish/apk-version.

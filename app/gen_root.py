@@ -36,9 +36,13 @@ def main():
     if hashlib.sha256(rootfs).hexdigest() != SHA256:
         sys.exit(f'error: {ROOTFS} has the wrong checksum')
 
+    repositories = None
     with tarfile.open(fileobj=io.BytesIO(rootfs)) as src, tarfile.open(sys.argv[1], 'w:gz', format=tarfile.GNU_FORMAT) as dst:
         for member in src:
             data = src.extractfile(member) if member.isreg() else None
+            if member.name == './etc/apk/repositories':
+                repositories = data.read().decode()
+                data.seek(0)
             if member.name == './etc/motd':
                 member.size = len(MOTD)
                 data = io.BytesIO(MOTD)
@@ -48,7 +52,8 @@ def main():
         ish.type = tarfile.DIRTYPE
         ish.mode = 0o755
         dst.addfile(ish)
-        for name, contents in [('version', ''), ('apk-version', apk_version() + '\n')]:
+        # If /etc/apk/repositories is the same as this, the app knows that nobody changed it
+        for name, contents in [('version', ''), ('apk-version', apk_version() + '\n'), ('repositories', repositories)]:
             file = tarfile.TarInfo(f'./ish/{name}')
             file.mode = 0o644
             file.size = len(contents)

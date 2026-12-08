@@ -11,7 +11,7 @@ Your files, settings, installed programs, and SSH keys are stored on your device
 ## What connects to the internet
 
 - **When it starts**, the app connects to `captive.apple.com`, which belongs to Apple. In some countries, iOS only asks for permission to use the network after an app has tried to connect to something. The response isn't used.
-- **When you install or update programs**, they're downloaded from Alpine Linux's servers (`dl-cdn.alpinelinux.org`). Like any server, they can see your IP address and what you download.
+- **When you install or update programs**, they're downloaded from Alpine Linux's servers (`dl-cdn.alpinelinux.org`), or from other repositories if you add them. Like any server, they can see your IP address and what you download.
 - **Programs that you run** can connect to anything on the internet or your local network. What they send depends on the program and what you do with it, and it isn't sent to the developer of Shellix.
 
 ## Permissions

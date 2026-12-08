@@ -155,15 +155,85 @@ bool FsNeedsRepositoryUpdate(void) {
     return FsIsManaged() && fs_ish_apk_version < CURRENT_APK_VERSION;
 }
 
-void FsUpdateOnlyRepositoriesFile(void) {
-    NSURL *repositories = [NSBundle.mainBundle URLForResource:@"repositories" withExtension:@"txt"];
-    if (repositories != nil) {
-        NSMutableData *repositoriesData = [@"# This file contains repositories managed by Shellix. If the /ish directory\n"
-                                           @"# exists, Shellix uses the metadata stored in it to keep this file up to date (by\n"
-                                           @"# overwriting the contents on boot.)\n" dataUsingEncoding:NSUTF8StringEncoding].mutableCopy;
-        [repositoriesData appendData:[NSData dataWithContentsOfURL:repositories]];
-        write_file("/etc/apk/repositories", repositoriesData.bytes, repositoriesData.length);
+static NSString *const kRepositoriesPath = @"/etc/apk/repositories";
+// What Shellix last wrote to it, to find out if it's been changed
+static NSString *const kSavedRepositoriesPath = @"/ish/repositories";
+
+// Returns nil if there's no file. Sets failed if there is one, but it can't be read.
+static NSString *read_text(NSString *path, BOOL *failed) {
+    NSMutableData *data = [NSMutableData dataWithLength:1 << 16];
+    ssize_t n = read_file(path.UTF8String, data.mutableBytes, data.length);
+    *failed = NO;
+    if (n == _ENOENT)
+        return nil;
+    NSString *text = nil;
+    if (n >= 0)
+        text = [[NSString alloc] initWithBytes:data.bytes length:n encoding:NSUTF8StringEncoding];
+    *failed = text == nil;
+    return text;
+}
+static BOOL write_text(NSString *path, NSString *text) {
+    return write_file(path.UTF8String, text.UTF8String, [text lengthOfBytesUsingEncoding:NSUTF8StringEncoding]) >= 0;
+}
+
+static NSString *default_repositories(void) {
+    NSURL *url = [NSBundle.mainBundle URLForResource:@"repositories" withExtension:@"txt"];
+    NSString *repositories = url == nil ? nil : [NSString stringWithContentsOfURL:url encoding:NSUTF8StringEncoding error:nil];
+    if (repositories == nil)
+        return nil;
+    return [@"# These are the default repositories. You can change this file, and Shellix will keep\n"
+            @"# your changes. To go back to the default, use Reset Repositories in the settings.\n" stringByAppendingString:repositories];
+}
+
+// The lines that aren't empty or comments
+static NSArray<NSString *> *repository_lines(NSString *text) {
+    NSMutableArray<NSString *> *lines = [NSMutableArray new];
+    for (NSString *line in [text componentsSeparatedByCharactersInSet:NSCharacterSet.newlineCharacterSet]) {
+        NSString *trimmed = [line stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet];
+        if (trimmed.length != 0 && ![trimmed hasPrefix:@"#"])
+            [lines addObject:trimmed];
     }
+    return lines;
+}
+
+// 32500 is v3.25
+static NSString *alpine_version_path(int version) {
+    return [NSString stringWithFormat:@"/v%d.%d/", version / 10000, version / 100 % 100];
+}
+
+void FsUpdateOnlyRepositoriesFile(void) {
+    NSString *defaults = default_repositories();
+    BOOL failed, savedFailed;
+    NSString *contents = read_text(kRepositoriesPath, &failed);
+    NSString *saved = read_text(kSavedRepositoriesPath, &savedFailed);
+    if (defaults == nil || failed)
+        return;
+    // Older versions didn't save it, but always replaced it when the app started
+    if (contents != nil && ![repository_lines(contents) isEqual:repository_lines(saved ?: defaults)]) {
+        // Someone changed it, so only switch to the new version of Alpine when upgrading
+        if (fs_ish_apk_version > 0 && fs_ish_apk_version < CURRENT_APK_VERSION) {
+            NSString *upgraded = [contents stringByReplacingOccurrencesOfString:alpine_version_path(fs_ish_apk_version)
+                                                                    withString:alpine_version_path(CURRENT_APK_VERSION)];
+            if (![upgraded isEqualToString:contents])
+                write_text(kRepositoriesPath, upgraded);
+        }
+        return;
+    }
+    if (![defaults isEqualToString:contents] && !write_text(kRepositoriesPath, defaults))
+        return;
+    if (![defaults isEqualToString:saved])
+        write_text(kSavedRepositoriesPath, defaults);
+}
+
+BOOL FsResetRepositories(void) {
+    NSString *defaults = default_repositories();
+    if (defaults == nil)
+        return NO;
+    BOOL failed;
+    NSString *contents = read_text(kRepositoriesPath, &failed);
+    if (contents != nil && ![repository_lines(contents) isEqual:repository_lines(defaults)])
+        write_text([kRepositoriesPath stringByAppendingString:@".old"], contents);
+    return write_text(kRepositoriesPath, defaults) && write_text(kSavedRepositoriesPath, defaults);
 }
 
 void FsUpdateRepositories(void) {

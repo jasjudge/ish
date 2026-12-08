@@ -91,7 +91,7 @@
         else
             [self printToTerminal:@"Done! You can use the programs now.\n"];
     } else if (code != 0) {
-        [self printToTerminal:@"Upgrade failed with exit status %d.\nPlease send a bug report.\n", code];
+        [self printToTerminal:@"Upgrade failed with exit status %d.\nIf you added repositories, one of them might be offline. Use Reset Repositories in the settings, then try again.\nIf that doesn't help, please send a bug report.\n", code];
     } else {
         lock(&pids_lock);
         current = pid_get_task(1); // pray

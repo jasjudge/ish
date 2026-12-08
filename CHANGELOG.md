@@ -7,6 +7,7 @@ Changes made in this fork by [jasjudge](https://github.com/jasjudge), compared t
 - The version is now 1.0.
 - On iPad with a hardware keyboard, the bar with the extra keys doesn't cover the last lines of the terminal when the app starts.
 - Renamed "Upgrade Repositories" in the settings to "Upgrade Alpine Linux".
+- Changes to `/etc/apk/repositories` are kept when the app starts. "Reset Repositories" in the settings goes back to the default.
 - Removed `/dev/location`, and the permission to use the location. This also means that reading it can't be used to keep the app running in the background anymore.
 - Added the licenses of everything in the app, and a privacy policy, to the settings. Added privacy manifests.
 - The app doesn't close itself anymore when starting from another filesystem or leaving recovery mode. It asks to be opened again instead.
