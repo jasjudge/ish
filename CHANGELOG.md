@@ -16,6 +16,8 @@ Changes made in this fork by [jasjudge](https://github.com/jasjudge), compared t
 - Added "Use Full Screen" to the Status Bar section of the Appearance settings on iPhone. It makes the terminal as wide as the screen, including the column that's next to the status bar on iPhone Duo. It's off by default.
 - Added the `la` command, which is short for `ls -a`. It's in `/bin`.
 - `sort`, `grep`, `cut`, `wc`, `gzip`, `gunzip`, `zcat`, `base64`, `md5sum`, `sha1sum`, `sha256sum`, and `sha512sum` are built into the app. This is only used in place of the versions from busybox, and only with options and files it can handle the same way. Set `ISH_BUILTINS=0` to turn it off. The test is in `tests/builtin`.
+- `ls` fits more names on the screen. Each column is only as wide as its longest name, instead of all of them being as wide as the longest name of all. The output is the same as before if it goes to a file or another program. The test is in `tests/builtin/ls.py`.
+- Output isn't lost anymore when a program in a pseudoterminal exits right after writing it, and writing more than 4 KB at once to a pseudoterminal doesn't get stuck.
 - Signals interrupt programs that are reading from or writing to a pipe. Stopping and continuing them works.
 
 ## 2026-12-07: Alpine 3.25

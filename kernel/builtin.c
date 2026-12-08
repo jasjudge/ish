@@ -1,4 +1,4 @@
-// See builtin.h. Anything that isn't certain to behave the same as in busybox (options,
+// See builtin.h. Except for the layout of ls, anything that isn't certain to behave the same as in busybox (options,
 // files that can't be opened, ...) has to be found out about before reading or writing
 // anything, so that it can be left to busybox. tests/builtin compares the two.
 #include "kernel/builtin.h"
@@ -20,6 +20,7 @@
 #include "kernel/signal.h"
 #include "fs/fd.h"
 #include "fs/path.h"
+#include "fs/tty.h"
 
 #define CHUNK (1 << 20)
 
@@ -1187,6 +1188,248 @@ static int gzip(struct builtin *b) {
     return status;
 }
 
+// ls, when it shows several columns on a terminal
+// This one is different from busybox on purpose. There, all columns are as wide as the
+// longest name. Here, each of them is only as wide as it needs to be.
+
+struct ls_entry {
+    struct ls_entry *next;
+    const char *name;
+    mode_t_ mode;
+    size_t width;
+};
+
+struct ls_list {
+    struct ls_entry *entries; // only used until it's sorted
+    struct ls_entry **sorted;
+    size_t count;
+};
+
+struct ls_options {
+    bool all, almost_all, classify, slashes, reverse, color;
+    size_t width;
+};
+
+static const char *get_env(struct builtin *b, const char *name) {
+    size_t length = strlen(name);
+    for (const char *e = b->envp; *e != '\0'; e += strlen(e) + 1)
+        if (strncmp(e, name, length) == 0 && e[length] == '=')
+            return e + length + 1;
+    return NULL;
+}
+
+static char ls_suffix(mode_t_ mode, struct ls_options *o) {
+    if (S_ISDIR(mode))
+        return o->classify || o->slashes ? '/' : '\0';
+    if (!o->classify)
+        return '\0';
+    if (S_ISLNK(mode))
+        return '@';
+    if (S_ISFIFO(mode))
+        return '|';
+    if (S_ISSOCK(mode))
+        return '=';
+    return S_ISREG(mode) && mode & 0111 ? '*' : '\0';
+}
+
+static const char *ls_color(mode_t_ mode) {
+    if (S_ISDIR(mode))
+        return "\033[1;34m";
+    if (S_ISLNK(mode))
+        return "\033[1;36m";
+    if (S_ISFIFO(mode))
+        return "\033[0;35m";
+    if (S_ISSOCK(mode) || S_ISCHR(mode))
+        return "\033[1;35m";
+    return mode & 0111 ? "\033[1;32m" : "\033[0;0m";
+}
+
+// Returns false if busybox has to do this
+static bool ls_add(struct builtin *b, struct ls_list *list, struct ls_options *o, const char *name, mode_t_ mode) {
+    // busybox knows how to show unusual characters
+    for (const char *c = name; *c != '\0'; c++)
+        if (*c < ' ' || *c > '~')
+            return false;
+    if (S_ISBLK(mode))
+        return false;
+    struct ls_entry *entry = alloc(b, sizeof(*entry));
+    entry->name = name;
+    entry->mode = mode;
+    entry->width = strlen(name) + (ls_suffix(mode, o) != '\0');
+    entry->next = list->entries;
+    list->entries = entry;
+    list->count++;
+    return true;
+}
+
+static int ls_compare(const void *x, const void *y) {
+    return strcmp((*(struct ls_entry *const *) x)->name, (*(struct ls_entry *const *) y)->name);
+}
+
+static void ls_sort(struct builtin *b, struct ls_list *list, struct ls_options *o) {
+    list->sorted = alloc(b, (list->count + 1) * sizeof(*list->sorted));
+    size_t i = 0;
+    for (struct ls_entry *entry = list->entries; entry != NULL; entry = entry->next)
+        list->sorted[i++] = entry;
+    qsort(list->sorted, list->count, sizeof(*list->sorted), ls_compare);
+    for (i = 0; o->reverse && i < list->count / 2; i++) {
+        struct ls_entry *tmp = list->sorted[i];
+        list->sorted[i] = list->sorted[list->count - 1 - i];
+        list->sorted[list->count - 1 - i] = tmp;
+    }
+}
+
+static bool ls_read_dir(struct builtin *b, struct ls_list *list, struct ls_options *o, const char *dir) {
+    struct fd *fd = generic_open(dir, O_RDONLY_ | O_DIRECTORY_, 0);
+    if (IS_ERR(fd))
+        return false;
+    bool ok = S_ISDIR(fd->type) && fd->ops->readdir != NULL;
+    while (ok) {
+        struct dir_entry entry;
+        int err = fd->ops->readdir(fd, &entry);
+        if (err <= 0) {
+            ok = err == 0;
+            break;
+        }
+        if (entry.name[0] == '.') {
+            bool special = strcmp(entry.name, ".") == 0 || strcmp(entry.name, "..") == 0;
+            if (!o->all && (special || !o->almost_all))
+                continue;
+        }
+        char path[MAX_PATH];
+        struct statbuf stat;
+        if ((size_t) snprintf(path, sizeof(path), "%s/%s", dir, entry.name) >= sizeof(path) ||
+                generic_statat(AT_PWD, path, &stat, false) < 0) {
+            ok = false;
+            break;
+        }
+        char *name = alloc(b, strlen(entry.name) + 1);
+        strcpy(name, entry.name);
+        ok = ls_add(b, list, o, name, stat.mode);
+    }
+    fd_close(fd);
+    return ok;
+}
+
+static void ls_print(struct builtin *b, struct ls_list *list, struct ls_options *o) {
+    if (list->count == 0)
+        return;
+    // Use as many columns as possible. Each takes at least 3 characters.
+    size_t columns = o->width / 3 + 1;
+    if (columns > list->count)
+        columns = list->count;
+    size_t rows;
+    for (;; columns--) {
+        rows = (list->count + columns - 1) / columns;
+        size_t total = 0;
+        for (size_t start = 0; start < list->count; start += rows) {
+            size_t widest = 0;
+            for (size_t i = start; i < start + rows && i < list->count; i++)
+                if (list->sorted[i]->width > widest)
+                    widest = list->sorted[i]->width;
+            total += widest + (start > 0 ? 2 : 0);
+        }
+        if (total < o->width || columns == 1)
+            break;
+    }
+    size_t *widths = alloc(b, columns * sizeof(*widths));
+    memset(widths, 0, columns * sizeof(*widths));
+    for (size_t i = 0; i < list->count; i++)
+        if (list->sorted[i]->width > widths[i / rows])
+            widths[i / rows] = list->sorted[i]->width;
+
+    for (size_t row = 0; row < rows; row++) {
+        for (size_t i = row; i < list->count; i += rows) {
+            struct ls_entry *entry = list->sorted[i];
+            if (o->color)
+                put_string(b, ls_color(entry->mode));
+            put_string(b, entry->name);
+            if (o->color)
+                put_string(b, "\033[m");
+            char suffix = ls_suffix(entry->mode, o);
+            if (suffix != '\0')
+                put_char(b, suffix);
+            if (i + rows < list->count)
+                for (size_t width = entry->width; width < widths[i / rows] + 2; width++)
+                    put_char(b, ' ');
+        }
+        put_char(b, '\n');
+    }
+}
+
+static int ls(struct builtin *b) {
+    struct ls_options o = {};
+    int first = 1;
+    for (; first < b->argc && b->argv[first][0] == '-'; first++) {
+        const char *option = b->argv[first] + 1;
+        if (*option == '\0')
+            return NOT_HANDLED;
+        for (; *option != '\0'; option++) {
+            if (*option == 'a') o.all = true;
+            else if (*option == 'A') o.almost_all = true;
+            else if (*option == 'F') o.classify = true;
+            else if (*option == 'p') o.slashes = true;
+            else if (*option == 'r') o.reverse = true;
+            else return NOT_HANDLED;
+        }
+    }
+    if ((o.all && o.almost_all) || (o.classify && o.slashes))
+        return NOT_HANDLED;
+
+    // Only if this is a terminal
+    struct fd *out = f_get(1);
+    struct winsize_ winsize = {};
+    if (out->ops->ioctl_size == NULL || out->ops->ioctl == NULL ||
+            out->ops->ioctl_size(TIOCGWINSZ_) != sizeof(winsize) ||
+            out->ops->ioctl(out, TIOCGWINSZ_, &winsize) < 0)
+        return NOT_HANDLED;
+    o.width = winsize.col;
+    if (o.width < 10 || get_env(b, "COLUMNS") != NULL)
+        return NOT_HANDLED;
+    const char *term = get_env(b, "TERM");
+    o.color = term == NULL || strcmp(term, "dumb") != 0;
+
+    // Find out everything before showing anything
+    struct ls_list files = {}, dirs = {};
+    static char *const here[] = {"."};
+    char *const *paths = first < b->argc ? &b->argv[first] : here;
+    int path_count = first < b->argc ? b->argc - first : 1;
+    for (int i = 0; i < path_count; i++) {
+        struct statbuf stat, target;
+        if (paths[i][0] == '-' || paths[i][0] == '\0' || generic_statat(AT_PWD, paths[i], &stat, false) < 0)
+            return NOT_HANDLED;
+        bool is_dir = S_ISDIR(stat.mode);
+        if (S_ISLNK(stat.mode)) {
+            if (o.classify || o.slashes || generic_statat(AT_PWD, paths[i], &target, true) < 0)
+                return NOT_HANDLED;
+            is_dir = S_ISDIR(target.mode);
+        }
+        if (!ls_add(b, is_dir ? &dirs : &files, &o, paths[i], stat.mode))
+            return NOT_HANDLED;
+    }
+    ls_sort(b, &files, &o);
+    ls_sort(b, &dirs, &o);
+    struct ls_list *contents = alloc(b, (dirs.count + 1) * sizeof(*contents));
+    for (size_t i = 0; i < dirs.count; i++) {
+        contents[i] = (struct ls_list) {};
+        if (!ls_read_dir(b, &contents[i], &o, dirs.sorted[i]->name))
+            return NOT_HANDLED;
+        ls_sort(b, &contents[i], &o);
+    }
+
+    ls_print(b, &files, &o);
+    for (size_t i = 0; i < dirs.count; i++) {
+        if (path_count > 1) {
+            if (i > 0 || files.count > 0)
+                put_char(b, '\n');
+            put_string(b, dirs.sorted[i]->name);
+            put_string(b, ":\n");
+        }
+        ls_print(b, &contents[i], &o);
+    }
+    return 0;
+}
+
 static const struct {
     const char *name;
     int (*run)(struct builtin *b);
@@ -1198,6 +1441,7 @@ static const struct {
     {"grep", grep},
     {"gunzip", gzip},
     {"gzip", gzip},
+    {"ls", ls},
     {"md5sum", checksum},
     {"sha1sum", checksum},
     {"sha256sum", checksum},

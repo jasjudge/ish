@@ -353,6 +353,8 @@ no_special:
                 err = _EAGAIN;
                 if (!blocking)
                     break;
+                // Nobody has been told about what's in the buffer yet
+                tty_input_wakeup(tty);
                 err = wait_for(&tty->consumed, &tty->lock, NULL);
                 if (err < 0)
                     break;
@@ -444,7 +446,9 @@ static ssize_t tty_read(struct fd *fd, void *buf, size_t bufsize) {
     struct tty *tty = fd->tty;
     lock(&pids_lock);
     lock(&tty->lock);
-    if (tty->hung_up || pty_is_half_closed_master(tty)) {
+    // After the slave is closed, what was written to it before can still be read
+    bool has_output = tty->driver == &pty_master && tty->bufsize > 0;
+    if (!has_output && (tty->hung_up || pty_is_half_closed_master(tty))) {
         unlock(&pids_lock);
         goto error;
     }
