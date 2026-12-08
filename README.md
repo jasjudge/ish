@@ -1,77 +1,132 @@
-# [iSH](https://ish.app)
-
-> [!IMPORTANT]
-> **This is Shellix, a modified version of [iSH](https://github.com/ish-app/ish)**, changed by [jasjudge](https://github.com/jasjudge) since December 2026 to support iPhone Duo and run programs faster. See [CHANGELOG.md](CHANGELOG.md) for what's different. It isn't affiliated with or endorsed by the iSH developers. It's available under the same license as iSH (see [LICENSE.md](LICENSE.md) and [LICENSE.IOS](LICENSE.IOS)).
->
-> The links below, including the App Store and TestFlight, are for the original iSH.
-
-[![Build Status](https://github.com/ish-app/ish/actions/workflows/ci.yml/badge.svg)](https://github.com/ish-app/ish/actions)
-[![goto counter](https://img.shields.io/github/search/ish-app/ish/goto.svg)](https://github.com/ish-app/ish/search?q=goto)
-[![fuck counter](https://img.shields.io/github/search/ish-app/ish/fuck.svg)](https://github.com/ish-app/ish/search?q=fuck)
-[![shit counter](https://img.shields.io/github/search/ish-app/ish/shit.svg)](https://github.com/ish-app/ish/search?q=shit)
-
 <p align="center">
-<a href="https://ish.app">
-<img src="https://ish.app/assets/github-readme.png">
-</a>
+<picture>
+<source media="(prefers-color-scheme: dark)" srcset="app/Icons/midnight.png">
+<img src="app/Icons/paper.png" width="128" alt="Shellix icon">
+</picture>
 </p>
 
-A project to get a Linux shell running on iOS, using usermode x86 emulation and syscall translation.
+# Shellix
 
-For the current status of the project, check the issues tab, and the commit logs.
+A Linux terminal that runs on your iPhone or iPad. There's no server and no remote connection: programs run on the device, in a real [Alpine Linux](https://alpinelinux.org) system with its package manager.
 
-- [App Store page](https://apps.apple.com/us/app/ish-shell/id1436902243)
-- [TestFlight beta](https://testflight.apple.com/join/97i7KM8O)
-- [Discord server](https://discord.gg/HFAXj44)
-- [Wiki with help and tutorials](https://github.com/ish-app/ish/wiki)
-- [README中文](https://github.com/ish-app/ish/blob/master/README_ZH.md) (如若未能保持最新，请提交PR以更新)
+It isn't on the App Store. For now, the way to get it is to [build it yourself](#building-the-app).
 
-# Hacking
+## What it can do
 
-> [!NOTE]  
-> iSH is still under active development but not currently not taking external contributions. [Issues](https://github.com/ish-app/ish/issues) and [discussions](https://github.com/ish-app/ish/discussions) will still remain open (as well as other channels for feedback, such as our Discord server), but for the time being pull requests will not be accepted as we focus on core project priorities. Forks are welcome as always, provided they comply with the terms of iSH's [license](https://github.com/ish-app/ish/blob/master/LICENSE.md).
+- **Runs 64-bit ARM Linux programs.** The default system is Alpine 3.25. Python, Node.js, Go, GCC, Git, ffmpeg, and OpenSSH all work, and many more can be installed with `apk add`.
+- **Uses the hardware.** Programs can use all of the device's cores, and the app asks iOS for a higher memory limit.
+- **Speeds up common programs** with code that's compiled ahead of time, and commands like `sort`, `grep`, and `gzip` that are built into the app.
+- **Encodes video in hardware** with the `hwencode` command.
+- **Supports iPhone Duo.** The layout adapts when it's folded, unfolded, or propped up like a laptop, with the extra keys in the fold.
+- **Remembers SSH keys** until the app is closed, if OpenSSH is installed.
 
-This project has a git submodule, make sure to clone with `--recurse-submodules` or run `git submodule update --init` after cloning.
+iOS doesn't let apps run code that they create themselves, so programs are slower than on a computer with the same processor. Programs that generate code while they're running, like Node.js, are affected the most.
 
-You'll need these things to build the project:
+## Getting started
 
- - Python 3
-   + Meson (`pip3 install meson`)
- - Ninja
- - Clang and LLD (on mac, `brew install llvm`, on linux, `sudo apt install clang lld` or `sudo pacman -S clang lld` or whatever)
- - sqlite3 (this is so common it may already be installed on linux and is definitely already installed on mac. if not, do something like `sudo apt install libsqlite3-dev`)
- - libarchive (`brew install libarchive`, `sudo port install libarchive`, `sudo apt install libarchive-dev`) TODO: bundle this dependency
+Packages are installed with `apk`:
 
-## Build for iOS
+```
+apk update
+apk add python3 git
+```
 
-Open the project in Xcode, open iSH.xcconfig, and change `ROOT_BUNDLE_IDENTIFIER` to something unique. You'll also need to update the development team ID in the project (not target!) build settings. Then click Run. There are scripts that should do everything else automatically. If you run into any problems, open an issue and I'll try to help.
+**Settings → Filesystems** has two shortcuts:
 
-## Build command line tool for testing
+- **Install Recommended Programs** installs or updates ffmpeg, Python, pip, nano, and OpenSSH.
+- **Reset Filesystem** deletes *everything* in all filesystems and starts over with a new one.
 
-To set up your environment, cd to the project and run `meson build` to create a build directory in `build`. Then cd to the build directory and run `ninja`.
+Some commands are specific to Shellix:
 
-To set up a self-contained Alpine linux filesystem, download the Alpine minirootfs tarball for i386 from the [Alpine website](https://alpinelinux.org/downloads/) and run `./tools/fakefsify`, with the minirootfs tarball as the first argument and the name of the output directory as the second argument. Then you can run things inside the Alpine filesystem with `./ish -f alpine /bin/sh`, assuming the output directory is called `alpine`. If `tools/fakefsify` doesn't exist for you in your build directory, that might be because it couldn't find libarchive on your system (see above for ways to install it.)
+| Command | What it does |
+|---|---|
+| `la` | Short for `ls -a` |
+| `hwencode input.mp4 output.mp4` | Converts a video with the hardware encoder. Needs ffmpeg. Run it without arguments to see the options. |
 
-You can replace `ish` with `tools/ptraceomatic` to run the program in a real process and single step and compare the registers at each step. I use it for debugging. Requires 64-bit Linux 4.11 or later.
+To move the cursor, hold the space bar and drag in any direction. You can get to your files from the Files app.
 
-## Logging
+## How it's different from iSH
 
-iSH has several logging channels which can be enabled at build time. By default, all of them are disabled. To enable them:
+| | iSH | Shellix |
+|---|---|---|
+| Programs | 32-bit x86 | 64-bit ARM |
+| Running programs | Interpreter | Interpreter, plus precompiled code for common programs |
+| Default system | Alpine for x86, with packages from iSH's servers | Alpine 3.25 for ARM64, with packages from Alpine's servers |
 
-- In Xcode: Set the `ISH_LOG` setting in iSH.xcconfig to a space-separated list of log channels.
-- With Meson (command line tool for testing): Run `meson configure -Dlog="<space-separated list of log channels>"`.
+The ARM64 engine is based on [OpenMinis/ish-arm64](https://github.com/OpenMinis/ish-arm64), which is also a fork of iSH. Many instructions and system calls have been fixed since then.
 
-Available channels:
+Filesystems from iSH, or from versions of this fork that ran x86 programs, don't work in Shellix. **If there's one in the app, it gets deleted when the app starts.** The last x86 version is in the [`x86`](https://github.com/jasjudge/shellix/tree/x86) branch.
 
-- `strace`: The most useful channel, logs the parameters and return value of almost every system call.
-- `instr`: Logs every instruction executed by the emulator. This slows things down a lot.
-- `verbose`: Debug logs that don't fit into another category.
-- Grep for `DEFAULT_CHANNEL` to see if more log channels have been added since this list was updated.
+## How it works
 
-# A note on the interpreter
+- **The interpreter** (`asbestos`) turns each block of a program's code into a list of pointers to small pieces of assembly called gadgets. Each gadget does its work and jumps to the next one. The idea, and the original x86 version, are from iSH.
+- **Precompiled code** (`app/precompiled.tar.xz`) is made on a Mac by running common programs with a JIT compiler and saving the code for the parts that run the most. It becomes part of the app, so nothing has to be compiled on the device. Programs or versions that it doesn't cover use the interpreter.
+- **The kernel** (`kernel` and `fs`) implements Linux system calls on top of iOS.
+- **Built-in commands** (`kernel/builtin.c`) take over for the versions in busybox, but only when they can do the same thing. Run `export ISH_BUILTINS=0` to turn them off.
 
-Possibly the most interesting thing I wrote as part of iSH is the interpreter. It's not quite a JIT since it doesn't target machine code. Instead it generates an array of pointers to functions called gadgets, and each gadget ends with a tailcall to the next function; like the threaded code technique used by some Forth interpreters. The result is a speedup of roughly 3-5x compared to emulation using a simpler switch dispatch.
+## Building the app
 
-Unfortunately, I made the decision to write nearly all of the gadgets in assembly language. This was probably a good decision with regards to performance (though I'll never know for sure), but a horrible decision with regards to readability, maintainability, and my sanity. The amount of bullshit I've had to put up with from the compiler/assembler/linker is insane. It's like there's a demon in there that makes sure my code is sufficiently deformed, and if not, makes up stupid reasons why it shouldn't compile. In order to stay sane while writing this code, I've had to ignore best practices in code structure and naming. You'll find macros and variables with such descriptive names as `ss` and `s` and `a`. Assembler macros nested beyond belief. And to top it off, there are almost no comments.
+You need a Mac with Xcode, and:
 
-So a warning: Long-term exposure to this code may cause loss of sanity, nightmares about GAS macros and linker errors, or any number of other debilitating side effects. This code is known to the State of California to cause cancer, birth defects, and reproductive harm.
+- Python 3
+- [Meson](https://mesonbuild.com) and Ninja (`brew install meson ninja`)
+- Clang and LLD (`brew install llvm lld`)
+- libarchive (`brew install libarchive`), for the command line tools
+
+Use the iOS 27.1 SDK or later to get everything that's specific to iPhone Duo.
+
+1. Clone the repository with its submodules:
+   ```
+   git clone --recurse-submodules https://github.com/jasjudge/shellix.git
+   ```
+2. In `app/iSH.xcconfig`, change `ROOT_BUNDLE_IDENTIFIER` to something unique, and set `DEVELOPMENT_TEAM` to your team ID.
+3. Open `iSH.xcodeproj`, choose the iSH scheme and your device, and click Run.
+
+If Xcode complains about app groups, register `group.<your bundle identifier>` in your Apple developer account, and add it to the identifiers of both the app and its `FileProvider` extension.
+
+### GPLv3 programs
+
+Some of the precompiled code is made from programs that are licensed under the GPLv3, like Bash and GCC. The GPLv3 conflicts with the terms of the App Store, so this code is left out by default. Those programs still work, but some of them are slower. To include it in a build for yourself, set `ISH_PRECOMPILED_GPL3` to `YES` in `app/iSH.xcconfig`.
+
+## Building the command line version
+
+This runs the same engine on a Mac, which is useful for testing. It has only been tested on Apple silicon.
+
+```
+meson setup build
+ninja -C build
+build/tools/fakefsify deps/rootfs/alpine-minirootfs-3.25.0-aarch64.tar.gz alpine
+build/ish -f alpine /bin/sh
+```
+
+Use `meson setup build -Djit=true` for a version that compiles code while it's running. That's a lot faster, but it doesn't work on iOS.
+
+### Tests
+
+- [`tests/insn`](tests/insn/README.md) compares instructions with the Mac's processor.
+- `tests/builtin` compares the built-in commands with the ones in busybox. Run these scripts inside Shellix.
+- [`tests/regress`](tests/regress/README.md) has tests from the ARM64 engine.
+
+### Updating the precompiled code
+
+`tools/precompile/precompile.py` makes the precompiled code, and `tools/precompile/train.sh` has the programs it's made from. This has to be done again after some changes to the engine. The comments at the top of `precompile.py` explain how.
+
+### Logging
+
+To log what programs are doing, set `ISH_LOG` in `app/iSH.xcconfig`, or run `meson configure -Dlog="<channels>"` in the build directory. The channels are separated by spaces:
+
+- `strace`: the parameters and results of almost every system call
+- `instr`: every instruction, which is very slow
+- `verbose`: everything else
+
+## Security
+
+Shellix isn't a security boundary between the programs in it. It relies on iOS to keep the app separate from everything else on the device, so don't use it to isolate programs that you don't trust from your files in Shellix.
+
+## Credits
+
+Shellix is based on [iSH](https://github.com/ish-app/ish) by Theodore Dubois and contributors, and has been modified by [jasjudge](https://github.com/jasjudge) since December 2026. The ARM64 engine is based on [OpenMinis/ish-arm64](https://github.com/OpenMinis/ish-arm64). See [CREDITS.md](CREDITS.md) for details, and [CHANGELOG.md](CHANGELOG.md) for the changes.
+
+## License
+
+Shellix is licensed under the GPLv3, with the same additional terms for the App Store as iSH. See [LICENSE.md](LICENSE.md) and [LICENSE.IOS](LICENSE.IOS). Alpine Linux and the programs in it have their own licenses.
