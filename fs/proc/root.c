@@ -1,7 +1,10 @@
 #include <sys/stat.h>
 #include <inttypes.h>
 #include <string.h>
+#include <stdlib.h>
+#include <unistd.h>
 #include "kernel/calls.h"
+#include "kernel/mm.h"
 #include "fs/proc.h"
 #include "platform/platform.h"
 
@@ -12,13 +15,26 @@ static int proc_show_version(struct proc_entry *UNUSED(entry), struct proc_data 
     return 0;
 }
 
+static unsigned cpu_count(void) {
+    const char *fake = getenv("ISH_FAKE_NCPU");
+    if (fake != NULL && atoi(fake) > 0)
+        return atoi(fake);
+    return sysconf(_SC_NPROCESSORS_ONLN);
+}
+
 static int proc_show_stat(struct proc_entry *UNUSED(entry), struct proc_data *buf) {
     struct cpu_usage usage = get_cpu_usage();
-    proc_printf(buf, "cpu  %"PRIu64" %"PRIu64" %"PRIu64" %"PRIu64"\n", usage.user_ticks, usage.nice_ticks, usage.system_ticks, usage.idle_ticks);
+    proc_printf(buf, "cpu  %"PRIu64" %"PRIu64" %"PRIu64" %"PRIu64" 0 0 0 0 0 0\n", usage.user_ticks, usage.nice_ticks, usage.system_ticks, usage.idle_ticks);
+    // Programs count these lines to find out how many cores there are. How busy each of
+    // them is isn't known, so pretend they all do the same amount of work.
+    unsigned cpus = cpu_count();
+    for (unsigned i = 0; i < cpus; i++)
+        proc_printf(buf, "cpu%u %"PRIu64" %"PRIu64" %"PRIu64" %"PRIu64" 0 0 0 0 0 0\n", i,
+                usage.user_ticks / cpus, usage.nice_ticks / cpus, usage.system_ticks / cpus, usage.idle_ticks / cpus);
 
     // calculate btime (boot time in seconds since epoch) by subtracting uptime from current time
     struct uptime_info uptime = get_uptime();
-    struct timespec uptime_ts = {.tv_sec = uptime.uptime_ticks / 100, .tv_nsec = uptime.uptime_ticks % 100};
+    struct timespec uptime_ts = {.tv_sec = uptime.uptime_ticks}; // it's really in seconds
     struct timespec boot_time = timespec_subtract(timespec_now(CLOCK_REALTIME), uptime_ts);
     proc_printf(buf, "btime %ld\n", boot_time.tv_sec);
 
@@ -26,8 +42,7 @@ static int proc_show_stat(struct proc_entry *UNUSED(entry), struct proc_data *bu
 }
 
 static int proc_show_cpuinfo(struct proc_entry *UNUSED(entry), struct proc_data *buf) {
-    unsigned cpus = sysconf(_SC_NPROCESSORS_ONLN);
-    { const char *e = getenv("ISH_FAKE_NCPU"); if (e) { int n = atoi(e); if (n > 0) cpus = n; } }
+    unsigned cpus = cpu_count();
     for (unsigned i = 0; i < cpus; i++) {
         proc_printf(buf, "processor\t: %u\n", i);
 #ifdef GUEST_ARM64
@@ -50,24 +65,21 @@ static int proc_show_cpuinfo(struct proc_entry *UNUSED(entry), struct proc_data 
 }
 
 static void show_kb(struct proc_data *buf, const char *name, uint64_t value) {
-    proc_printf(buf, "%s%8"PRIu64" kB\n", name, value / 1000);
+    proc_printf(buf, "%s%8"PRIu64" kB\n", name, value / 1024);
 }
 
 static int proc_show_meminfo(struct proc_entry *UNUSED(entry), struct proc_data *buf) {
     struct mem_usage usage = get_mem_usage();
-#if defined(GUEST_ARM64)
-    // Cap reported memory to match sys_sysinfo limit.
-    // Reporting full host RAM (e.g. 24GB) causes V8 to set heap_size_limit=4GB
-    // which exhausts the emulator's limited address space.
-    #define MEMINFO_MAX_RAM (4ULL * 1024 * 1024 * 1024)
-    if (usage.total > MEMINFO_MAX_RAM)
-        usage.total = MEMINFO_MAX_RAM;
-    if (usage.free > MEMINFO_MAX_RAM)
-        usage.free = MEMINFO_MAX_RAM;
-#endif
+    uint64_t limit, available = usage.free + usage.inactive;
+    // What matters on iOS isn't how much memory there is, but how much the app can use
+    if (ish_get_memory_status(&limit, &available)) {
+        usage.total = limit;
+        usage.free = available;
+    }
     show_kb(buf, "MemTotal:       ", usage.total);
     show_kb(buf, "MemFree:        ", usage.free);
-    show_kb(buf, "MemShared:      ", usage.free);
+    show_kb(buf, "MemAvailable:   ", available);
+    show_kb(buf, "MemShared:      ", 0);
     // a bunch of crap busybox top needs to see or else it gets stack garbage
     show_kb(buf, "Shmem:          ", 0);
     show_kb(buf, "Buffers:        ", 0);
@@ -85,7 +97,7 @@ static int proc_show_meminfo(struct proc_entry *UNUSED(entry), struct proc_data 
 static int proc_show_uptime(struct proc_entry *UNUSED(entry), struct proc_data *buf) {
     struct uptime_info uptime_info = get_uptime();
     unsigned long uptime = uptime_info.uptime_ticks;
-    proc_printf(buf, "%lu.%lu %lu.%lu\n", uptime / 100, uptime % 100, uptime / 100, uptime % 100);
+    proc_printf(buf, "%lu.00 %lu.00\n", uptime, uptime);
     return 0;
 }
 

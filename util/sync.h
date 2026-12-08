@@ -158,6 +158,8 @@ typedef struct {
     const char *file;
     int line;
     int pid;
+    // how many threads are in write_wrlock, see read_wrlock_after_writers
+    atomic_int waiting_writers;
 } wrlock_t;
 static inline void wrlock_init(wrlock_t *lock) {
     pthread_rwlockattr_t *pattr = NULL;
@@ -170,6 +172,7 @@ static inline void wrlock_init(wrlock_t *lock) {
     if (pthread_rwlock_init(&lock->l, pattr)) __builtin_trap();
     lock->val = lock->line = lock->pid = 0;
     lock->file = NULL;
+    lock->waiting_writers = 0;
 }
 
 extern int current_pid(void);
@@ -185,6 +188,25 @@ static inline void read_wrunlock(wrlock_t *lock) {
     assert(lock->val > 0);
     lock->val--;
     if (pthread_rwlock_unlock(&lock->l) != 0) __builtin_trap();
+}
+static inline void wrlock_pause(int tries) {
+    if (tries < 200) {
+#if defined(__aarch64__)
+        __asm__ volatile("isb"); // a short wait that doesn't involve the scheduler
+#endif
+    } else {
+        struct timespec ts = {0, tries < 400 ? 1000 : 20000};
+        nanosleep(&ts, NULL);
+    }
+}
+// Like read_wrlock, but lets threads that are waiting in write_wrlock go first. Since those
+// only try again every now and then, they might never get their turn if there are enough
+// readers. Only use this if the thread isn't holding any locks. It doesn't wait forever, so
+// if a writer needs something from this thread to make progress, that still works.
+static inline void read_wrlock_after_writers(wrlock_t *lock) {
+    for (int tries = 0; tries < 500 && atomic_load_explicit(&lock->waiting_writers, memory_order_relaxed) > 0; tries++)
+        wrlock_pause(tries);
+    read_wrlock(lock);
 }
 static inline void __write_wrlock(wrlock_t *lock, const char *file, int line) {
     // Acquire the write lock without letting a *waiting* writer freeze out
@@ -218,11 +240,11 @@ static inline void __write_wrlock(wrlock_t *lock, const char *file, int line) {
     // yields the CPU each iteration (it is not a busy-spin), and readers keep
     // making progress and releasing until the writer wins a trylock. This keeps
     // forward progress for readers guaranteed and the writer non-blocking.
-    struct timespec _ts = {0, 1000}; // 1us initial backoff, grows to a steady sleep
-    while (pthread_rwlock_trywrlock(&lock->l) != 0) {
-        nanosleep(&_ts, NULL);
-        if (_ts.tv_nsec < 100000) // ramp up to a 100us steady sleep (yields CPU)
-            _ts.tv_nsec *= 2;
+    if (pthread_rwlock_trywrlock(&lock->l) != 0) {
+        atomic_fetch_add(&lock->waiting_writers, 1);
+        for (int tries = 0; pthread_rwlock_trywrlock(&lock->l) != 0; tries++)
+            wrlock_pause(tries);
+        atomic_fetch_sub(&lock->waiting_writers, 1);
     }
     assert(lock->val == 0);
     lock->val = -1;

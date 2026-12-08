@@ -126,58 +126,6 @@ static inline int xX_main_Xx(int argc, char *const argv[], const char *envp) {
     size_t exec_argc = 0;
     if (argv[optind] == NULL)
 	    return _ENOENT;
-#ifdef GUEST_ARM64
-    // Inject V8 flags for node to work around scope corruption in emulation.
-    // --jitless: disable JIT (avoids V8 code gen incompatible with our JIT)
-    // --predictable: disable concurrent GC/compilation (avoids race conditions)
-    // --no-lazy: eager compilation (avoids Zone reuse patterns that corrupt scopes)
-    // --single-generation: skip young gen (reduces GC-triggered Zone resets)
-    // This is needed here because the initial do_execve bypasses sys_execve.
-    {
-        const char *base = strrchr(argv[optind], '/');
-        base = base ? base + 1 : argv[optind];
-        if (strcmp(base, "node") == 0) {
-            // Copy argv[0] first
-            strcpy(&argv_copy[p], argv[optind]);
-            p += strlen(argv[optind]) + 1;
-            exec_argc++;
-            // Inject V8 flags to work around scope corruption
-            static const char *v8_flags[] = {
-                "--jitless",
-                "--no-lazy",
-                "--no-expose-wasm",
-                "--max-old-space-size=512",
-                // Force single-threaded V8: in jitless mode worker threads
-                // have no JIT to do, but V8 still creates them and they
-                // block on futex/epoll waiting for the slow main thread.
-                // Cuts `node -e 0` from 2.3s → 0.65s on iSH ARM64.
-                // Validated 2026-05-05 via syscall profile.
-                "--no-concurrent-marking",
-                "--no-concurrent-recompilation",
-                "--no-lazy-compile-dispatcher",
-                // --predictable forces V8 into deterministic single-threaded
-                // mode: disables concurrent GC, parallel scavenger, and
-                // background compilation. Empirically yields the biggest
-                // single speedup on iSH ARM64 (reduces wall time another
-                // 30-40% on top of the no-concurrent-* flags above).
-                "--predictable",
-            };
-            for (int fi = 0; fi < (int)(sizeof(v8_flags)/sizeof(v8_flags[0])); fi++) {
-                strcpy(&argv_copy[p], v8_flags[fi]);
-                p += strlen(v8_flags[fi]) + 1;
-                exec_argc++;
-            }
-            // Copy remaining args (skip argv[optind])
-            for (i = optind + 1; i < argc; i++) {
-                strcpy(&argv_copy[p], argv[i]);
-                p += strlen(argv[i]) + 1;
-                exec_argc++;
-            }
-            argv_copy[p] = '\0';
-            goto do_exec;
-        }
-    }
-#endif
     while (i < argc) {
         strcpy(&argv_copy[p], argv[i]);
         p += strlen(argv[i]) + 1;
@@ -185,75 +133,7 @@ static inline int xX_main_Xx(int argc, char *const argv[], const char *envp) {
         i++;
     }
     argv_copy[p] = '\0';
-#ifdef GUEST_ARM64
-do_exec:
-    // Inject environment variables for the initial exec.
-    // sys_execve has its own injection, but the initial do_execve bypasses it.
-    {
-        static char envp_buf[4096];
-        size_t ep = 0;
-        if (envp != NULL) {
-            const char *e = envp;
-            while (*e) {
-                size_t len = strlen(e) + 1;
-                if (ep + len < sizeof(envp_buf) - 256) {
-                    memcpy(&envp_buf[ep], e, len);
-                    ep += len;
-                }
-                e += len;
-            }
-        }
-        // Inject env vars that sys_execve would normally add.
-        // These are injected only if not already present.
-        static const char *inject_vars[] = {
-            "GODEBUG=asyncpreemptoff=1",  // Disable Go async preemption
-            "GOMAXPROCS=2",               // Limit Go thread count
-            "NO_COLOR=1",                 // Disable color output
-            "PYTHONMALLOC=malloc",        // Bypass pymalloc arenas
-            "PYTHONDONTWRITEBYTECODE=1",  // Skip .pyc generation
-            // Reduce libuv worker pool from 4→1: short scripts never use them
-            // but pay the futex sync cost. Saves ~1s on `node -e 0`.
-            "UV_THREADPOOL_SIZE=1",
-        };
-        for (size_t vi = 0; vi < sizeof(inject_vars)/sizeof(inject_vars[0]); vi++) {
-            // Check if already present (search by prefix up to '=')
-            const char *eq = strchr(inject_vars[vi], '=');
-            size_t prefix_len = eq ? (size_t)(eq - inject_vars[vi] + 1) : strlen(inject_vars[vi]);
-            int found = 0;
-            const char *scan = envp_buf;
-            const char *scan_end = envp_buf + ep;
-            while (scan < scan_end && *scan) {
-                if (strncmp(scan, inject_vars[vi], prefix_len) == 0) {
-                    found = 1;
-                    break;
-                }
-                scan += strlen(scan) + 1;
-            }
-            if (!found) {
-                size_t vlen = strlen(inject_vars[vi]) + 1;
-                if (ep + vlen < sizeof(envp_buf) - 64) {
-                    memcpy(&envp_buf[ep], inject_vars[vi], vlen);
-                    ep += vlen;
-                }
-            }
-        }
-        // Node-specific: LD_PRELOAD for zero_free.so
-        const char *base2 = strrchr(argv[optind], '/');
-        base2 = base2 ? base2 + 1 : argv[optind];
-        if (strcmp(base2, "node") == 0) {
-            static const char *ld_preload = "LD_PRELOAD=/lib/zero_free.so";
-            size_t plen = strlen(ld_preload) + 1;
-            if (ep + plen < sizeof(envp_buf) - 2) {
-                memcpy(&envp_buf[ep], ld_preload, plen);
-                ep += plen;
-            }
-        }
-        envp_buf[ep] = '\0';
-        err = do_execve(argv[optind], exec_argc, argv_copy, envp_buf);
-    }
-#else
     err = do_execve(argv[optind], exec_argc, argv_copy, envp == NULL ? "\0" : envp);
-#endif
     if (err < 0)
         return err;
     tty_drivers[TTY_CONSOLE_MAJOR] = &real_tty_driver;

@@ -666,11 +666,6 @@ static int shebang_exec(struct fd *fd, const char *file, struct exec_args argv, 
 int __do_execve(const char *file, struct exec_args argv, struct exec_args envp) {
     ISH_SIGNPOST_SCOPE_BEGIN(exec, "execve", _exec_spid);
     ISH_SIGNPOST_EVENT(exec, "execve_path", "path=%{public}s", file);
-    // New program starts fresh — clear V8 abort-in-progress flag so the
-    // fresh process's stderr isn't permanently muted from a prior abort.
-    if (current && current->group)
-        current->group->v8_aborting = false;
-
     struct fd *fd = generic_open(file, O_RDONLY, 0);
     if (IS_ERR(fd))
         return PTR_ERR(fd);
@@ -877,55 +872,6 @@ dword_t sys_execve(addr_t filename_addr, addr_t argv_addr, addr_t envp_addr) {
     }
 
 #if defined(GUEST_ARM64)
-    // Force-inject environment variables into every execve'd process.
-    // mode=0: inject only if not present, mode=1: replace existing value
-    static const struct { const char *kv; size_t prefix_len; int mode; } inject_envs[] = {
-        { "PYTHONMALLOC=malloc", 13, 1 },      // FORCE bypass pymalloc arenas (mode=1: always replace)
-        { "NO_COLOR=1", 9, 0 },                // Disable color output
-        { "PIP_PROGRESS_BAR=off", 17, 0 },     // Disable pip progress bar
-        { "PYTHONDONTWRITEBYTECODE=1", 25, 0 }, // Skip .pyc generation to reduce allocs
-        // Go async preemption sends SIGURG and reads/modifies mcontext at a
-        // fixed offset. Our JIT delivers signals at gadget boundaries, not at
-        // the exact interrupted instruction, so the PC in the signal frame is
-        // imprecise. cpu_poke reduces latency but can't fix PC precision.
-        // Cooperative preemption (function-call checkpoints) works correctly.
-        { "GODEBUG=asyncpreemptoff=1", 8, 0 }, // Disable Go async preemption
-        // Limit Go threads to reduce TLB stale-pointer crashes from concurrent
-        // page table modifications. GOMAXPROCS=2 is sufficient for most Go CLI
-        // tools and eliminates nearly all multi-thread race conditions.
-        { "GOMAXPROCS=2", 11, 0 },             // Limit Go thread count
-        // libuv's default worker pool is 4 threads. On iSH jitless node,
-        // short scripts never use them but pay the futex sync cost. Setting
-        // to 1 saves ~1s on `node -e 0`. Apps that genuinely need more
-        // worker threads can override via the user environment (mode=0).
-        { "UV_THREADPOOL_SIZE=1", 19, 0 },
-    };
-    for (size_t vi = 0; vi < sizeof(inject_envs)/sizeof(inject_envs[0]); vi++) {
-        char *e = envp;
-        char *found_at = NULL;
-        while (*e != '\0') {
-            if (strncmp(e, inject_envs[vi].kv, inject_envs[vi].prefix_len) == 0)
-                found_at = e;
-            e += strlen(e) + 1;
-        }
-        size_t total_used = (e - envp) + 1; // includes final \0
-        if (found_at != NULL && inject_envs[vi].mode == 1) {
-            // Replace: remove old value, then append new one
-            size_t old_len = strlen(found_at) + 1;
-            size_t tail = total_used - (found_at - envp) - old_len;
-            memmove(found_at, found_at + old_len, tail);
-            total_used -= old_len;
-            found_at = NULL; // treat as not found so it gets appended
-        }
-        if (found_at == NULL) {
-            size_t inject_len = strlen(inject_envs[vi].kv) + 1;
-            if (total_used + inject_len + 1 <= ARGV_MAX) {
-                memcpy(envp + total_used - 1, inject_envs[vi].kv, inject_len);
-                envp[total_used - 1 + inject_len] = '\0';
-            }
-        }
-    }
-
     // Inject V8 flags for Node.js: the default set, or the jitless set as an explicit fallback
     // (both below). The notes that follow are about the jitless set, which was added
     // to work around scope corruption in emulation.
@@ -947,7 +893,6 @@ dword_t sys_execve(addr_t filename_addr, addr_t argv_addr, addr_t envp_addr) {
             static const char *inject_args_jitless[] = {
                 "--jitless",
                 "--no-lazy",
-                "--max-old-space-size=512",
                 // Force single-threaded V8: in jitless mode the worker pool
                 // has no JIT to do, but V8 still creates the threads and
                 // they spend ~3s/startup blocked on futex/epoll waiting for
@@ -983,7 +928,6 @@ dword_t sys_execve(addr_t filename_addr, addr_t argv_addr, addr_t envp_addr) {
                 "--no-maglev",
                 "--no-opt",
                 "--regexp-interpret-all",
-                "--max-old-space-size=512",
                 "--no-concurrent-marking",
                 "--no-concurrent-recompilation",
                 "--no-lazy-compile-dispatcher",
@@ -1054,33 +998,6 @@ dword_t sys_execve(addr_t filename_addr, addr_t argv_addr, addr_t envp_addr) {
                     memmove(after_argv0 + arg_len, after_argv0, tail);
                     memcpy(after_argv0, arg, arg_len);
                     argc++;
-                }
-            }
-        }
-
-        // Inject LD_PRELOAD for zero_malloc.so to zero large malloc/free.
-        // V8's Zone allocator reuses freed memory without zeroing, causing
-        // stale pointer dereferences. This library zeros blocks >= 4096 bytes
-        // on both malloc and free (Zone segments are >= 8KB).
-        if (strcmp(base, "node") == 0) {
-            static const char *ld_preload = "LD_PRELOAD=/lib/zero_free.so";
-            size_t env_len = strlen(ld_preload) + 1;
-
-            // Check if LD_PRELOAD is already set
-            bool found = false;
-            char *q = envp;
-            while (*q != '\0') {
-                if (strncmp(q, "LD_PRELOAD=", 11) == 0) { found = true; break; }
-                q += strlen(q) + 1;
-            }
-            if (!found) {
-                char *p = envp;
-                while (*p != '\0')
-                    p += strlen(p) + 1;
-                size_t total_used = (p - envp) + 1;
-                if (total_used + env_len + 1 <= ARGV_MAX) {
-                    memcpy(p, ld_preload, env_len);
-                    p[env_len] = '\0';
                 }
             }
         }

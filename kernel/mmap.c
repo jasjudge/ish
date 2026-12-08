@@ -79,6 +79,14 @@ void ish_set_memory_status(uint64_t limit_bytes, uint64_t avail_bytes, bool pres
                pressure_critical ? " [OS pressure critical]" : "");
 }
 
+bool ish_get_memory_status(uint64_t *limit_bytes, uint64_t *avail_bytes) {
+    if (!ish_footprint_mode())
+        return false;
+    *limit_bytes = atomic_load(&ish_mem_limit_v);
+    *avail_bytes = atomic_load(&ish_mem_avail_v);
+    return true;
+}
+
 bool ish_mem_commit_ok(uint64_t bytes) {
     uint64_t stamp = atomic_load(&ish_mem_stamp_ms);
     if (stamp == 0)
