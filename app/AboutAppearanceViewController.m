@@ -17,6 +17,7 @@
 @property (strong, nonatomic) IBOutlet UISegmentedControl *cursorStyle;
 @property (strong, nonatomic) IBOutlet UISwitch *hideStatusBar;
 @property (nonatomic) UISwitch *fullHeightInLaptopMode;
+@property (nonatomic) UISwitch *useFullScreen;
 @property UIFontPickerViewController *fontPicker API_AVAILABLE(ios(13));
 @end
 
@@ -65,6 +66,8 @@ char *previewString = "# cat /proc/ish/colors\r\n"
     [super viewDidLoad];
     self.fullHeightInLaptopMode = [UISwitch new];
     [self.fullHeightInLaptopMode addTarget:self action:@selector(fullHeightInLaptopModeChanged:) forControlEvents:UIControlEventValueChanged];
+    self.useFullScreen = [UISwitch new];
+    [self.useFullScreen addTarget:self action:@selector(useFullScreenChanged:) forControlEvents:UIControlEventValueChanged];
     [UserPreferences.shared observe:@[@"theme", @"fontSize", @"fontFamily", @"colorScheme"]
                             options:0 owner:self usingBlock:^(typeof(self) self) {
         dispatch_async(dispatch_get_main_queue(), ^{
@@ -72,7 +75,7 @@ char *previewString = "# cat /proc/ish/colors\r\n"
         });
     }];
     
-    [UserPreferences.shared observe:@[@"cursorStyle", @"blinkCursor", @"hideStatusBar", @"fullHeightInLaptopMode"]
+    [UserPreferences.shared observe:@[@"cursorStyle", @"blinkCursor", @"hideStatusBar", @"fullHeightInLaptopMode", @"useFullScreen"]
                             options:0 owner:self usingBlock:^(typeof(self) self) {
         dispatch_async(dispatch_get_main_queue(), ^{
             [self updateOtherControls];
@@ -119,6 +122,13 @@ enum {
     return UIDevice.currentDevice.userInterfaceIdiom == UIUserInterfaceIdiomPhone && UIApplication.sharedApplication.supportsMultipleScenes;
 }
 
+- (NSInteger)statusBarRows {
+    // iPad doesn't have anything on the sides that the terminal needs to avoid
+    if (UIDevice.currentDevice.userInterfaceIdiom != UIUserInterfaceIdiomPhone)
+        return 1;
+    return self.hasLaptopMode ? 3 : 2;
+}
+
 - (NSInteger)numberOfSectionsInTableView:(UITableView *)tableView {
     return NumberOfSections;
 }
@@ -129,7 +139,7 @@ enum {
         case MainSection: return 3;
         case ColorSchemeSection: return 3;
         case CursorSection: return 2;
-        case StatusBarSection: return self.hasLaptopMode ? 2 : 1;
+        case StatusBarSection: return self.statusBarRows;
         default: NSAssert(NO, @"unhandled section"); return 0;
     }
 }
@@ -147,7 +157,12 @@ enum {
 - (NSString *)tableView:(UITableView *)tableView titleForFooterInSection:(NSInteger)section {
     switch (section) {
         case PreviewSection: return @"Change the color scheme used for the preview.";
-        case StatusBarSection: return self.hasLaptopMode ? @"In laptop mode, when iPhone is partially folded, full height shows text next to the status bar. The status bar may cover the ends of long lines." : nil;
+        case StatusBarSection:
+            if (self.statusBarRows == 1)
+                return nil;
+            if (!self.hasLaptopMode)
+                return @"Full screen shows text all the way to the sides of the screen. The camera and the corners of the screen may cover some of it.";
+            return @"Full screen shows text all the way to the sides of the screen. Full height does the same at the top in laptop mode, when iPhone is partially folded. The status bar may cover the ends of long lines.";
         default: return nil;
     }
 }
@@ -173,10 +188,10 @@ enum {
 }
 
 - (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath {
-    if (indexPath.section == StatusBarSection && indexPath.row == 1) {
+    if (indexPath.section == StatusBarSection && indexPath.row > 0) {
         UITableViewCell *cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:nil];
-        cell.textLabel.text = @"Full Height in Laptop Mode";
-        cell.accessoryView = self.fullHeightInLaptopMode;
+        cell.textLabel.text = indexPath.row == 1 ? @"Use Full Screen" : @"Full Height in Laptop Mode";
+        cell.accessoryView = indexPath.row == 1 ? self.useFullScreen : self.fullHeightInLaptopMode;
         cell.selectionStyle = UITableViewCellSelectionStyleNone;
         return cell;
     }
@@ -271,6 +286,7 @@ enum {
 - (void)updateOtherControls {
     self.hideStatusBar.on = UserPreferences.shared.hideStatusBar;
     self.fullHeightInLaptopMode.on = UserPreferences.shared.fullHeightInLaptopMode;
+    self.useFullScreen.on = UserPreferences.shared.useFullScreen;
     self.cursorStyle.selectedSegmentIndex = UserPreferences.shared.cursorStyle;
     self.blinkCursor.on = UserPreferences.shared.blinkCursor;
     [self setNeedsStatusBarAppearanceUpdate];
@@ -312,6 +328,10 @@ enum {
 
 - (void)fullHeightInLaptopModeChanged:(UISwitch *)sender {
     UserPreferences.shared.fullHeightInLaptopMode = sender.on;
+}
+
+- (void)useFullScreenChanged:(UISwitch *)sender {
+    UserPreferences.shared.useFullScreen = sender.on;
 }
 
 - (IBAction)cursorStyleChanged:(UISegmentedControl *)sender {

@@ -40,6 +40,8 @@
 @property (weak, nonatomic) IBOutlet TerminalView *termView;
 @property (weak, nonatomic) IBOutlet NSLayoutConstraint *bottomConstraint;
 @property (weak, nonatomic) IBOutlet NSLayoutConstraint *topConstraint;
+@property (weak, nonatomic) IBOutlet NSLayoutConstraint *leadingConstraint;
+@property (weak, nonatomic) IBOutlet NSLayoutConstraint *trailingConstraint;
 @property (nonatomic) CornerProbeView *cornerProbe;
 
 @property (weak, nonatomic) IBOutlet UIButton *tabKey;
@@ -158,6 +160,12 @@
     }];
     [UserPreferences.shared observe:@[@"fullHeightInLaptopMode"] options:0 owner:self usingBlock:^(typeof(self) self) {
         dispatch_async(dispatch_get_main_queue(), ^{
+            [self updateTopPadding];
+        });
+    }];
+    [UserPreferences.shared observe:@[@"useFullScreen"] options:0 owner:self usingBlock:^(typeof(self) self) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            [self updateSidePadding];
             [self updateTopPadding];
         });
     }];
@@ -383,8 +391,26 @@
 
 - (void)viewSafeAreaInsetsDidChange {
     [super viewSafeAreaInsetsDidChange];
+    [self updateSidePadding];
     [self updateTopPadding];
     [self updateBottomPadding];
+}
+
+// What's left of the safe area on the sides
+- (UIEdgeInsets)sideInsets {
+    if (UserPreferences.shared.useFullScreen)
+        return UIEdgeInsetsZero;
+    return self.view.safeAreaInsets;
+}
+
+// On iPhone Duo, the safe area can leave out a whole column of the screen for the status bar in the corner
+- (void)updateSidePadding {
+    UIEdgeInsets safeArea = self.view.safeAreaInsets;
+    UIEdgeInsets insets = self.sideInsets;
+    BOOL rightToLeft = self.view.effectiveUserInterfaceLayoutDirection == UIUserInterfaceLayoutDirectionRightToLeft;
+    CGFloat left = safeArea.left - insets.left, right = safeArea.right - insets.right;
+    self.leadingConstraint.constant = -(rightToLeft ? right : left);
+    self.trailingConstraint.constant = rightToLeft ? left : right;
 }
 
 // The safe area doesn't necessarily include the rounded corners at the top of the screen, e.g. on the inner display of iPhone Duo in landscape. Move down just enough that the corners don't cut off the first line.
@@ -401,7 +427,8 @@
             [self.cornerProbe effectiveRadiusForCorner:UIRectCornerTopLeft],
             [self.cornerProbe effectiveRadiusForCorner:UIRectCornerTopRight],
         };
-        CGFloat insets[] = {safeArea.left + textPadding, safeArea.right + textPadding};
+        // With the full screen setting, the ends of the first few lines are covered anyway
+        CGFloat insets[] = {self.sideInsets.left + textPadding, safeArea.right + textPadding};
         for (int i = 0; i < 2; i++) {
             CGFloat radius = radii[i];
             CGFloat dx = radius - insets[i];

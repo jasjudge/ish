@@ -26,6 +26,7 @@ static NSString *const kPreferenceCursorStyleKey = @"Cursor Style";
 static NSString *const kPreferenceBlinkCursorKey = @"Blink Cursor";
 NSString *const kPreferenceHideStatusBarKey = @"Status Bar";
 static NSString *const kPreferenceFullHeightInLaptopModeKey = @"Full Height in Laptop Mode";
+static NSString *const kPreferenceUseFullScreenKey = @"Use Full Screen";
 static NSString *const kPreferenceColorSchemeKey = @"Color Scheme";
 // This key has a different naming scheme because it's used in UI tests as a
 // CLI argument.
@@ -167,6 +168,7 @@ bool (*remove_user_default)(const char *name);
             kPreferenceCursorStyleKey: @(CursorStyleBlock),
             kPreferenceHideStatusBarKey: @(NO),
             kPreferenceFullHeightInLaptopModeKey: @(YES),
+            kPreferenceUseFullScreenKey: @(NO),
             kPreferenceColorSchemeKey: @(ColorSchemeMatchSystem),
             kPreferenceThemeKey: @"Default",
             kHostnameOverrideKey: UIDevice.currentDevice.name,
@@ -202,6 +204,7 @@ bool (*remove_user_default)(const char *name);
             @"blink_cursor": kPreferenceBlinkCursorKey,
             @"hide_status_bar": kPreferenceHideStatusBarKey,
             @"full_height_in_laptop_mode": kPreferenceFullHeightInLaptopModeKey,
+            @"use_full_screen": kPreferenceUseFullScreenKey,
             @"color_scheme": kPreferenceColorSchemeKey,
             @"theme": kPreferenceThemeKey,
             @"hostname_override": kHostnameOverrideKey,
@@ -228,6 +231,7 @@ bool (*remove_user_default)(const char *name);
             kPreferenceBlinkCursorKey: property(blinkCursor),
             kPreferenceHideStatusBarKey: property(hideStatusBar),
             kPreferenceFullHeightInLaptopModeKey: property(fullHeightInLaptopMode),
+            kPreferenceUseFullScreenKey: property(useFullScreen),
             kPreferenceColorSchemeKey: property(colorScheme),
             // This one is a little bit special, so it needs extra handling.
             // The backing property for this is intentionally underscored.
@@ -543,6 +547,19 @@ bool (*remove_user_default)(const char *name);
 }
 
 - (BOOL)validateFullHeightInLaptopMode:(id *)value error:(NSError **)error {
+    return [*value isKindOfClass:NSNumber.class];
+}
+
+// MARK: useFullScreen
+- (BOOL)useFullScreen {
+    return [_defaults boolForKey:kPreferenceUseFullScreenKey];
+}
+
+- (void)setUseFullScreen:(BOOL)useFullScreen {
+    [_defaults setBool:useFullScreen forKey:kPreferenceUseFullScreenKey];
+}
+
+- (BOOL)validateUseFullScreen:(id *)value error:(NSError **)error {
     return [*value isKindOfClass:NSNumber.class];
 }
 

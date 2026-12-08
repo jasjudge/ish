@@ -54,6 +54,8 @@ extern NSString *const kThemeBackgroundColor;
 @property BOOL hideStatusBar;
 // Whether to extend the terminal next to the status bar when iPhone Duo is folded like a laptop
 @property BOOL fullHeightInLaptopMode;
+// Whether the terminal goes past the safe area on the left and right
+@property BOOL useFullScreen;
 @property (nonatomic) Theme *theme;
 @property (nonatomic) Palette *palette;
 @property BOOL shouldDisableDimming;

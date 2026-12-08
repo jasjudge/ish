@@ -57,7 +57,9 @@
                         <outlet property="settingsBadge" destination="QyP-z0-o0M" id="B0a-GT-d21"/>
                         <outlet property="tabKey" destination="cJt-oG-BnW" id="YaE-o4-lKm"/>
                         <outlet property="termView" destination="FQi-r8-odu" id="QIa-yI-fmG"/>
+                        <outlet property="leadingConstraint" destination="qb1-5r-6hA" id="Lc7-fS-1aB"/>
                         <outlet property="topConstraint" destination="WI3-Ir-VlB" id="tPc-Dk-7Qe"/>
+                        <outlet property="trailingConstraint" destination="rki-R2-KeY" id="Tc8-fS-2bC"/>
                         <outletCollection property="barButtons" destination="cJt-oG-BnW" id="Yjx-uz-RbI"/>
                         <outletCollection property="barButtons" destination="W9v-cj-FWz" id="OFf-FH-2Xy"/>
                         <outletCollection property="barButtons" destination="IPm-l0-f25" id="dHH-gh-Tzq"/>

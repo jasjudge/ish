@@ -13,6 +13,7 @@ Changes made in this fork by [jasjudge](https://github.com/jasjudge), compared t
 - x86 filesystems from older versions are deleted and replaced with a new one when the app starts.
 - Programs with several threads, like Node.js, exit right away instead of waiting for at least 50 ms. Freeing memory is faster, and `madvise(MADV_DONTNEED)` doesn't allocate the memory it clears. On a Mac, starting Node.js takes about half the time it did.
 - `madvise(MADV_DONTNEED)` doesn't clear shared memory anymore.
+- Added "Use Full Screen" to the Status Bar section of the Appearance settings on iPhone. It makes the terminal as wide as the screen, including the column that's next to the status bar on iPhone Duo. It's off by default.
 - Added the `la` command, which is short for `ls -a`. It's in `/bin`.
 - `sort`, `grep`, `cut`, `wc`, `gzip`, `gunzip`, `zcat`, `base64`, `md5sum`, `sha1sum`, `sha256sum`, and `sha512sum` are built into the app. This is only used in place of the versions from busybox, and only with options and files it can handle the same way. Set `ISH_BUILTINS=0` to turn it off. The test is in `tests/builtin`.
 - Signals interrupt programs that are reading from or writing to a pipe. Stopping and continuing them works.
