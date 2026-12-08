@@ -5,6 +5,8 @@ Changes made in this fork by [jasjudge](https://github.com/jasjudge), compared t
 ## Unreleased: ARM64
 
 - The version is now 1.0.
+- On iPad with a hardware keyboard, the bar with the extra keys doesn't cover the last lines of the terminal when the app starts.
+- Renamed "Upgrade Repositories" in the settings to "Upgrade Alpine Linux".
 - Removed `/dev/location`, and the permission to use the location. This also means that reading it can't be used to keep the app running in the background anymore.
 - Added the licenses of everything in the app, and a privacy policy, to the settings. Added privacy manifests.
 - The app doesn't close itself anymore when starting from another filesystem or leaving recovery mode. It asks to be opened again instead.
@@ -151,6 +153,7 @@ Changes made in this fork by [jasjudge](https://github.com/jasjudge), compared t
 - `app/TerminalViewController.m`
 - `app/UIViewController+Extras.h`
 - `app/UIViewController+Extras.m`
+- `app/UpgradeRootViewController.m`
 - `app/UserPreferences.h`
 - `app/UserPreferences.m`
 - `app/xcode-meson.sh`

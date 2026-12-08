@@ -541,17 +541,20 @@
 // Wait for things to settle, then make sure the notifications were telling the truth
 - (void)scheduleKeyboardPaddingCorrection {
     [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(correctKeyboardPadding) object:nil];
-    if (UIDevice.currentDevice.userInterfaceIdiom != UIUserInterfaceIdiomPad)
-        [self performSelector:@selector(correctKeyboardPadding) withObject:nil afterDelay:0.5];
+    [self performSelector:@selector(correctKeyboardPadding) withObject:nil afterDelay:0.5];
 }
 
 // When folding or unfolding iPhone Duo, the last keyboard notification can have a frame that only includes the bar and not the keyboard below it, which would leave the bottom of the terminal covered. The bar is always on top of the keyboard, so check where it actually ended up.
+// On iPad with a hardware keyboard, the frame can be empty when the app starts, even though the bar is at the bottom of the screen.
 - (void)correctKeyboardPadding {
     [self updateBarForFold];
     UIView *bar = self.termView.inputAccessoryView;
     if (bar.window == nil || self.view.window == nil || !self.termView.isFirstResponder)
         return;
     CGRect barFrame = [bar convertRect:bar.bounds toCoordinateSpace:self.view];
+    // The keyboard on iPad can also be floating or split, and then the bar doesn't say anything about the bottom of the terminal
+    if (UIDevice.currentDevice.userInterfaceIdiom == UIUserInterfaceIdiomPad && CGRectGetMaxY(barFrame) < CGRectGetMaxY(self.view.bounds) - 1)
+        return;
     CGFloat pad = CGRectGetMaxY(self.view.bounds) - CGRectGetMinY(barFrame);
     if (self.barView.contentOffset != 0)
         pad = self.foldPadding;
