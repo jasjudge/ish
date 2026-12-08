@@ -1,7 +1,7 @@
-# iSH is not a security boundary!
+# Shellix is not a security boundary!
 
-The goal of this project is to support a Linux shell on iOS. As such, its security model assumes that the app is running in another sandbox and is used by a single user. The project is focused on compatibility, and very little thought has been put into internal security. Permissions are only loosely checked. Memory corruption in edge cases is common. Please do not use iSH for any sort of secure containerization or production use case.
+The goal of this project is to support a Linux shell on iOS. Its security model assumes that the app is running in the iOS sandbox and is used by a single person. The project is focused on compatibility and speed, and permissions inside Shellix are only loosely checked. Please don't use it to isolate programs that you don't trust, or for production.
 
-As such, most types of bugs that are security issues in most projects are not security issues in iSH. Insufficient permission checks, memory corruption, and thread safety issues are generally considered correctness bugs and would be best filed as GitHub issues. We will prioritize bugs encountered by real programs in typical use.
+This means that most types of bugs that are security issues in other projects are ordinary bugs in Shellix. That includes missing permission checks, memory corruption, and thread safety issues.
 
-In our security model, we expect real security bugs to be very rare. It's not completely impossible, e.g. a bug allowing remote code execution without user consent would be a security bug. If you think you found one, you can send it to security@ish.app. We'll work with you to resolve it appropriately.
+Please report bugs as [GitHub issues](https://github.com/jasjudge/shellix/issues). Real security bugs should be very rare, but they're possible: for example, something that lets someone else run code in Shellix without your consent. Issues are public, so if you think you found one of those, leave out the details of how to exploit it, and ask for a private way to send them.

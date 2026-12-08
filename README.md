@@ -122,7 +122,11 @@ To log what programs are doing, set `ISH_LOG` in `app/iSH.xcconfig`, or run `mes
 
 ## Security
 
-Shellix isn't a security boundary between the programs in it. It relies on iOS to keep the app separate from everything else on the device, so don't use it to isolate programs that you don't trust from your files in Shellix.
+Shellix isn't a security boundary between the programs in it. It relies on iOS to keep the app separate from everything else on the device, so don't use it to isolate programs that you don't trust from your files in Shellix. See [SECURITY.md](SECURITY.md).
+
+## Reporting bugs
+
+Please [open an issue](https://github.com/jasjudge/shellix/issues) with the command you ran, what happened, and the output of `uname -a`.
 
 ## Credits
 

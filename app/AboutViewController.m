@@ -103,7 +103,7 @@
 - (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)indexPath {
     UITableViewCell *cell = [tableView cellForRowAtIndexPath:indexPath];
     if (cell == self.sendFeedback) {
-        [UIApplication openURL:@"https://github.com/jasjudge/shellix"];
+        [UIApplication openURL:@"https://github.com/jasjudge/shellix/issues"];
     } else if (cell == self.openGithub) {
         [UIApplication openURL:@"https://github.com/jasjudge/shellix"];
     } else if (cell == self.openFediverse) {
