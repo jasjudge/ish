@@ -41,6 +41,10 @@ static int adhoc_fsetattr(struct fd *fd, struct attr attr) {
 
 static int adhoc_getpath(struct fd *fd, char *buf) {
     const char *type = "unknown"; // TODO allow this to be customized
+    if (S_ISFIFO(fd->stat.mode))
+        type = "pipe";
+    else if (S_ISSOCK(fd->stat.mode))
+        type = "socket";
     if (fd->stat.inode == 0)
         sprintf(buf, "anon_inode:[%s]", type);
     else

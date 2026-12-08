@@ -29,6 +29,7 @@ static bool exit_tgroup(struct task *task) {
     list_remove(&task->group_links);
     bool group_dead = list_empty(&group->threads);
     if (group_dead) {
+        ipc_exit(group->leader->tgid);
         // don't need to lock the group since the only pointers to it come from:
         // - other threads' current->group, but there are none left thanks to that list_empty call
         // - locking pids_lock first, which do_exit did
@@ -91,6 +92,8 @@ noreturn void do_exit(int status) {
     }
 
     // has to happen before mm_release
+    if (current->mem != NULL)
+        futex_release_robust();
     addr_t clear_tid = current->clear_tid;
     if (clear_tid) {
         pid_t_ zero = 0;

@@ -322,17 +322,18 @@ void mm_release(struct mm *mm) {
     mm_release_from(mm, "unknown");
 }
 
-static addr_t do_mmap(addr_t addr, uint64_t len, dword_t prot, dword_t flags, fd_t fd_no, dword_t offset) {
+// fd is only used if flags doesn't have MMAP_ANONYMOUS. Must be called with the mem write-locked.
+addr_t mmap_fd(struct fd *fd, addr_t addr, uint64_t len, dword_t prot, dword_t flags, qword_t offset) {
     int err;
     pages_t pages = (len + PAGE_SIZE - 1) / PAGE_SIZE;
     if (!pages) return _EINVAL;
     extern bool ish_exec_trace(void);
     if (ish_exec_trace() && len >= 0x200000ULL) {
-        fprintf(stderr, "MMAP: pid=%d addr=0x%llx len=0x%llx prot=0x%x flags=0x%x fd=%d\n",
+        fprintf(stderr, "MMAP: pid=%d addr=0x%llx len=0x%llx prot=0x%x flags=0x%x\n",
                 current->pid,
                 (unsigned long long)addr,
                 (unsigned long long)len,
-                prot, flags, fd_no);
+                prot, flags);
     }
     page_t page;
     if (addr != 0) {
@@ -452,10 +453,6 @@ static addr_t do_mmap(addr_t addr, uint64_t len, dword_t prot, dword_t flags, fd
             return err;
         }
     } else {
-        // fd must be valid
-        struct fd *fd = f_get(fd_no);
-        if (fd == NULL)
-            return _EBADF;
         if (fd->ops->mmap == NULL)
             return _ENODEV;
         if ((err = fd->ops->mmap(fd, current->mem, page, pages, offset, prot, flags)) < 0)
@@ -464,6 +461,16 @@ static addr_t do_mmap(addr_t addr, uint64_t len, dword_t prot, dword_t flags, fd
         mem_pt(current->mem, page)->data->file_offset = offset;
     }
     return page << PAGE_BITS;
+}
+
+static addr_t do_mmap(addr_t addr, uint64_t len, dword_t prot, dword_t flags, fd_t fd_no, qword_t offset) {
+    struct fd *fd = NULL;
+    if (!(flags & MMAP_ANONYMOUS)) {
+        fd = f_get(fd_no);
+        if (fd == NULL)
+            return _EBADF;
+    }
+    return mmap_fd(fd, addr, len, prot, flags, offset);
 }
 
 static addr_t mmap_common(addr_t addr, dword_t len, dword_t prot, dword_t flags, fd_t fd_no, dword_t offset) {
@@ -498,7 +505,7 @@ addr_t sys_mmap64(addr_t addr, addr_t len, dword_t prot, dword_t flags, fd_t fd_
         return _EINVAL;
 
     write_wrlock(&current->mem->lock);
-    addr_t res = do_mmap(addr, len, prot, flags, fd_no, (dword_t)offset);
+    addr_t res = do_mmap(addr, len, prot, flags, fd_no, offset);
     write_wrunlock(&current->mem->lock);
     return res;
 }

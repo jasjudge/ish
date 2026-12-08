@@ -126,6 +126,8 @@ enum ish_mem_state { ISH_MEM_OK = 0, ISH_MEM_BRAKE = 1 };
 // `pressure_critical` = the OS sent a critical memory-pressure event.
 void ish_set_memory_status(uint64_t limit_bytes, uint64_t avail_bytes, bool pressure_critical);
 // What was last passed to that. Returns false if it was never called.
+struct fd;
+addr_t mmap_fd(struct fd *fd, addr_t addr, uint64_t len, dword_t prot, dword_t flags, qword_t offset);
 bool ish_get_memory_status(uint64_t *limit_bytes, uint64_t *avail_bytes);
 // True once the host feed has been installed (footprint mode active).
 bool ish_footprint_mode(void);

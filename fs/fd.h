@@ -160,6 +160,7 @@ int fd_close(struct fd *fd);
 int fd_getflags(struct fd *fd);
 
 // kernel/memfd.c
+struct fd *memfd_open(int mode); // a new file that isn't in any directory
 int memfd_get_seals(struct fd *fd);
 int memfd_add_seals(struct fd *fd, dword_t seals);
 int memfd_check_size(struct fd *fd, sqword_t size);

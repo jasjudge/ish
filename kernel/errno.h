@@ -104,6 +104,8 @@
 #define _EHOSTUNREACH -113 /* No route to host */
 #define _EALREADY     -114 /* Operation already in progress */
 #define _EINPROGRESS  -115 /* Operation now in progress */
+#define _ENOMSG        -42 /* No message of desired type */
+#define _EIDRM         -43 /* Identifier removed */
 #define _ESTALE       -116 /* Stale file handle */
 #define _EUCLEAN      -117 /* Structure needs cleaning */
 #define _ENOTNAM      -118 /* Not a XENIX named type file */

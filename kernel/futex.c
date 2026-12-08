@@ -32,9 +32,10 @@
 
 struct futex {
     atomic_uint refcount;
-    // For memory that's shared between processes, mem is NULL and addr is where it
-    // is on the host. Otherwise, addr is a guest address in mem.
-    struct mem *mem;
+    // For memory that's shared between processes, this is the file's inode and addr is the
+    // offset in it, or if there isn't a file, this is NULL and addr is where it is on the
+    // host. Otherwise, this is the struct mem, and addr is a guest address.
+    void *mem;
     uintptr_t addr;
     struct list queue;
     struct list chain; // locked by futex_hash_lock
@@ -59,13 +60,19 @@ static void __attribute__((constructor)) init_futex_hash(void) {
 }
 
 static struct futex *futex_get_unlocked(addr_t uaddr) {
-    struct mem *mem = current->mem;
+    void *mem = current->mem;
     uintptr_t addr = uaddr;
-    read_wrlock(&mem->lock);
-    struct pt_entry *entry = mem_pt(mem, PAGE(uaddr));
+    read_wrlock(&current->mem->lock);
+    struct pt_entry *entry = mem_pt(current->mem, PAGE(uaddr));
     if (entry != NULL && (entry->flags & P_SHARED)) {
         addr = (uintptr_t) entry->data->data + entry->offset + PGOFFSET(uaddr);
         mem = NULL;
+        // Other processes can have the same file in a different place
+        struct data *data = entry->data;
+        if (data->fd != NULL && data->fd->inode != NULL) {
+            mem = data->fd->inode;
+            addr = data->file_offset / real_page_size * real_page_size + entry->offset + PGOFFSET(uaddr);
+        }
     }
     read_wrunlock(&current->mem->lock);
 
@@ -619,16 +626,69 @@ int_t sys_set_robust_list(addr_t robust_list, dword_t len) {
 
 int_t sys_get_robust_list(pid_t_ pid, addr_t robust_list_ptr, addr_t len_ptr) {
     STRACE("get_robust_list(%d, %#x, %#x)", pid, robust_list_ptr, len_ptr);
-
-    lock(&pids_lock);
-    struct task *task = pid_get_task(pid);
-    unlock(&pids_lock);
-    if (task != current)
-        return _EPERM;
-
-    if (user_put(robust_list_ptr, current->robust_list))
-        return _EFAULT;
-    if (user_put(len_ptr, (int[]) {sizeof(struct robust_list_head_)}))
+    addr_t robust_list = current->robust_list;
+    if (pid != 0) {
+        lock(&pids_lock);
+        struct task *task = pid_get_task(pid);
+        if (task == NULL) {
+            unlock(&pids_lock);
+            return _ESRCH;
+        }
+        bool allowed = superuser() || task->uid == current->uid;
+        robust_list = task->robust_list;
+        unlock(&pids_lock);
+        if (!allowed)
+            return _EPERM;
+    }
+    qword_t len = sizeof(struct robust_list_head_);
+    if (user_put(robust_list_ptr, robust_list) || user_put(len_ptr, len))
         return _EFAULT;
     return 0;
+}
+
+#define FUTEX_WAITERS_ 0x80000000
+#define FUTEX_OWNER_DIED_ 0x40000000
+#define FUTEX_TID_MASK_ 0x3fffffff
+
+static void robust_release(addr_t uaddr) {
+    if (uaddr & 3)
+        return;
+    read_wrlock(&current->mem->lock);
+    _Atomic dword_t *ptr = mem_ptr(current->mem, uaddr, MEM_WRITE);
+    dword_t value = 0;
+    bool released = false;
+    if (ptr != NULL) {
+        value = atomic_load(ptr);
+        while ((value & FUTEX_TID_MASK_) == (dword_t) current->pid && !released)
+            released = atomic_compare_exchange_weak(ptr, &value, (value & FUTEX_WAITERS_) | FUTEX_OWNER_DIED_);
+    }
+    read_wrunlock(&current->mem->lock);
+    if (released && value & FUTEX_WAITERS_)
+        futex_wake(uaddr, 1);
+}
+
+// Programs keep a list of the locks that should be released if they exit while holding them.
+// This has to be called while the task still has its memory.
+void futex_release_robust(void) {
+    addr_t head_addr = current->robust_list;
+    current->robust_list = 0;
+    if (head_addr == 0)
+        return;
+    struct { qword_t next; sqword_t offset; qword_t pending; } head;
+    if (user_get(head_addr, head))
+        return;
+    addr_t entry = head.next;
+    // The list could be broken, or go around in circles
+    for (int i = 0; i < 2048 && (entry & ~(addr_t) 1) != head_addr && entry != 0; i++) {
+        // The lowest bit is for another kind of lock
+        addr_t next;
+        bool failed = user_get(entry & ~(addr_t) 1, next);
+        if (entry != head.pending)
+            robust_release((entry & ~(addr_t) 1) + head.offset);
+        if (failed)
+            break;
+        entry = next;
+    }
+    if (head.pending != 0)
+        robust_release((head.pending & ~(addr_t) 1) + head.offset);
 }

@@ -20,6 +20,20 @@
 #define F_SEAL_FUTURE_WRITE_ 16
 #define F_SEAL_ALL_ 31
 
+struct fd *memfd_open(int mode) {
+    static atomic_uint counter = 0;
+    static const char *const dirs[] = {"/dev/shm", "/tmp"};
+    struct fd *fd = ERR_PTR(_ENOENT);
+    for (size_t i = 0; i < array_size(dirs) && IS_ERR(fd); i++) {
+        char path[60];
+        snprintf(path, sizeof(path), "%s/.memfd-%d-%u", dirs[i], current->pid, counter++);
+        fd = generic_open(path, O_RDWR_ | O_CREAT_ | O_EXCL_, mode);
+        if (!IS_ERR(fd))
+            generic_unlinkat(AT_PWD, path);
+    }
+    return fd;
+}
+
 fd_t sys_memfd_create(addr_t name_addr, uint_t flags) {
     char name[250];
     if (user_read_string(name_addr, name, sizeof(name)))
@@ -30,16 +44,7 @@ fd_t sys_memfd_create(addr_t name_addr, uint_t flags) {
     if (flags & ~(MFD_CLOEXEC_|MFD_ALLOW_SEALING_|MFD_NOEXEC_SEAL_|MFD_EXEC_))
         return _EINVAL;
 
-    static atomic_uint counter = 0;
-    static const char *const dirs[] = {"/dev/shm", "/tmp"};
-    struct fd *fd = ERR_PTR(_ENOENT);
-    for (size_t i = 0; i < array_size(dirs) && IS_ERR(fd); i++) {
-        char path[60];
-        snprintf(path, sizeof(path), "%s/.memfd-%d-%u", dirs[i], current->pid, counter++);
-        fd = generic_open(path, O_RDWR_ | O_CREAT_ | O_EXCL_, flags & MFD_NOEXEC_SEAL_ ? 0666 : 0777);
-        if (!IS_ERR(fd))
-            generic_unlinkat(AT_PWD, path);
-    }
+    struct fd *fd = memfd_open(flags & MFD_NOEXEC_SEAL_ ? 0666 : 0777);
     if (IS_ERR(fd))
         return PTR_ERR(fd);
     fd->is_memfd = true;
