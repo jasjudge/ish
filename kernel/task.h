@@ -82,6 +82,7 @@ struct task {
 
     addr_t clear_tid;
     addr_t robust_list;
+    int_t parent_death_signal; // sent when the parent exits, 0 for none
 
     // SA_RESTART support: on each syscall entry we snapshot the number and the
     // first arg (x0/ebx), which the return value overwrites. If the syscall is

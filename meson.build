@@ -153,6 +153,8 @@ if get_option('kernel') == 'ish'
         'kernel/pidfd.c',
         'kernel/signalfd.c',
         'kernel/memfd.c',
+        'kernel/mqueue.c',
+        'kernel/xattr.c',
         'kernel/inotify.c',
         'kernel/ipc.c',
         'kernel/ptrace.c',

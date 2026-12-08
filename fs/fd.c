@@ -20,7 +20,7 @@ struct fd *fd_create(const struct fd_ops *ops) {
     fd->offset = 0;
     list_init(&fd->poll_fds);
     list_init(&fd->pidfd_links);
-    list_init(&fd->signalfd_links);
+    list_init(&fd->kernel_links);
     lock_init(&fd->poll_lock);
     lock_init(&fd->lock);
     cond_init(&fd->cond);

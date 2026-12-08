@@ -1152,3 +1152,36 @@ dword_t sys_tkill(pid_t_ tid, dword_t sig) {
         return _EINVAL;
     return do_kill(tid, sig, 0);
 }
+
+static int_t sigqueue_task(pid_t_ tgid, pid_t_ pid, int_t sig, addr_t info_addr) {
+    if (sig < 0 || sig >= NUM_SIGS)
+        return _EINVAL;
+    struct siginfo_ info;
+    if (user_get(info_addr, info))
+        return _EFAULT;
+    lock(&pids_lock);
+    struct task *task = pid_get_task(pid);
+    int_t err = 0;
+    if (task == NULL || (tgid != 0 && task->tgid != tgid))
+        err = _ESRCH;
+    else if (info.code >= 0 && task->tgid != current->tgid)
+        err = _EPERM; // don't let it pretend to be from the kernel, or kill
+    else if (!superuser() && current->uid != task->uid && current->uid != task->suid && current->euid != task->uid && current->euid != task->suid)
+        err = _EPERM;
+    else
+        send_signal(task, sig, info);
+    unlock(&pids_lock);
+    return err;
+}
+int_t sys_rt_sigqueueinfo(pid_t_ pid, int_t sig, addr_t info_addr) {
+    STRACE("rt_sigqueueinfo(%d, %d, %#llx)", pid, sig, (long long) info_addr);
+    if (pid <= 0)
+        return _EINVAL;
+    return sigqueue_task(0, pid, sig, info_addr);
+}
+int_t sys_rt_tgsigqueueinfo(pid_t_ tgid, pid_t_ pid, int_t sig, addr_t info_addr) {
+    STRACE("rt_tgsigqueueinfo(%d, %d, %d, %#llx)", tgid, pid, sig, (long long) info_addr);
+    if (pid <= 0 || tgid <= 0)
+        return _EINVAL;
+    return sigqueue_task(tgid, pid, sig, info_addr);
+}

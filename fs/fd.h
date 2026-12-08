@@ -21,8 +21,8 @@ struct fd {
     unsigned long offset;
     // Links this fd into the global pidfd registry (pidfd_open only).
     struct list pidfd_links;
-    // Links together all the signalfds
-    struct list signalfd_links;
+    // Links together all the signalfds, or the ones for the same message queue
+    struct list kernel_links;
     // See kernel/memfd.c
     bool is_memfd;
     unsigned seals;
@@ -54,6 +54,10 @@ struct fd {
         struct {
             _Atomic uint64_t mask;
         } signalfd;
+        struct {
+            struct mqueue *queue;
+            int access;
+        } mqueue;
         struct {
             struct timer *timer;
             uint64_t expirations;

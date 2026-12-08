@@ -1581,9 +1581,45 @@ dword_t sys_copy_file_range(fd_t in_fd, addr_t in_off_addr, fd_t out_fd,
     return total;
 }
 
-dword_t sys_xattr_stub(addr_t UNUSED(path_addr), addr_t UNUSED(name_addr),
-        addr_t UNUSED(value_addr), dword_t UNUSED(size), dword_t UNUSED(flags)) {
-    return _ENOTSUP;
+// These only start writing things earlier than usual, or make sure that they're written, which
+// iOS does soon enough for things that aren't fsync.
+int_t sys_syncfs(fd_t f) {
+    STRACE("syncfs(%d)", f);
+    return f_get(f) == NULL ? _EBADF : 0;
+}
+int_t sys_sync_file_range(fd_t f, sqword_t offset, sqword_t len, dword_t flags) {
+    STRACE("sync_file_range(%d, %lld, %lld, %#x)", f, (long long) offset, (long long) len, flags);
+    struct fd *fd = f_get(f);
+    if (fd == NULL)
+        return _EBADF;
+    if (flags & ~7 || offset < 0 || len < 0)
+        return _EINVAL;
+    if (!S_ISREG(fd->type) && !S_ISDIR(fd->type) && !S_ISBLK(fd->type))
+        return _ESPIPE;
+    return 0;
+}
+int_t sys_readahead(fd_t f, sqword_t offset, qword_t len) {
+    STRACE("readahead(%d, %lld, %lld)", f, (long long) offset, (long long) len);
+    struct fd *fd = f_get(f);
+    if (fd == NULL || fd_getflags(fd) & O_WRONLY_)
+        return _EBADF;
+    return S_ISREG(fd->type) ? 0 : _EINVAL;
+}
+int_t sys_name_to_handle_at(void) {
+    return _EOPNOTSUPP;
+}
+
+// A pipe has its own memory, so this can only copy
+sqword_t sys_vmsplice(fd_t f, addr_t iovec_addr, qword_t count, dword_t flags) {
+    STRACE("vmsplice(%d, %#llx, %lld, %#x)", f, (long long) iovec_addr, (long long) count, flags);
+    struct fd *fd = f_get(f);
+    if (fd == NULL || !S_ISFIFO(fd->stat.mode) || !is_adhoc_fd(fd))
+        return _EBADF;
+    if (flags & ~15 || count > 1024)
+        return _EINVAL;
+    if ((fd_getflags(fd) & O_ACCMODE_) == O_RDONLY_)
+        return (int_t) sys_readv(f, iovec_addr, count);
+    return (int_t) sys_writev(f, iovec_addr, count);
 }
 
 #ifdef GUEST_ARM64

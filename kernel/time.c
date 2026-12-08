@@ -169,6 +169,59 @@ int_t sys_setitimer(int_t which, addr_t new_val_addr, addr_t old_val_addr) {
     return 0;
 }
 
+int_t sys_getitimer(int_t which, addr_t val_addr) {
+    STRACE("getitimer(%d, %#llx)", which, (long long) val_addr);
+    if (which < 0 || which > 2)
+        return _EINVAL;
+    struct timer_spec spec = {};
+    struct tgroup *group = current->group;
+    lock(&group->lock);
+    // Only this one can be set
+    if (which == ITIMER_REAL_ && group->itimer != NULL)
+        spec = timer_get(group->itimer);
+    unlock(&group->lock);
+    struct itimerval_ val;
+    val.interval.sec = spec.interval.tv_sec;
+    val.interval.usec = spec.interval.tv_nsec / 1000;
+    val.value.sec = spec.value.tv_sec;
+    val.value.usec = spec.value.tv_nsec / 1000;
+    if (user_put(val_addr, val))
+        return _EFAULT;
+    return 0;
+}
+
+// The same as struct timex
+struct timex_ {
+    dword_t modes, _pad0;
+    sqword_t offset, freq, maxerror, esterror;
+    int_t status, _pad1;
+    sqword_t constant, precision, tolerance;
+    struct timeval_ time;
+    sqword_t tick, ppsfreq, jitter;
+    int_t shift, _pad2;
+    sqword_t stabil, jitcnt, calcnt, errcnt, stbcnt;
+    int_t tai, _pad3[11];
+};
+int_t sys_adjtimex(addr_t timex_addr) {
+    STRACE("adjtimex(%#llx)", (long long) timex_addr);
+    struct timex_ timex;
+    if (user_get(timex_addr, timex))
+        return _EFAULT;
+    // It's only possible to look
+    if (timex.modes != 0)
+        return _EPERM;
+    struct timespec now = timespec_now(CLOCK_REALTIME);
+    timex = (struct timex_) {.precision = 1, .tolerance = 500 << 16, .tick = 10000, .time = {.sec = now.tv_sec, .usec = now.tv_nsec / 1000}};
+    if (user_put(timex_addr, timex))
+        return _EFAULT;
+    return 0;
+}
+int_t sys_clock_adjtime(int_t clock, addr_t timex_addr) {
+    if (clock != CLOCK_REALTIME_)
+        return _EOPNOTSUPP;
+    return sys_adjtimex(timex_addr);
+}
+
 uint_t sys_alarm(uint_t seconds) {
     STRACE("alarm(%d)", seconds);
     struct timer_spec spec = {

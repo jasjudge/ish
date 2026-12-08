@@ -77,5 +77,6 @@ struct timer_spec {
     struct timespec interval;
 };
 int timer_set(struct timer *timer, struct timer_spec spec, struct timer_spec *oldspec);
+struct timer_spec timer_get(struct timer *timer);
 
 #endif

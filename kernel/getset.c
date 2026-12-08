@@ -200,3 +200,14 @@ int_t sys_personality(dword_t persona) {
 
     return current->group->personality;
 }
+
+// These return the old one, even if it doesn't work. They only made sense before threads could
+// have their own user ids.
+int_t sys_setfsuid(uid_t_ uid) {
+    STRACE("setfsuid(%d)", uid);
+    return current->euid;
+}
+int_t sys_setfsgid(uid_t_ gid) {
+    STRACE("setfsgid(%d)", gid);
+    return current->egid;
+}

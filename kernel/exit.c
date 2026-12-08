@@ -185,6 +185,8 @@ noreturn void do_exit(int status) {
         child->parent = new_parent;
         list_remove(&child->siblings);
         list_add(&new_parent->children, &child->siblings);
+        if (child->parent_death_signal != 0)
+            send_signal(child, child->parent_death_signal, SIGINFO_NIL);
     }
 
     if (exit_tgroup(current)) {

@@ -62,7 +62,7 @@ fd_t sys_signalfd4(fd_t f, addr_t mask_addr, dword_t mask_size, int_t flags) {
         return _ENOMEM;
     atomic_init(&fd->signalfd.mask, mask);
     lock(&signalfds_lock);
-    list_add(&signalfds, &fd->signalfd_links);
+    list_add(&signalfds, &fd->kernel_links);
     signalfd_count++;
     unlock(&signalfds_lock);
     return f_install(fd, flags);
@@ -126,6 +126,11 @@ static ssize_t signalfd_read(struct fd *fd, void *buf, size_t bufsize) {
         } else {
             out[n].pid = info.kill.pid;
             out[n].uid = info.kill.uid;
+            // SI_QUEUE and SI_MESGQ
+            if (info.code == SI_QUEUE_ || info.code == -3) {
+                out[n].value_int = info.queue.value.sv_int;
+                out[n].value_ptr = info.queue.value.sv_ptr;
+            }
         }
         n++;
     }
@@ -142,7 +147,7 @@ static int signalfd_poll(struct fd *fd) {
 
 static int signalfd_close(struct fd *fd) {
     lock(&signalfds_lock);
-    list_remove(&fd->signalfd_links);
+    list_remove(&fd->kernel_links);
     signalfd_count--;
     unlock(&signalfds_lock);
     return 0;
@@ -154,7 +159,7 @@ void signalfd_notify(int sig) {
         return;
     lock(&signalfds_lock);
     struct fd *fd;
-    list_for_each_entry(&signalfds, fd, signalfd_links) {
+    list_for_each_entry(&signalfds, fd, kernel_links) {
         if (sigset_has(atomic_load(&fd->signalfd.mask), sig)) {
             notify(&fd->cond);
             poll_wakeup(fd, POLL_READ);

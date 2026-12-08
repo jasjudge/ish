@@ -331,3 +331,42 @@ int_t sys_ioprio_get(int_t UNUSED(which), int_t UNUSED(who), int_t UNUSED(ioprio
 int_t sys_ioprio_set(int_t UNUSED(which), int_t UNUSED(who), int_t UNUSED(ioprio)) {
     return 0;
 }
+
+int_t sys_sched_setparam(pid_t_ UNUSED(pid), addr_t param_addr) {
+    int_t sched_priority;
+    if (user_get(param_addr, sched_priority))
+        return _EFAULT;
+    return sched_priority == 0 ? 0 : _EINVAL;
+}
+int_t sys_sched_rr_get_interval(pid_t_ pid, addr_t interval_addr) {
+    STRACE("sched_rr_get_interval(%d, %#llx)", pid, (long long) interval_addr);
+    if (pid < 0)
+        return _EINVAL;
+    struct timespec_ interval = {.nsec = 4000000};
+    return user_put(interval_addr, interval) ? _EFAULT : 0;
+}
+
+struct sched_attr_ {
+    dword_t size, policy;
+    qword_t flags;
+    int_t nice;
+    dword_t priority;
+    qword_t runtime, deadline, period;
+};
+int_t sys_sched_getattr(pid_t_ pid, addr_t attr_addr, dword_t size, dword_t flags) {
+    STRACE("sched_getattr(%d, %#llx, %d, %d)", pid, (long long) attr_addr, size, flags);
+    struct sched_attr_ attr = {.size = sizeof(attr), .policy = SCHED_OTHER_};
+    if (pid < 0 || flags != 0 || size < sizeof(attr))
+        return _EINVAL;
+    return user_put(attr_addr, attr) ? _EFAULT : 0;
+}
+int_t sys_sched_setattr(pid_t_ pid, addr_t attr_addr, dword_t flags) {
+    STRACE("sched_setattr(%d, %#llx, %d)", pid, (long long) attr_addr, flags);
+    struct sched_attr_ attr;
+    if (user_get(attr_addr, attr))
+        return _EFAULT;
+    // SCHED_BATCH and SCHED_IDLE are hints
+    if (pid < 0 || flags != 0 || attr.priority != 0)
+        return _EINVAL;
+    return attr.policy == SCHED_OTHER_ || attr.policy == 3 || attr.policy == 5 ? 0 : _EPERM;
+}

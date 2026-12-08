@@ -61,6 +61,7 @@ struct sigaction_ {
 #define SIGSYS_    31
 
 #define SI_USER_ 0
+#define SI_QUEUE_ -1
 #define SI_TIMER_ -2
 #define SI_TKILL_ -6
 #define SI_KERNEL_ 128
@@ -103,6 +104,11 @@ struct siginfo_ {
             addr_t addr;
             int_t syscall;
         } sigsys;
+        struct {
+            pid_t_ pid;
+            uid_t_ uid;
+            union sigval_ value;
+        } queue;
         struct {
             int_t timer;
             int_t overrun;

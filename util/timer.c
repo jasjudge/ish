@@ -58,13 +58,28 @@ static void *timer_thread(void *param) {
     return NULL;
 }
 
+static struct timer_spec timer_get_unlocked(struct timer *timer, struct timespec now) {
+    struct timer_spec spec = {.interval = timer->interval};
+    if (timer->active) {
+        spec.value = timespec_subtract(timer->end, now);
+        // 0 means that it's not running
+        if (!timespec_positive(spec.value))
+            spec.value = (struct timespec) {.tv_nsec = 1000};
+    }
+    return spec;
+}
+struct timer_spec timer_get(struct timer *timer) {
+    lock(&timer->lock);
+    struct timer_spec spec = timer_get_unlocked(timer, timespec_now(timer->clockid));
+    unlock(&timer->lock);
+    return spec;
+}
+
 int timer_set(struct timer *timer, struct timer_spec spec, struct timer_spec *oldspec) {
     lock(&timer->lock);
     struct timespec now = timespec_now(timer->clockid);
-    if (oldspec != NULL) {
-        oldspec->value = timespec_subtract(timer->end, now);
-        oldspec->interval = timer->interval;
-    }
+    if (oldspec != NULL)
+        *oldspec = timer_get_unlocked(timer, now);
 
     timer->start = now;
     timer->end = timespec_add(timer->start, spec.value);
