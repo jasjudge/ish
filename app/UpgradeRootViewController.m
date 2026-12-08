@@ -39,12 +39,24 @@
     self.terminalView.terminal = self.terminal;
 #endif
     self.upgradeButton.enabled = NO;
-    if (FsNeedsRepositoryUpdate()) {
+    if (self.packages != nil) {
+        self.navigationItem.title = @"Install Programs";
+        self.upgradeButton.enabled = YES;
+        // Keep the lines short, because they get cut off if the terminal gets narrower
+        [self printToTerminal:@"# apk add \\\n    %@", [self.packages componentsJoinedByString:@" \\\n    "]];
+    } else if (FsNeedsRepositoryUpdate()) {
         self.upgradeButton.enabled = YES;
         [self printToTerminal:@"# /sbin/apk upgrade"];
     } else {
         [self showAlertWithTitle:@"fuck" message:@"No update needed. If you're seeing this message, there's a bug."];
     }
+}
+
+- (NSArray<NSString *> *)command {
+    if (self.packages != nil)
+        // -U gets the latest list of packages first, like apk update. --upgrade is for the ones that are already installed.
+        return [@[@"/sbin/apk", @"add", @"-U", @"--upgrade"] arrayByAddingObjectsFromArray:self.packages];
+    return @[@"/sbin/apk", @"upgrade"];
 }
 
 - (void)printToTerminal:(NSString *)message, ... {
@@ -73,7 +85,12 @@
     [self setDismissable:YES];
     int code = [notif.userInfo[@"code"] intValue];
     [self printToTerminal:@"\n"];
-    if (code != 0) {
+    if (self.packages != nil) {
+        if (code != 0)
+            [self printToTerminal:@"Couldn't install everything. Check your internet connection and the messages above, then try again.\n"];
+        else
+            [self printToTerminal:@"Done! You can use the programs now.\n"];
+    } else if (code != 0) {
         [self printToTerminal:@"Upgrade failed with exit status %d.\nPlease send a bug report.\n", code];
     } else {
         lock(&pids_lock);
@@ -95,12 +112,16 @@
     int err = become_new_init_child();
     if (err < 0)
         return err;
-    FsUpdateOnlyRepositoriesFile();
+    if (self.packages == nil)
+        FsUpdateOnlyRepositoriesFile();
     NSString *stdioFile = [NSString stringWithFormat:@"/dev/pts/%d", self.tty->num];
     err = create_stdio(stdioFile.fileSystemRepresentation, TTY_PSEUDO_SLAVE_MAJOR, self.tty->num);
     if (err < 0)
         return err;
-    err = do_execve("/sbin/apk", 2, "/sbin/apk\0upgrade\0", "TERM=xterm-256color\0");
+    NSArray<NSString *> *command = self.command;
+    char argv[4096];
+    [Terminal convertCommand:command toArgs:argv limitSize:sizeof(argv)];
+    err = do_execve(command[0].UTF8String, command.count, argv, "TERM=xterm-256color\0PATH=/usr/sbin:/usr/bin:/sbin:/bin\0");
     if (err < 0)
         return err;
     self.upgradePid = current->pid;
@@ -118,7 +139,8 @@
     [self printToTerminal:@"\n"];
     int err = [self startUpgrade];
     if (err < 0) {
-        [self showAlertWithTitle:@"Failed to start upgrade" message:@"error %d", err];
+        [self setDismissable:YES];
+        [self showAlertWithTitle:self.packages != nil ? @"Failed to start installing" : @"Failed to start upgrade" message:@"error %d", err];
     }
 }
 

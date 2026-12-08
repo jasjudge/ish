@@ -97,7 +97,7 @@ static NSURL *url_for_mount(struct mount *mount) {
     return (__bridge NSURL *) mount->data;
 }
 
-static NSString *const kMountBookmarks = @"iOS Mount Bookmarks";
+NSString *const kMountBookmarks = @"iOS Mount Bookmarks";
 #define BOOKMARK_PATH_ENCODING NSISOLatin1StringEncoding
 // To avoid locking issues, only access from the main thread
 static NSMutableDictionary<NSString *, NSData *> *ios_mount_bookmarks;

@@ -4,6 +4,7 @@ Changes made in this fork by [jasjudge](https://github.com/jasjudge), compared t
 
 ## Unreleased: ARM64
 
+- Added "Install Recommended Programs" and "Reset Filesystem" to the Filesystems settings. The first one installs ffmpeg, Python, pip, nano, and OpenSSH with `apk`. The second one deletes all filesystems and installs a new one.
 - The app doesn't contain code made from GPLv3 programs, so that it can be on the App Store. This makes ffmpeg, GCC, Bash, and a few others slower. Set `ISH_PRECOMPILED_GPL3` to `YES` in `app/iSH.xcconfig` to include it.
 - The app is called Shellix. The About screen's links for feedback and GitHub go to this fork.
 - Programs with several threads really run at the same time. Freeing or allocating memory could make a thread wait for a long time if other threads were busy. Encoding a 720p video with x264 on 11 cores takes less than half the time, and uses as many cores as on macOS.

@@ -8,6 +8,8 @@
 #import <FileProvider/FileProvider.h>
 #import "Roots.h"
 #import "AppGroup.h"
+#import "UserPreferences.h"
+#import "iOSFS.h"
 #import "NSObject+SaneKVO.h"
 #include "tools/fakefs.h"
 
@@ -26,6 +28,7 @@ static NSURL *RootsDir(void) {
 }
 
 static NSString *kDefaultRoot = @"Default Root";
+static NSString *kResetRoots = @"Reset Filesystems";
 
 @interface Roots ()
 @property NSMutableOrderedSet<NSString *> *roots;
@@ -38,10 +41,11 @@ static NSString *kDefaultRoot = @"Default Root";
 
 - (instancetype)init {
     if (self = [super init]) {
+        BOOL wasReset = [self resetIfNeeded];
         NSError *error = nil;
         NSArray<NSString *> *rootNames = [NSFileManager.defaultManager contentsOfDirectoryAtPath:RootsDir().path error:&error];
         NSAssert(error == nil, @"couldn't list roots: %@", error);
-        self.roots = [[self removeX86Roots:rootNames] mutableCopy];
+        self.roots = [NSMutableOrderedSet orderedSetWithArray:[self removeX86Roots:rootNames]];
         if (!self.roots.count) {
             // import default root
             NSError *error;
@@ -58,12 +62,65 @@ static NSString *kDefaultRoot = @"Default Root";
                 self.defaultRoot = self.roots[0];
             [self syncFileProviderDomains];
         }];
-        [self syncFileProviderDomains];
+        if (wasReset) {
+            // The new filesystem can have the same name as an old one, so this has to happen before adding it again
+            self.updatingDomains = YES;
+            [NSFileProviderManager removeAllDomainsWithCompletionHandler:^(NSError *error) {
+                if (error != nil)
+                    NSLog(@"error removing domains: %@", error);
+                self.updatingDomains = NO;
+                [self syncFileProviderDomains];
+            }];
+        } else {
+            [self syncFileProviderDomains];
+        }
 
         if ((!self.defaultRoot || ![self.roots containsObject:self.defaultRoot]) && self.roots.count)
             self.defaultRoot = self.roots.firstObject;
     }
     return self;
+}
+
+- (BOOL)resetOnNextLaunch {
+    return [NSUserDefaults.standardUserDefaults boolForKey:kResetRoots];
+}
+- (void)setResetOnNextLaunch:(BOOL)reset {
+    [NSUserDefaults.standardUserDefaults setBool:reset forKey:kResetRoots];
+    [NSUserDefaults.standardUserDefaults synchronize];
+}
+
+- (BOOL)resetIfNeeded {
+    NSFileManager *manager = NSFileManager.defaultManager;
+    // Deleting lots of files takes a while, and iOS kills apps that take too long to start. So
+    // just move them out of the way first. If the app gets closed before they're all deleted,
+    // continue the next time.
+    NSURL *trash = [ContainerURL() URLByAppendingPathComponent:@"deleted roots"];
+    BOOL reset = self.resetOnNextLaunch;
+    if (reset) {
+        [manager createDirectoryAtURL:trash withIntermediateDirectories:YES attributes:nil error:nil];
+        NSURL *destination = [trash URLByAppendingPathComponent:NSUUID.UUID.UUIDString];
+        NSError *error;
+        if ([manager moveItemAtURL:RootsDir() toURL:destination error:&error]) {
+            [manager createDirectoryAtURL:RootsDir() withIntermediateDirectories:YES attributes:nil error:nil];
+            // Copies of files that were opened in other apps
+            NSURL *storage = NSFileProviderManager.defaultManager.documentStorageURL;
+            for (NSURL *url in [manager contentsOfDirectoryAtURL:storage includingPropertiesForKeys:nil options:0 error:nil])
+                [manager removeItemAtURL:url error:nil];
+            // Settings that might depend on something in the old filesystems
+            for (NSString *key in @[kDefaultRoot, kPreferenceLaunchCommandKey, kPreferenceBootCommandKey, kMountBookmarks])
+                [NSUserDefaults.standardUserDefaults removeObjectForKey:key];
+        } else {
+            NSLog(@"failed to reset filesystems: %@", error);
+            reset = NO;
+        }
+        self.resetOnNextLaunch = NO;
+    }
+    if ([manager fileExistsAtPath:trash.path]) {
+        dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
+            [manager removeItemAtURL:trash error:nil];
+        });
+    }
+    return reset;
 }
 
 // This used to run x86 programs instead of ARM64. Filesystems from before that can't be

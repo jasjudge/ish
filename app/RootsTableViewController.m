@@ -6,6 +6,8 @@
 //
 
 #import "Roots.h"
+#import "CurrentRoot.h"
+#import "UpgradeRootViewController.h"
 #import "RootsTableViewController.h"
 #import "ProgressReportViewController.h"
 #import "UIApplication+OpenURL.h"
@@ -14,6 +16,17 @@
 
 @interface RootsTableViewController ()
 @end
+
+enum {
+    RootsSection,
+    InstallSection,
+    ResetSection,
+    NumberOfSections,
+};
+
+static NSArray<NSString *> *RecommendedPackages(void) {
+    return @[@"ffmpeg", @"python3", @"py3-pip", @"nano", @"openssh"];
+}
 
 @interface RootDetailViewController : UITableViewController <UIDocumentPickerDelegate, UITextFieldDelegate>
 
@@ -37,13 +50,42 @@
 }
 
 - (NSInteger)numberOfSectionsInTableView:(UITableView *)tableView {
-    return 1;
+    return NumberOfSections;
 }
 - (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section {
-    return Roots.instance.roots.count;
+    return section == RootsSection ? Roots.instance.roots.count : 1;
+}
+
+- (NSString *)tableView:(UITableView *)tableView titleForFooterInSection:(NSInteger)section {
+    switch (section) {
+        case InstallSection:
+            return @"Installs ffmpeg, Python, pip, nano, and OpenSSH from Alpine Linux into the filesystem mounted at /. Downloads about 75 MB, and uses about 180 MB of storage.";
+        case ResetSection:
+            return @"Deletes all filesystems with everything in them, and installs a new one.";
+        default:
+            return nil;
+    }
+}
+
+// FsIsManaged means it's Alpine. In recovery mode, nothing is running.
+- (BOOL)canInstallPackages {
+    return FsIsManaged() && ![NSUserDefaults.standardUserDefaults boolForKey:@"recovery"];
 }
 
 - (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath {
+    if (indexPath.section != RootsSection) {
+        UITableViewCell *cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:nil];
+        if (indexPath.section == InstallSection) {
+            cell.textLabel.text = @"Install Recommended Programs";
+            cell.textLabel.enabled = cell.userInteractionEnabled = self.canInstallPackages;
+            cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
+        } else {
+            cell.textLabel.text = @"Reset Filesystem";
+            cell.textLabel.textColor = UIColor.systemRedColor;
+        }
+        return cell;
+    }
+
     NSString *ident = @"Root";
     if ([Roots.instance.roots[indexPath.row] isEqual:Roots.instance.defaultRoot])
         ident = @"Default Root";
@@ -54,6 +96,44 @@
 
 - (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)indexPath {
     [tableView deselectRowAtIndexPath:indexPath animated:YES];
+    if (indexPath.section == InstallSection)
+        [self installPackages];
+    else if (indexPath.section == ResetSection)
+        [self confirmReset];
+}
+
+- (void)installPackages {
+    UpgradeRootViewController *vc = [[UIStoryboard storyboardWithName:@"About" bundle:nil] instantiateViewControllerWithIdentifier:@"Upgrade"];
+    vc.packages = RecommendedPackages();
+    [self.navigationController pushViewController:vc animated:YES];
+}
+
+- (void)confirmReset {
+    NSString *names = [Roots.instance.roots.array componentsJoinedByString:@", "];
+    UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Delete everything?"
+                                                                   message:[NSString stringWithFormat:@"All your files, installed programs, and SSH keys in Shellix will be permanently deleted. This can't be undone.\n\nFilesystems that will be deleted: %@", names]
+                                                            preferredStyle:UIAlertControllerStyleAlert];
+    [alert addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
+    [alert addAction:[UIAlertAction actionWithTitle:@"Delete Everything" style:UIAlertActionStyleDestructive handler:^(UIAlertAction *action) {
+        [self scheduleReset];
+    }]];
+    [self presentViewController:alert animated:YES completion:nil];
+}
+
+- (void)scheduleReset {
+    Roots.instance.resetOnNextLaunch = YES;
+    // Closing the app when it's in the background makes sure it starts from the beginning when it's opened again
+    id observer = [NSNotificationCenter.defaultCenter addObserverForName:UIApplicationDidEnterBackgroundNotification object:nil queue:nil usingBlock:^(NSNotification *notification) {
+        exit(0);
+    }];
+    UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Open Shellix again to finish"
+                                                                   message:@"Go to the Home Screen, then open Shellix again. Everything will be deleted when it starts."
+                                                            preferredStyle:UIAlertControllerStyleAlert];
+    [alert addAction:[UIAlertAction actionWithTitle:@"Cancel Reset" style:UIAlertActionStyleCancel handler:^(UIAlertAction *action) {
+        [NSNotificationCenter.defaultCenter removeObserver:observer];
+        Roots.instance.resetOnNextLaunch = NO;
+    }]];
+    [self presentViewController:alert animated:YES completion:nil];
 }
 
 - (void)prepareForSegue:(UIStoryboardSegue *)segue sender:(id)sender {

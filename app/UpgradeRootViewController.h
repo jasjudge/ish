@@ -9,7 +9,11 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
+// Runs apk in a terminal
 @interface UpgradeRootViewController : UIViewController
+
+// If this is set, install these packages instead of upgrading
+@property (nonatomic, nullable) NSArray<NSString *> *packages;
 
 @end
 

@@ -710,7 +710,7 @@
         <!--Upgrade-->
         <scene sceneID="D8q-Fv-Sfr">
             <objects>
-                <viewController title="Upgrade" id="9eV-Jd-Xng" customClass="UpgradeRootViewController" sceneMemberID="viewController">
+                <viewController storyboardIdentifier="Upgrade" title="Upgrade" id="9eV-Jd-Xng" customClass="UpgradeRootViewController" sceneMemberID="viewController">
                     <view key="view" contentMode="scaleToFill" id="GV8-4O-0fU">
                         <rect key="frame" x="0.0" y="0.0" width="320" height="568"/>
                         <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>

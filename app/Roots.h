@@ -29,6 +29,10 @@ NS_ASSUME_NONNULL_BEGIN
 - (BOOL)destroyRootNamed:(NSString *)name error:(NSError **)error;
 - (BOOL)renameRoot:(NSString *)name toName:(NSString *)newName error:(NSError **)error;
 
+// If this is set, all the filesystems get deleted and replaced with a new one the next time
+// the app starts. They can't be deleted right away because one of them is in use.
+@property BOOL resetOnNextLaunch;
+
 @end
 
 NS_ASSUME_NONNULL_END
