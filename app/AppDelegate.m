@@ -6,6 +6,7 @@
 //
 
 #include <resolv.h>
+#include <sys/stat.h>
 #include <arpa/inet.h>
 #include <netdb.h>
 #import <SystemConfiguration/SystemConfiguration.h>
@@ -17,7 +18,6 @@
 #import "iOSFS.h"
 #import "SceneDelegate.h"
 #import "PasteboardDevice.h"
-#import "LocationDevice.h"
 #import "NSObject+SaneKVO.h"
 #import "Roots.h"
 #import "TerminalViewController.h"
@@ -190,10 +190,10 @@ static void ish_install_anon_cap(void) {
     }
     generic_mknodat(AT_PWD, "/dev/clipboard", S_IFCHR|0666, dev_make(DYN_DEV_MAJOR, DEV_CLIPBOARD_MINOR));
     
-    err = dyn_dev_register(&location_dev, DEV_CHAR, DYN_DEV_MAJOR, DEV_LOCATION_MINOR);
-    if (err != 0)
-        return err;
-    generic_mknodat(AT_PWD, "/dev/location", S_IFCHR|0666, dev_make(DYN_DEV_MAJOR, DEV_LOCATION_MINOR));
+    // Older versions had a device for this
+    struct statbuf statbuf;
+    if (generic_statat(AT_PWD, "/dev/location", &statbuf, false) == 0 && S_ISCHR(statbuf.mode) && statbuf.rdev == dev_make(DYN_DEV_MAJOR, DEV_OLD_LOCATION_MINOR))
+        generic_unlinkat(AT_PWD, "/dev/location");
 
     err = videoenc_init();
     if (err != 0)

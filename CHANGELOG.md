@@ -5,6 +5,7 @@ Changes made in this fork by [jasjudge](https://github.com/jasjudge), compared t
 ## Unreleased: ARM64
 
 - The version is now 1.0.
+- Removed `/dev/location`, and the permission to use the location. This also means that reading it can't be used to keep the app running in the background anymore.
 - Added the licenses of everything in the app, and a privacy policy, to the settings. Added privacy manifests.
 - The app doesn't close itself anymore when starting from another filesystem or leaving recovery mode. It asks to be opened again instead.
 - Removed the message about activating apk, which linked to iSH's site. Removed code that used a private function to close the app.
@@ -139,6 +140,8 @@ Changes made in this fork by [jasjudge](https://github.com/jasjudge), compared t
 - `app/Info.plist`
 - `app/iSH.entitlements`
 - `app/iSH.xcconfig`
+- `app/LocationDevice.h` (removed)
+- `app/LocationDevice.m` (removed)
 - `app/NotLinux.xcconfig`
 - `app/Project.xcconfig`
 - `app/Roots.m`

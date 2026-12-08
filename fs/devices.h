@@ -39,7 +39,8 @@
 // /dev/clipboard
 #define DEV_CLIPBOARD_MINOR 0
 // /dev/gps
-#define DEV_LOCATION_MINOR 1
+// This was /dev/location, so it shouldn't be used for something else
+#define DEV_OLD_LOCATION_MINOR 1
 // /dev/video-encoder
 #define DEV_VIDEO_ENCODER_MINOR 2
 
