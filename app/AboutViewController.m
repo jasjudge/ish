@@ -52,7 +52,7 @@
                                                                                  action:@selector(exitRecovery:)];
         self.navigationItem.leftBarButtonItem = nil;
     }
-    _versionLabel.text = [NSString stringWithFormat:@"Shellbox %@ (Build %@), based on iSH",
+    _versionLabel.text = [NSString stringWithFormat:@"Shellix %@ (Build %@), based on iSH",
                           [[NSBundle mainBundle] objectForInfoDictionaryKey:@"CFBundleShortVersionString"],
                           [[NSBundle mainBundle] objectForInfoDictionaryKey:@"CFBundleVersion"]];
 
@@ -129,7 +129,7 @@
 - (NSString *)tableView:(UITableView *)tableView titleForFooterInSection:(NSInteger)section {
     if (section == 1) { // filesystems / upgrade
         if (!FsIsManaged()) {
-            return @"The current filesystem is not managed by Shellbox.";
+            return @"The current filesystem is not managed by Shellix.";
         } else if (!FsNeedsRepositoryUpdate()) {
             return [NSString stringWithFormat:@"The current filesystem is using %s, which is the latest version.", CURRENT_APK_VERSION_STRING];
         } else {

@@ -1,7 +1,7 @@
 # [iSH](https://ish.app)
 
 > [!IMPORTANT]
-> **This is Shellbox, a modified version of [iSH](https://github.com/ish-app/ish)**, changed by [jasjudge](https://github.com/jasjudge) since December 2026 to support iPhone Duo and run programs faster. See [CHANGELOG.md](CHANGELOG.md) for what's different. It isn't affiliated with or endorsed by the iSH developers. It's available under the same license as iSH (see [LICENSE.md](LICENSE.md) and [LICENSE.IOS](LICENSE.IOS)).
+> **This is Shellix, a modified version of [iSH](https://github.com/ish-app/ish)**, changed by [jasjudge](https://github.com/jasjudge) since December 2026 to support iPhone Duo and run programs faster. See [CHANGELOG.md](CHANGELOG.md) for what's different. It isn't affiliated with or endorsed by the iSH developers. It's available under the same license as iSH (see [LICENSE.md](LICENSE.md) and [LICENSE.IOS](LICENSE.IOS)).
 >
 > The links below, including the App Store and TestFlight, are for the original iSH.
 

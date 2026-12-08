@@ -456,7 +456,7 @@ static struct dev_ops videoenc_dev = {
 
 static const char hwencode_script[] =
 "#!/bin/sh\n"
-"# Created by Shellbox, and replaced every time it starts. Make a copy if you want to change it.\n"
+"# Created by Shellix, and replaced every time it starts. Make a copy if you want to change it.\n"
 "usage() {\n"
 "    echo \"usage: hwencode [-c h264|hevc] [-b kilobits per second] [-s WIDTHxHEIGHT] input output\" >&2\n"
 "    echo \"Encodes a video with the hardware encoder. The sound is copied as is.\" >&2\n"
