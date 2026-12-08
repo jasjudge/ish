@@ -65,6 +65,13 @@ int generic_statat(struct fd *at, const char *path_raw, struct statbuf *stat, bo
     memset(stat, 0, sizeof(*stat));
     err = mount->fs->stat(mount, path, stat);
     mount_release(mount);
+    if (err == _ENOENT && follow_links) {
+        struct fd *fd = proc_fd_open(at, path_raw);
+        if (fd != NULL) {
+            err = fd->mount->fs->fstat(fd, stat);
+            fd_close(fd);
+        }
+    }
     return err;
 }
 

@@ -117,6 +117,8 @@ static const struct siginfo_ SIGINFO_NIL = {
     .code = SI_KERNEL_,
 };
 
+typedef uint64_t sigset_t_;
+
 struct sigqueue {
     struct list queue;
     struct siginfo_ info;
@@ -151,6 +153,10 @@ int send_group_signal(dword_t pgid, int sig, struct siginfo_ info);
 // check for and deliver pending signals on current
 // must be called without pids_lock, current->group->lock, or current->sighand->lock
 void receive_signals(void);
+// take a signal that's in the set off the queue, must be called with the task's sighand->lock
+bool signal_dequeue(struct task *task, sigset_t_ set, struct siginfo_ *info);
+// wake up anyone waiting for this signal with a signalfd
+void signalfd_notify(int sig);
 // Whether the current task has a signal that receive_signals would do something with, so
 // that a system call should return EINTR instead of waiting any longer
 bool signal_pending(void);
@@ -174,7 +180,6 @@ int64_t sys_sigreturn(void);
 #define SIG_BLOCK_ 0
 #define SIG_UNBLOCK_ 1
 #define SIG_SETMASK_ 2
-typedef uint64_t sigset_t_;
 dword_t sys_rt_sigprocmask(dword_t how, addr_t set, addr_t oldset, dword_t size);
 int_t sys_rt_sigpending(addr_t set_addr, dword_t size);
 

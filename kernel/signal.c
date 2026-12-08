@@ -99,6 +99,7 @@ void deliver_signal(struct task *task, int sig, struct siginfo_ info) {
     deliver_signal_unlocked(task, sig, info);
     unlock(&task->sighand->lock);
     cpu_poke(&task->cpu);
+    signalfd_notify(sig);
 }
 
 void send_signal(struct task *task, int sig, struct siginfo_ info) {
@@ -125,7 +126,10 @@ void send_signal(struct task *task, int sig, struct siginfo_ info) {
     if (sighand == NULL)
         return;
     lock(&sighand->lock);
-    if (signal_action(sighand, sig) != SIGNAL_IGNORE) {
+    // If it's blocked, what happens to it is decided when it's unblocked, or it's received
+    // some other way
+    bool deliver = signal_action(sighand, sig) != SIGNAL_IGNORE || sigset_has(task->blocked, sig);
+    if (deliver) {
         deliver_signal_unlocked(task, sig, info);
         // Poke the target CPU so it exits the JIT loop at the next gadget
         // boundary instead of waiting for INT_TIMER (up to 1024 cycles).
@@ -133,6 +137,8 @@ void send_signal(struct task *task, int sig, struct siginfo_ info) {
         cpu_poke(&task->cpu);
     }
     unlock(&sighand->lock);
+    if (deliver)
+        signalfd_notify(sig);
 
     if (sig == SIGCONT_ || sig == SIGKILL_) {
         lock(&task->group->lock);
@@ -971,6 +977,30 @@ int_t sys_pause(void) {
     return _EINTR;
 }
 
+bool signal_dequeue(struct task *task, sigset_t_ set, struct siginfo_ *info) {
+    struct sigqueue *sigqueue, *found = NULL;
+    list_for_each_entry(&task->queue, sigqueue, queue) {
+        if (sigset_has(set, sigqueue->info.sig)) {
+            found = sigqueue;
+            break;
+        }
+    }
+    if (found == NULL) {
+        task->pending &= ~set;
+        return false;
+    }
+    list_remove(&found->queue);
+    *info = found->info;
+    free(found);
+
+    // There can be more than one of the same realtime signal
+    list_for_each_entry(&task->queue, sigqueue, queue)
+        if (sigqueue->info.sig == info->sig)
+            return true;
+    sigset_del(&task->pending, info->sig);
+    return true;
+}
+
 int_t sys_rt_sigtimedwait(addr_t set_addr, addr_t info_addr, addr_t timeout_addr, uint_t set_size) {
     sigset_t_ set;
     int err = user_get_sigset(set_addr, set_size, &set);
@@ -1017,20 +1047,11 @@ int_t sys_rt_sigtimedwait(addr_t set_addr, addr_t info_addr, addr_t timeout_addr
         return _EAGAIN;
     }
 
-    struct sigqueue *sigqueue;
-    bool found = false;
-    list_for_each_entry(&current->queue, sigqueue, queue) {
-        if (sigset_has(set, sigqueue->info.sig)) {
-            found = true;
-            list_remove(&sigqueue->queue);
-            break;
-        }
-    }
+    struct siginfo_ info;
+    bool found = signal_dequeue(current, set, &info);
     unlock(&current->sighand->lock);
     if (!found)
         return _EINTR;
-    struct siginfo_ info = sigqueue->info;
-    free(sigqueue);
     if (info_addr != 0)
         if (user_put(info_addr, info))
             return _EFAULT;

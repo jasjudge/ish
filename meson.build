@@ -151,6 +151,8 @@ if get_option('kernel') == 'ish'
         'kernel/seccomp.c',
         'kernel/eventfd.c',
         'kernel/pidfd.c',
+        'kernel/signalfd.c',
+        'kernel/memfd.c',
         'kernel/inotify.c',
         'kernel/ipc.c',
         'kernel/ptrace.c',

@@ -85,7 +85,7 @@ syscall_t syscall_table[] = {
     [71]  = (syscall_t) sys_sendfile64,
     [72]  = (syscall_t) sys_pselect,
     [73]  = (syscall_t) sys_ppoll,
-    [74]  = (syscall_t) syscall_stub, // signalfd4
+    [74]  = (syscall_t) sys_signalfd4,
     [75]  = (syscall_t) syscall_stub, // vmsplice
     [76]  = (syscall_t) sys_splice,
     [77]  = (syscall_t) syscall_stub, // tee
@@ -179,7 +179,7 @@ syscall_t syscall_table[] = {
     [165] = (syscall_t) sys_getrusage,
     [166] = (syscall_t) sys_umask,
     [167] = (syscall_t) sys_prctl,
-    [168] = (syscall_t) syscall_stub, // getcpu
+    [168] = (syscall_t) sys_getcpu,
     [169] = (syscall_t) sys_gettimeofday,
     [170] = (syscall_t) sys_settimeofday,
     [171] = (syscall_t) syscall_stub, // adjtimex
@@ -275,9 +275,9 @@ syscall_t syscall_table[] = {
     [276] = (syscall_t) sys_renameat2,
     [277] = (syscall_t) sys_seccomp,
     [278] = (syscall_t) sys_getrandom,
-    [279] = (syscall_t) syscall_silent_stub, // memfd_create
+    [279] = (syscall_t) sys_memfd_create,
     [280] = (syscall_t) syscall_stub, // bpf
-    [281] = (syscall_t) sys_execve, // execveat
+    [281] = (syscall_t) sys_execveat,
     [282] = (syscall_t) syscall_stub, // userfaultfd
     [283] = (syscall_t) sys_membarrier, // membarrier
     [284] = (syscall_t) syscall_stub, // mlock2
@@ -293,7 +293,7 @@ syscall_t syscall_table[] = {
     // to the older ABI; the few that we actually implement unblock specific
     // CLIs that hit hard-error paths instead of falling back.
     [292 ... 423] = (syscall_t) syscall_silent_stub,    // io_pgetevents/rseq/etc.
-    [424] = (syscall_t) syscall_stub, // pidfd_send_signal
+    [424] = (syscall_t) sys_pidfd_send_signal,
     [425] = (syscall_t) syscall_silent_stub, // io_uring_setup (Node fallback to epoll)
     [426] = (syscall_t) syscall_silent_stub, // io_uring_enter
     [427] = (syscall_t) syscall_silent_stub, // io_uring_register
@@ -301,13 +301,15 @@ syscall_t syscall_table[] = {
     [434] = (syscall_t) sys_pidfd_open, // pidfd_open
     [435] = (syscall_t) sys_clone3, // clone3 (bun/JSC uses it directly)
     [436] = (syscall_t) sys_close_range,    // *** unblocks a Bun program ***
-    [437] = (syscall_t) syscall_stub, // openat2 (glibc falls back to openat)
-    [438] = (syscall_t) syscall_stub, // pidfd_getfd
+    [437] = (syscall_t) sys_openat2,
+    [438] = (syscall_t) sys_pidfd_getfd,
     [439] = (syscall_t) sys_faccessat,      // *** unblocks Google gemini-cli (faccessat2 reuses sys_faccessat) ***
     [440] = (syscall_t) syscall_silent_stub, // process_madvise
-    [441] = (syscall_t) syscall_silent_stub, // epoll_pwait2 (libuv falls back)
+    [441] = (syscall_t) sys_epoll_pwait2,
     [442 ... 448] = (syscall_t) syscall_stub, // mount_setattr/quotactl_fd/landlock/memfd_secret/process_mrelease
     [449] = (syscall_t) syscall_stub, // futex_waitv
+    [450 ... 451] = (syscall_t) syscall_stub, // set_mempolicy_home_node, cachestat
+    [452] = (syscall_t) sys_fchmodat2,
 };
 
 #define NUM_SYSCALLS (sizeof(syscall_table) / sizeof(syscall_table[0]))

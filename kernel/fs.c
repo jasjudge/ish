@@ -86,6 +86,168 @@ fd_t sys_openat(fd_t at_f, addr_t path_addr, dword_t flags, mode_t_ mode) {
     return f_install(fd, flags);
 }
 
+struct open_how_ {
+    qword_t flags;
+    qword_t mode;
+    qword_t resolve;
+};
+#define RESOLVE_NO_XDEV_ 0x01
+#define RESOLVE_NO_MAGICLINKS_ 0x02
+#define RESOLVE_NO_SYMLINKS_ 0x04
+#define RESOLVE_BENEATH_ 0x08
+#define RESOLVE_IN_ROOT_ 0x10
+#define RESOLVE_CACHED_ 0x20
+
+// Follows a path with the restrictions of openat2, and puts an absolute path without any
+// links in out. The last component might still be a link if nofollow is set.
+static int resolve_restricted(struct fd *at, const char *path, qword_t resolve, bool nofollow, char *out) {
+    bool scoped = resolve & (RESOLVE_BENEATH_|RESOLVE_IN_ROOT_);
+    char base[MAX_PATH];
+    lock(&current->fs->lock);
+    struct fd *base_fd = at == AT_PWD ? current->fs->pwd : at;
+    int err = generic_getpath(base_fd, base);
+    unlock(&current->fs->lock);
+    if (err < 0)
+        return err;
+    if (strcmp(base, "/") == 0)
+        base[0] = '\0';
+    // out never gets shorter than this
+    size_t base_len = scoped ? strlen(base) : 0;
+
+    char rest[MAX_PATH];
+    if (strlen(path) >= sizeof(rest))
+        return _ENAMETOOLONG;
+    strcpy(rest, path);
+    strcpy(out, base);
+    int links = 0;
+    bool restart = true; // rest is either the original path or the target of a link
+    char *p = rest;
+    for (;;) {
+        if (restart && *p == '/') {
+            if (resolve & RESOLVE_BENEATH_)
+                return _EXDEV;
+            out[base_len] = '\0';
+        }
+        restart = false;
+        while (*p == '/')
+            p++;
+        if (*p == '\0')
+            break;
+        size_t len = strcspn(p, "/");
+        const char *after = p + len;
+        bool last = after[strspn(after, "/")] == '\0';
+        size_t out_len = strlen(out);
+        if (len == 1 && p[0] == '.') {
+            p += len;
+            continue;
+        }
+        if (len == 2 && p[0] == '.' && p[1] == '.') {
+            if (out_len <= base_len) {
+                if (resolve & RESOLVE_BENEATH_)
+                    return _EXDEV;
+            } else {
+                *strrchr(out, '/') = '\0';
+            }
+            p += len;
+            continue;
+        }
+        if (out_len + 1 + len >= MAX_PATH)
+            return _ENAMETOOLONG;
+        out[out_len] = '/';
+        memcpy(&out[out_len + 1], p, len);
+        out[out_len + 1 + len] = '\0';
+
+        if (last && nofollow && *after == '\0')
+            break;
+        char target[MAX_PATH];
+        ssize_t size = generic_readlinkat(AT_PWD, out, target, sizeof(target) - 1);
+        if (size == _EINVAL || (size == _ENOENT && last)) {
+            // not a link, or something to be created
+            p += len;
+            continue;
+        }
+        if (size < 0)
+            return size;
+        if (resolve & RESOLVE_NO_SYMLINKS_ || ++links > 40)
+            return _ELOOP;
+        // The links in /proc/pid/fd and some others don't really go through their target's path
+        if (resolve & RESOLVE_NO_MAGICLINKS_ && strncmp(out, "/proc/", 6) == 0 && strcmp(out, "/proc/self") != 0)
+            return _ELOOP;
+        target[size] = '\0';
+        if (size + strlen(after) >= sizeof(target))
+            return _ENAMETOOLONG;
+        strcat(target, after);
+        strcpy(rest, target);
+        p = rest;
+        restart = true;
+        out[out_len] = '\0';
+    }
+    if (out[0] == '\0')
+        strcpy(out, "/");
+    return 0;
+}
+
+fd_t sys_openat2(fd_t at_f, addr_t path_addr, addr_t how_addr, dword_t size) {
+    char path[MAX_PATH];
+    if (user_read_string(path_addr, path, sizeof(path)))
+        return _EFAULT;
+    struct open_how_ how;
+    if (size < sizeof(how))
+        return _EINVAL;
+    if (user_get(how_addr, how))
+        return _EFAULT;
+    // If there's more than this knows about, it has to be zero
+    for (dword_t i = sizeof(how); i < size; i++) {
+        byte_t byte;
+        if (user_get(how_addr + i, byte))
+            return _EFAULT;
+        if (byte != 0)
+            return _E2BIG;
+    }
+    STRACE("openat2(%d, \"%s\", {%#llx, %#llo, %#llx})", at_f, path, (long long) how.flags, (long long) how.mode, (long long) how.resolve);
+    if (how.flags > UINT32_MAX || how.mode & ~07777 || (how.mode != 0 && !(how.flags & O_CREAT_)))
+        return _EINVAL;
+    if (how.resolve & ~(RESOLVE_NO_XDEV_|RESOLVE_NO_MAGICLINKS_|RESOLVE_NO_SYMLINKS_|RESOLVE_BENEATH_|RESOLVE_IN_ROOT_|RESOLVE_CACHED_))
+        return _EINVAL;
+    if (how.resolve & RESOLVE_BENEATH_ && how.resolve & RESOLVE_IN_ROOT_)
+        return _EINVAL;
+    // Nothing is cached, so the program has to try again without this
+    if (how.resolve & RESOLVE_CACHED_)
+        return _EAGAIN;
+
+    struct fd *at = at_fd(at_f);
+    if (at == NULL)
+        return _EBADF;
+    if (path[0] == '\0')
+        return _ENOENT;
+    mode_t_ mode = how.mode;
+    if (how.flags & O_CREAT_)
+        apply_umask(&mode);
+    dword_t flags = how.flags;
+
+    char resolved[MAX_PATH];
+    const char *open_path = path;
+    if (how.resolve != 0) {
+        int err = resolve_restricted(at, path, how.resolve, !!(flags & O_NOFOLLOW_), resolved);
+        if (err < 0)
+            return err;
+        open_path = resolved;
+        // If it has turned into a link since then, don't follow it
+        flags |= O_NOFOLLOW_;
+    }
+    struct fd *fd = generic_openat(how.resolve != 0 ? AT_PWD : at, open_path, flags, mode);
+    if (IS_ERR(fd))
+        return PTR_ERR(fd);
+    if (how.resolve & RESOLVE_NO_XDEV_) {
+        struct fd *base = at == AT_PWD ? current->fs->pwd : at;
+        if (base->mount != fd->mount) {
+            fd_close(fd);
+            return _EXDEV;
+        }
+    }
+    return f_install(fd, how.flags);
+}
+
 fd_t sys_open(addr_t path_addr, dword_t flags, mode_t_ mode) {
     return sys_openat(AT_FDCWD_, path_addr, flags, mode);
 }
@@ -1073,6 +1235,30 @@ dword_t sys_fchmodat(fd_t at_f, addr_t path_addr, dword_t mode) {
     return generic_setattrat(at, path, make_attr(mode, mode), true);
 }
 
+dword_t sys_fchmodat2(fd_t at_f, addr_t path_addr, dword_t mode, dword_t flags) {
+    STRACE("fchmodat2(%d, %#x, %o, %#x)", at_f, path_addr, mode, flags);
+    if (flags & ~(AT_SYMLINK_NOFOLLOW_|AT_EMPTY_PATH_))
+        return _EINVAL;
+    char path[MAX_PATH];
+    if (user_read_string(path_addr, path, sizeof(path)))
+        return _EFAULT;
+    if (path[0] == '\0' && flags & AT_EMPTY_PATH_)
+        return sys_fchmod(at_f, mode);
+    if (flags & AT_SYMLINK_NOFOLLOW_) {
+        struct fd *at = at_fd(at_f);
+        if (at == NULL)
+            return _EBADF;
+        struct statbuf stat;
+        int err = generic_statat(at, path, &stat, false);
+        if (err < 0)
+            return err;
+        // Links don't have permissions of their own
+        if (S_ISLNK(stat.mode))
+            return _EOPNOTSUPP;
+    }
+    return sys_fchmodat(at_f, path_addr, mode);
+}
+
 dword_t sys_chmod(addr_t path_addr, dword_t mode) {
     return sys_fchmodat(AT_FDCWD_, path_addr, mode);
 }
@@ -1148,6 +1334,9 @@ dword_t sys_ftruncate64(fd_t f, off_t_ size) {
     struct fd *fd = f_get(f);
     if (fd == NULL)
         return _EBADF;
+    int err = memfd_check_size(fd, size);
+    if (err < 0)
+        return err;
     return generic_fsetattr(fd, make_attr(size, size));
 }
 
@@ -1178,6 +1367,9 @@ dword_t sys_ftruncate64(fd_t f, dword_t size_low, dword_t size_high) {
     struct fd *fd = f_get(f);
     if (fd == NULL)
         return _EBADF;
+    int err = memfd_check_size(fd, size);
+    if (err < 0)
+        return err;
     return generic_fsetattr(fd, make_attr(size, size));
 }
 

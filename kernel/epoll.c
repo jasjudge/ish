@@ -105,10 +105,10 @@ static int epoll_callback(void *context, int types, union poll_fd_info info) {
     return 1;
 }
 
-static int epoll_wait_held(struct fd *epoll, addr_t events_addr, int_t max_events, int_t timeout);
+static int epoll_wait_held(struct fd *epoll, addr_t events_addr, int_t max_events, struct timespec *timeout);
 
-int_t sys_epoll_wait(fd_t epoll_f, addr_t events_addr, int_t max_events, int_t timeout) {
-    STRACE("epoll_wait(%d, %#x, %d, %d)", epoll_f, events_addr, max_events, timeout);
+// Waits forever if timeout is NULL
+static int_t do_epoll_wait(fd_t epoll_f, addr_t events_addr, int_t max_events, struct timespec *timeout) {
     // [T-ish-poll-member-race] Held across the wait: poll_wait() drops
     // poll->lock while it sleeps, and a close(epfd) from another thread then
     // freed the set under the sleeper, which woke up writing into it.
@@ -122,12 +122,13 @@ int_t sys_epoll_wait(fd_t epoll_f, addr_t events_addr, int_t max_events, int_t t
     return res;
 }
 
-static int epoll_wait_held(struct fd *epoll, addr_t events_addr, int_t max_events, int_t timeout) {
-    struct timespec timeout_ts;
-    if (timeout >= 0) {
-        timeout_ts.tv_sec = timeout / 1000;
-        timeout_ts.tv_nsec = (timeout % 1000) * 1000000;
-    }
+int_t sys_epoll_wait(fd_t epoll_f, addr_t events_addr, int_t max_events, int_t timeout) {
+    STRACE("epoll_wait(%d, %#x, %d, %d)", epoll_f, events_addr, max_events, timeout);
+    struct timespec timeout_ts = {.tv_sec = timeout / 1000, .tv_nsec = (timeout % 1000) * 1000000};
+    return do_epoll_wait(epoll_f, events_addr, max_events, timeout < 0 ? NULL : &timeout_ts);
+}
+
+static int epoll_wait_held(struct fd *epoll, addr_t events_addr, int_t max_events, struct timespec *timeout) {
     if (max_events <= 0)
         return _EINVAL;
     struct epoll_event_ events[max_events];
@@ -140,13 +141,13 @@ static int epoll_wait_held(struct fd *epoll, addr_t events_addr, int_t max_event
       if (wa) {
           dword_t mv = 0; dword_t *vp = mem_ptr(current->mem, wa, MEM_READ); if (vp) mv = *vp;
           if (mv != 0) {  // only log when the watched mutex is held
-              fprintf(stderr, "[epoll] pid=%d enters epoll_wait timeout=%d while mutex 0x%llx = 0x%x; members:\n",
-                      current->pid, timeout, (unsigned long long)wa, mv);
+              fprintf(stderr, "[epoll] pid=%d enters epoll_wait timeout=%ld while mutex 0x%llx = 0x%x; members:\n",
+                      current->pid, timeout ? timeout->tv_sec : -1L, (unsigned long long)wa, mv);
               extern void poll_dump_members(struct poll *p);
               poll_dump_members(epoll->epollfd.poll);
           }
       } }
-    int res = poll_wait(epoll->epollfd.poll, epoll_callback, &context, timeout < 0 ? NULL : &timeout_ts);
+    int res = poll_wait(epoll->epollfd.poll, epoll_callback, &context, timeout);
     STRACE("%d end epoll_wait", current->pid);
     if (res >= 0) {
         for (int i = 0; i < res; i++) {
@@ -175,6 +176,28 @@ int_t sys_epoll_pwait(fd_t epoll_f, addr_t events_addr, int_t max_events, int_t 
     }
 
     return sys_epoll_wait(epoll_f, events_addr, max_events, timeout);
+}
+
+int_t sys_epoll_pwait2(fd_t epoll_f, addr_t events_addr, int_t max_events, addr_t timeout_addr, addr_t sigmask_addr, dword_t sigsetsize) {
+    STRACE("epoll_pwait2(%d, %#x, %d, %#x, %#x)", epoll_f, events_addr, max_events, timeout_addr, sigmask_addr);
+    struct timespec timeout;
+    if (timeout_addr != 0) {
+        struct timespec_ user_timeout;
+        if (user_get(timeout_addr, user_timeout))
+            return _EFAULT;
+        if (user_timeout.sec < 0 || user_timeout.nsec < 0 || user_timeout.nsec >= 1000000000)
+            return _EINVAL;
+        timeout.tv_sec = user_timeout.sec;
+        timeout.tv_nsec = user_timeout.nsec;
+    }
+    if (sigmask_addr != 0) {
+        sigset_t_ mask;
+        int err = user_get_sigset(sigmask_addr, sigsetsize, &mask);
+        if (err)
+            return err;
+        sigmask_set_temp(mask);
+    }
+    return do_epoll_wait(epoll_f, events_addr, max_events, timeout_addr != 0 ? &timeout : NULL);
 }
 
 static int epoll_close(struct fd *fd) {

@@ -541,6 +541,7 @@ dword_t sys_exit_group(dword_t status) {
 #define P_ALL_ 0
 #define P_PID_ 1
 #define P_PGID_ 2
+#define P_PIDFD_ 3
 
 // returns false if the task cannot be reaped and true if the task was reaped
 static bool reap_if_zombie(struct task *task, struct siginfo_ *info_out, struct rusage_ *rusage_out, int options) {
@@ -807,10 +808,23 @@ static void waitid_decode_status(struct siginfo_ *info) {
 
 dword_t sys_waitid(int_t idtype, pid_t_ id, addr_t info_addr, int_t options) {
     STRACE("waitid(%d, %d, %#x, %#x)", idtype, id, info_addr, options);
+    if (idtype == P_PIDFD_) {
+        idtype = P_PID_;
+        id = pidfd_get_pid(id);
+        if (id < 0)
+            return id;
+    }
     struct siginfo_ info = {};
     int_t res = do_wait(idtype, id, &info, NULL, options);
-    if (res < 0 || (res == 0 && info.child.pid == 0))
+    if (res < 0)
         return res;
+    if (res == 0 && info.child.pid == 0) {
+        // This is how programs find out that nothing has happened yet
+        info = (struct siginfo_) {};
+        if (info_addr != 0 && user_put(info_addr, info))
+            return _EFAULT;
+        return 0;
+    }
     // do_wait hands back the raw wait(2)-encoded status, which is what wait4
     // wants but not what waitid does: waitid must report the decoded value in
     // si_status and say which kind of event it was in si_code.

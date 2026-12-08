@@ -160,6 +160,12 @@ void create_some_device_nodes(void) {
 
     generic_mkdirat(AT_PWD, "/dev/pts", 0755);
     generic_mkdirat(AT_PWD, "/dev/shm", 01777);
+
+    // These fail if they already exist, which is fine
+    generic_symlinkat("/proc/self/fd", AT_PWD, "/dev/fd");
+    generic_symlinkat("/proc/self/fd/0", AT_PWD, "/dev/stdin");
+    generic_symlinkat("/proc/self/fd/1", AT_PWD, "/dev/stdout");
+    generic_symlinkat("/proc/self/fd/2", AT_PWD, "/dev/stderr");
 }
 
 int create_stdio(const char *file, int major, int minor) {

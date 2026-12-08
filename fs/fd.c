@@ -20,6 +20,7 @@ struct fd *fd_create(const struct fd_ops *ops) {
     fd->offset = 0;
     list_init(&fd->poll_fds);
     list_init(&fd->pidfd_links);
+    list_init(&fd->signalfd_links);
     lock_init(&fd->poll_lock);
     lock_init(&fd->lock);
     cond_init(&fd->cond);
@@ -242,6 +243,8 @@ void fdtable_do_cloexec(struct fdtable *table) {
 #define F_DUPFD_ 0
 #define F_GETFD_ 1
 #define F_SETFD_ 2
+#define F_ADD_SEALS_ 1033
+#define F_GET_SEALS_ 1034
 #define F_GETFL_ 3
 #define F_SETFL_ 4
 
@@ -337,6 +340,13 @@ dword_t sys_fcntl(fd_t f, dword_t cmd, addr_t arg) {
         case F_SETFL_:
             STRACE("fcntl(%d, F_SETFL, %#x)", f, arg);
             return fd_setflags(fd, arg);
+
+        case F_ADD_SEALS_:
+            STRACE("fcntl(%d, F_ADD_SEALS, %#x)", f, arg);
+            return memfd_add_seals(fd, arg);
+        case F_GET_SEALS_:
+            STRACE("fcntl(%d, F_GET_SEALS)", f);
+            return memfd_get_seals(fd);
 
         case F_GETLK_:
             STRACE("fcntl(%d, F_GETLK, %#x)", f, arg);

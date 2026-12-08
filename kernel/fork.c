@@ -162,6 +162,7 @@ static void fork_rate_wait(struct task *task) {
 #define CLONE_NEWPID_ 0x20000000
 #define CLONE_NEWNET_ 0x40000000
 #define CLONE_IO_ 0x80000000
+#define CLONE_PIDFD_ 0x00001000
 #define IMPLEMENTED_FLAGS (CLONE_VM_|CLONE_FILES_|CLONE_FS_|CLONE_SIGHAND_|CLONE_SYSVSEM_|CLONE_VFORK_|CLONE_THREAD_|\
         CLONE_SETTLS_|CLONE_CHILD_SETTID_|CLONE_PARENT_SETTID_|CLONE_CHILD_CLEARTID_|CLONE_DETACHED_)
 
@@ -290,7 +291,7 @@ fail_free_mem:
     return err;
 }
 
-dword_t sys_clone(dword_t flags, addr_t stack, addr_t ptid, addr_t tls, addr_t ctid) {
+static dword_t do_clone(dword_t flags, addr_t stack, addr_t ptid, addr_t tls, addr_t ctid) {
     STRACE("clone(0x%x, 0x%x, 0x%x, 0x%x, 0x%x)", flags, stack, ptid, tls, ctid);
     if (flags & ~CSIGNAL_ & ~IMPLEMENTED_FLAGS) {
         FIXME("unimplemented clone flags 0x%x", flags & ~CSIGNAL_ & ~IMPLEMENTED_FLAGS);
@@ -385,11 +386,35 @@ dword_t sys_clone(dword_t flags, addr_t stack, addr_t ptid, addr_t tls, addr_t c
     return pid;
 }
 
+static dword_t clone_with_pidfd(dword_t flags, addr_t stack, addr_t ptid, addr_t tls, addr_t ctid, addr_t pidfd_addr) {
+    if (!(flags & CLONE_PIDFD_))
+        return do_clone(flags, stack, ptid, tls, ctid);
+    if (flags & (CLONE_THREAD_|CLONE_DETACHED_))
+        return _EINVAL;
+    // Find out about this before it's too late
+    fd_t f = -1;
+    if (user_put(pidfd_addr, f))
+        return _EFAULT;
+    dword_t pid = do_clone(flags & ~CLONE_PIDFD_, stack, ptid, tls, ctid);
+    if ((int_t) pid < 0)
+        return pid;
+    f = pidfd_create(pid, 0);
+    (void) !user_put(pidfd_addr, f);
+    return pid;
+}
+
+dword_t sys_clone(dword_t flags, addr_t stack, addr_t ptid, addr_t tls, addr_t ctid) {
+    // There's no argument for the address of the pidfd, so it's the same as for the pid
+    if (flags & CLONE_PIDFD_ && flags & CLONE_PARENT_SETTID_)
+        return _EINVAL;
+    return clone_with_pidfd(flags, stack, ptid, tls, ctid, ptid);
+}
+
 // Linux clone3 clone_args structure (uapi/linux/sched.h). All fields u64.
 // We read only the subset iSH's sys_clone supports.
 struct clone_args_ {
     uint64_t flags;         // CLONE_* flags (NOT combined with exit_signal)
-    uint64_t pidfd;         // ptr: where to store pidfd (unsupported → ignored)
+    uint64_t pidfd;         // ptr: where to store pidfd
     uint64_t child_tid;     // ptr for CLONE_CHILD_SETTID/CLEARTID
     uint64_t parent_tid;    // ptr for CLONE_PARENT_SETTID
     uint64_t exit_signal;   // signal delivered to parent on exit
@@ -425,8 +450,8 @@ dword_t sys_clone3(addr_t args_addr, dword_t size) {
     if (args.stack != 0)
         child_sp = (addr_t)(args.stack + args.stack_size);
 
-    return sys_clone(flags, child_sp, (addr_t)args.parent_tid,
-                     (addr_t)args.tls, (addr_t)args.child_tid);
+    return clone_with_pidfd(flags, child_sp, (addr_t)args.parent_tid,
+                     (addr_t)args.tls, (addr_t)args.child_tid, (addr_t)args.pidfd);
 }
 
 dword_t sys_fork() {

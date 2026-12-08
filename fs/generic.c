@@ -31,7 +31,59 @@ bool contains_mount_point(const char *path) {
     return false;
 }
 
+// The links in /proc/pid/fd work even if what they're for doesn't have a path, like a pipe or
+// a file that was deleted. It's not possible to open those again, so this gives out the same
+// one. Returns NULL if it's not one of those.
+struct fd *proc_fd_open(struct fd *at, const char *path_raw) {
+    // This is for every path that doesn't exist, so try to be quick
+    if (strstr(path_raw, "fd/") == NULL && strncmp(path_raw, "/dev/std", 8) != 0)
+        return NULL;
+    char path[MAX_PATH], link[MAX_PATH];
+    int pid, f;
+    for (int i = 0; ; i++) {
+        if (path_normalize(at, path_raw, path, N_SYMLINK_NOFOLLOW) < 0)
+            return NULL;
+        int end = 0;
+        if (sscanf(path, "/proc/%d/fd/%d%n", &pid, &f, &end) == 2 && path[end] == '\0')
+            break;
+        // Maybe it's a link to one
+        ssize_t size = generic_readlinkat(AT_PWD, path, link, sizeof(link) - 1);
+        if (size <= 0 || link[0] != '/' || i >= 5)
+            return NULL;
+        link[size] = '\0';
+        path_raw = link;
+    }
+
+    struct fd *fd = NULL;
+    lock(&pids_lock);
+    struct task *task = pid_get_task(pid);
+    if (task != NULL && !task->exiting && task->files != NULL && (superuser() || task->uid == current->uid)) {
+        lock(&task->files->lock);
+        fd = fdtable_get(task->files, f);
+        if (fd != NULL)
+            fd_retain(fd);
+        unlock(&task->files->lock);
+    }
+    unlock(&pids_lock);
+    return fd;
+}
+
+static struct fd *openat_path(struct fd *at, const char *path_raw, int flags, int mode);
+
 struct fd *generic_openat(struct fd *at, const char *path_raw, int flags, int mode) {
+    if (!(flags & (O_NOFOLLOW_|O_EXCL_)) && (strstr(path_raw, "fd/") != NULL || strncmp(path_raw, "/dev/std", 8) == 0)) {
+        // Don't create a file with the name of a deleted one
+        struct fd *fd = openat_path(at, path_raw, flags & ~O_CREAT_, mode);
+        if (!IS_ERR(fd) || PTR_ERR(fd) != _ENOENT)
+            return fd;
+        fd = proc_fd_open(at, path_raw);
+        if (fd != NULL)
+            return fd;
+    }
+    return openat_path(at, path_raw, flags, mode);
+}
+
+static struct fd *openat_path(struct fd *at, const char *path_raw, int flags, int mode) {
     if (flags & O_RDWR_ && flags & O_WRONLY_)
         return ERR_PTR(_EINVAL);
 

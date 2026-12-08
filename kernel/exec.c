@@ -9,6 +9,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 
 #include "misc.h"
 #include "kernel/calls.h"
@@ -20,6 +21,7 @@
 #include "kernel/mm.h"
 #include "kernel/native_offload.h"
 #include "kernel/builtin.h"
+#include "fs/path.h"
 #include "tools/ptraceomatic-config.h"
 
 #define ARGV_MAX 32 * PAGE_SIZE
@@ -807,11 +809,7 @@ static bool guest_file_is_shebang_script(const char *path) {
     return n == 2 && magic[0] == '#' && magic[1] == '!';
 }
 
-dword_t sys_execve(addr_t filename_addr, addr_t argv_addr, addr_t envp_addr) {
-    char filename[MAX_PATH];
-    if (user_read_string(filename_addr, filename, sizeof(filename)))
-        return _EFAULT;
-
+static dword_t execve_path(const char *filename, addr_t argv_addr, addr_t envp_addr) {
     int err = _ENOMEM;
     char *argv = malloc(ARGV_MAX);
     if (argv == NULL)
@@ -1051,4 +1049,53 @@ err_free_envp:
 err_free_argv:
     free(argv);
     return err;
+}
+
+dword_t sys_execve(addr_t filename_addr, addr_t argv_addr, addr_t envp_addr) {
+    char filename[MAX_PATH];
+    if (user_read_string(filename_addr, filename, sizeof(filename)))
+        return _EFAULT;
+    return execve_path(filename, argv_addr, envp_addr);
+}
+
+dword_t sys_execveat(fd_t at_f, addr_t filename_addr, addr_t argv_addr, addr_t envp_addr, dword_t flags) {
+    char filename[MAX_PATH];
+    if (user_read_string(filename_addr, filename, sizeof(filename)))
+        return _EFAULT;
+    STRACE("execveat(%d, \"%s\", %#x, %#x, %#x)", at_f, filename, argv_addr, envp_addr, flags);
+    if (flags & ~(AT_EMPTY_PATH_|AT_SYMLINK_NOFOLLOW_))
+        return _EINVAL;
+
+    char path[MAX_PATH];
+    if (filename[0] == '\0') {
+        if (!(flags & AT_EMPTY_PATH_))
+            return _ENOENT;
+        if (f_get(at_f) == NULL)
+            return _EBADF;
+        snprintf(path, sizeof(path), "/proc/self/fd/%d", at_f);
+    } else if (filename[0] == '/' || at_f == AT_FDCWD_) {
+        strcpy(path, filename);
+    } else {
+        struct fd *at = f_get(at_f);
+        if (at == NULL)
+            return _EBADF;
+        if (!S_ISDIR(at->type))
+            return _ENOTDIR;
+        int err = generic_getpath(at, path);
+        if (err < 0)
+            return err;
+        if (strlen(path) + 1 + strlen(filename) >= sizeof(path))
+            return _ENAMETOOLONG;
+        strcat(path, "/");
+        strcat(path, filename);
+    }
+    if (flags & AT_SYMLINK_NOFOLLOW_ && filename[0] != '\0') {
+        struct statbuf stat;
+        int err = generic_statat(AT_PWD, path, &stat, false);
+        if (err < 0)
+            return err;
+        if (S_ISLNK(stat.mode))
+            return _ELOOP;
+    }
+    return execve_path(path, argv_addr, envp_addr);
 }

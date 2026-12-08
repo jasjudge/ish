@@ -25,7 +25,7 @@ int_t sys_pidfd_open(pid_t_ pid, uint_t flags) {
         return _EINVAL;
 
     lock(&pids_lock);
-    struct task *task = pid_get_task(pid);
+    struct task *task = pid_get_task_zombie(pid);
     if (task == NULL) {
         unlock(&pids_lock);
         return _ESRCH;
@@ -36,19 +36,87 @@ int_t sys_pidfd_open(pid_t_ pid, uint_t flags) {
     if (!is_leader)
         return _EINVAL;
 
+    return pidfd_create(pid, flags);
+}
+
+fd_t pidfd_create(pid_t_ pid, int flags) {
     struct fd *fd = adhoc_fd_create(&pidfd_ops);
     if (fd == NULL)
         return _ENOMEM;
     fd->pidfd.pid = pid;
-    atomic_store_explicit(&fd->pidfd.exited, false, memory_order_relaxed);
     fd->flags = flags;
 
+    // Holding pids_lock for this means that either pidfd_notify_exit finds this in the
+    // list, or this finds out that the process has already exited
+    lock(&pids_lock);
+    struct task *task = pid_get_task_zombie(pid);
+    atomic_store(&fd->pidfd.exited, task == NULL || task->zombie);
     lock(&pidfd_lock);
     list_add(&pidfd_list, &fd->pidfd_links);
     unlock(&pidfd_lock);
+    unlock(&pids_lock);
 
     // Linux always creates pidfds with O_CLOEXEC (there is no way to get a
     // non-cloexec pidfd from pidfd_open). PIDFD_NONBLOCK does not change that.
+    return f_install(fd, O_CLOEXEC_);
+}
+
+// The process this refers to, or an error
+pid_t_ pidfd_get_pid(fd_t f) {
+    struct fd *fd = f_get(f);
+    if (fd == NULL || fd->ops != &pidfd_ops)
+        return _EBADF;
+    return fd->pidfd.pid;
+}
+
+int_t sys_pidfd_send_signal(fd_t f, int_t sig, addr_t info_addr, uint_t flags) {
+    STRACE("pidfd_send_signal(%d, %d, %#x, %#x)", f, sig, info_addr, flags);
+    if (flags != 0)
+        return _EINVAL;
+    pid_t_ pid = pidfd_get_pid(f);
+    if (pid < 0)
+        return pid;
+    // The pid could be something else by now
+    if (atomic_load(&f_get(f)->pidfd.exited))
+        return _ESRCH;
+    if (info_addr != 0) {
+        struct siginfo_ info;
+        if (user_get(info_addr, info))
+            return _EFAULT;
+        if (info.sig != sig)
+            return _EINVAL;
+    }
+    return sys_kill(pid, sig);
+}
+
+int_t sys_pidfd_getfd(fd_t f, fd_t target_f, uint_t flags) {
+    STRACE("pidfd_getfd(%d, %d, %#x)", f, target_f, flags);
+    if (flags != 0)
+        return _EINVAL;
+    pid_t_ pid = pidfd_get_pid(f);
+    if (pid < 0)
+        return pid;
+
+    struct fd *fd = NULL;
+    lock(&pids_lock);
+    struct task *task = pid_get_task(pid);
+    int err = 0;
+    if (task == NULL || task->exiting || task->files == NULL) {
+        err = _ESRCH;
+    } else if (!superuser() && (current->uid != task->uid || current->uid != task->suid)) {
+        err = _EPERM;
+    } else {
+        lock(&task->files->lock);
+        fd = fdtable_get(task->files, target_f);
+        if (fd != NULL)
+            fd_retain(fd);
+        else
+            err = _EBADF;
+        unlock(&task->files->lock);
+    }
+    unlock(&pids_lock);
+    if (err < 0)
+        return err;
     return f_install(fd, O_CLOEXEC_);
 }
 

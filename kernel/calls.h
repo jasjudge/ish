@@ -138,6 +138,17 @@ int_t sys_epoll_pwait(fd_t epoll_f, addr_t events_addr, int_t max_events, int_t 
 
 int_t sys_eventfd2(uint_t initval, int_t flags);
 int_t sys_pidfd_open(pid_t_ pid, uint_t flags);
+int_t sys_pidfd_send_signal(fd_t f, int_t sig, addr_t info_addr, uint_t flags);
+int_t sys_pidfd_getfd(fd_t f, fd_t target_f, uint_t flags);
+fd_t pidfd_create(pid_t_ pid, int flags);
+pid_t_ pidfd_get_pid(fd_t f);
+fd_t sys_signalfd4(fd_t f, addr_t mask_addr, dword_t mask_size, int_t flags);
+fd_t sys_memfd_create(addr_t name_addr, uint_t flags);
+int_t sys_epoll_pwait2(fd_t epoll_f, addr_t events_addr, int_t max_events, addr_t timeout_addr, addr_t sigmask_addr, dword_t sigsetsize);
+fd_t sys_openat2(fd_t at_f, addr_t path_addr, addr_t how_addr, dword_t size);
+dword_t sys_fchmodat2(fd_t at_f, addr_t path_addr, dword_t mode, dword_t flags);
+dword_t sys_getcpu(addr_t cpu_addr, addr_t node_addr);
+dword_t sys_execveat(fd_t at_f, addr_t filename_addr, addr_t argv_addr, addr_t envp_addr, dword_t flags);
 void pidfd_notify_exit(pid_t_ pid);
 int_t sys_eventfd(uint_t initval);
 

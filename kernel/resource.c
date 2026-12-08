@@ -1,3 +1,4 @@
+#include <pthread.h>
 #if __linux__
 // pull in RUSAGE_THREAD
 #define _GNU_SOURCE
@@ -266,6 +267,21 @@ int_t sys_sched_getaffinity(pid_t_ pid, dword_t cpusetsize, addr_t cpuset_addr) 
     // return the number of bytes written
     return sizeof(cpuset);
 }
+dword_t sys_getcpu(addr_t cpu_addr, addr_t node_addr) {
+    STRACE("getcpu(%#x, %#x)", cpu_addr, node_addr);
+    dword_t cpu = 0, node = 0;
+#if __APPLE__
+    size_t number;
+    if (pthread_cpu_number_np(&number) == 0)
+        cpu = (dword_t) number;
+#endif
+    if (cpu_addr != 0 && user_put(cpu_addr, cpu))
+        return _EFAULT;
+    if (node_addr != 0 && user_put(node_addr, node))
+        return _EFAULT;
+    return 0;
+}
+
 int_t sys_sched_setaffinity(pid_t_ UNUSED(pid), dword_t UNUSED(cpusetsize), addr_t UNUSED(cpuset_addr)) {
     // meh
     return 0;

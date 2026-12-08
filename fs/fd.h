@@ -21,6 +21,11 @@ struct fd {
     unsigned long offset;
     // Links this fd into the global pidfd registry (pidfd_open only).
     struct list pidfd_links;
+    // Links together all the signalfds
+    struct list signalfd_links;
+    // See kernel/memfd.c
+    bool is_memfd;
+    unsigned seals;
 
     // fd data
     union {
@@ -46,6 +51,9 @@ struct fd {
         struct {
             uint64_t val;
         } eventfd;
+        struct {
+            _Atomic uint64_t mask;
+        } signalfd;
         struct {
             struct timer *timer;
             uint64_t expirations;
@@ -150,6 +158,12 @@ struct fd *fd_retain(struct fd *fd);
 int fd_close(struct fd *fd);
 
 int fd_getflags(struct fd *fd);
+
+// kernel/memfd.c
+int memfd_get_seals(struct fd *fd);
+int memfd_add_seals(struct fd *fd, dword_t seals);
+int memfd_check_size(struct fd *fd, sqword_t size);
+
 int fd_setflags(struct fd *fd, int flags);
 
 #define NAME_MAX 255
