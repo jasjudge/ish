@@ -4,6 +4,12 @@ Changes made in this fork by [jasjudge](https://github.com/jasjudge), compared t
 
 ## Unreleased: ARM64
 
+- The app is called Shellbox. The About screen's links for feedback and GitHub go to this fork.
+- Programs with several threads really run at the same time. Freeing or allocating memory could make a thread wait for a long time if other threads were busy. Encoding a 720p video with x264 on 11 cores takes less than half the time, and uses as many cores as on macOS.
+- Removed settings that the ARM64 engine used for every program. They turned off colors and pip's progress bar, stopped Python from saving compiled files, limited Go to 2 threads and Node.js to 512 MB of memory and 1 background thread, and made busy Go programs hang.
+- Programs that use invalid memory crash like they're supposed to, instead of reading zeros and continuing. Node.js's own error messages aren't hidden anymore, and it doesn't report success if it crashed.
+- `/proc/self` always refers to the program that's using it. Before, it could be another program for a moment, which made Go fail at random.
+- Programs can find out the number of cores from `/proc/stat`. The amount of memory is what iOS lets the app use instead of 4 GB. `/proc/uptime` is correct.
 - Programs are 64-bit ARM instead of 32-bit x86. Filesystems from before this don't work, because the programs in them are x86, and get deleted. The default filesystem is Alpine 3.25.0 for aarch64.
 - The engine is from [OpenMinis/ish-arm64](https://github.com/OpenMinis/ish-arm64), see [CREDITS.md](CREDITS.md). The x86 engine and its precompiled code are gone.
 - Fixed in that engine's version of the kernel: each thread has its own alternate signal stack, futex timeouts use the right clock, futex bitsets work, futexes work in memory that's shared between processes, and programs can send files to each other over sockets.

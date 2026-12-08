@@ -46,13 +46,13 @@ static int remove_directory(const char *path) {
 #endif
 
 static const char ssh_agent_script[] =
-    "# Added by iSH. Starts ssh-agent if it's installed, and uses the same one in every\n"
+    "# Added by Shellbox. Starts ssh-agent if it's installed, and uses the same one in every\n"
     "# window. Delete this file if you don't want that.\n"
     "if [ -z \"$SSH_AUTH_SOCK\" ] && command -v ssh-agent >/dev/null 2>&1; then\n"
     "    export SSH_AUTH_SOCK=\"$HOME/.ssh/agent.sock\"\n"
     "    ssh-add -l >/dev/null 2>&1\n"
     "    if [ $? = 2 ]; then\n"
-    "        # not running, or left over from before iSH was closed\n"
+    "        # not running, or left over from before Shellbox was closed\n"
     "        [ -d \"$HOME/.ssh\" ] || mkdir -m 700 \"$HOME/.ssh\"\n"
     "        rm -f \"$SSH_AUTH_SOCK\"\n"
     "        ssh-agent -a \"$SSH_AUTH_SOCK\" >/dev/null 2>&1\n"
@@ -60,8 +60,8 @@ static const char ssh_agent_script[] =
     "fi\n";
 
 static const char ssh_config[] =
-    "# Added by iSH. After you type the passphrase for a key, ssh-agent remembers it until\n"
-    "# iSH is closed. Delete this file if you don't want that.\n"
+    "# Added by Shellbox. After you type the passphrase for a key, ssh-agent remembers it until\n"
+    "# Shellbox is closed. Delete this file if you don't want that.\n"
     "AddKeysToAgent yes\n";
 
 // Don't replace something that was already there
@@ -97,7 +97,7 @@ static void FsInstallSshAgent(void) {
 
 static const char la_script[] =
     "#!/bin/sh\n"
-    "# Added by iSH\n"
+    "# Added by Shellbox\n"
     "exec ls -a \"$@\"\n";
 
 // Adds the la command, unless there's already something with that name
@@ -158,8 +158,8 @@ bool FsNeedsRepositoryUpdate(void) {
 void FsUpdateOnlyRepositoriesFile(void) {
     NSURL *repositories = [NSBundle.mainBundle URLForResource:@"repositories" withExtension:@"txt"];
     if (repositories != nil) {
-        NSMutableData *repositoriesData = [@"# This file contains repositories managed by iSH. If the /ish directory\n"
-                                           @"# exists, iSH uses the metadata stored in it to keep this file up to date (by\n"
+        NSMutableData *repositoriesData = [@"# This file contains repositories managed by Shellbox. If the /ish directory\n"
+                                           @"# exists, Shellbox uses the metadata stored in it to keep this file up to date (by\n"
                                            @"# overwriting the contents on boot.)\n" dataUsingEncoding:NSUTF8StringEncoding].mutableCopy;
         [repositoriesData appendData:[NSData dataWithContentsOfURL:repositories]];
         write_file("/etc/apk/repositories", repositoriesData.bytes, repositoriesData.length);
