@@ -507,8 +507,8 @@ int videoenc_init(void) {
         return err;
     generic_mknodat(AT_PWD, "/dev/video-encoder", S_IFCHR|0666, dev_make(DYN_DEV_MAJOR, DEV_VIDEO_ENCODER_MINOR));
 
-    // it's fine if this doesn't work, e.g. if /usr/local/bin doesn't exist
-    struct fd *fd = generic_open("/usr/local/bin/hwencode", O_WRONLY_ | O_CREAT_ | O_TRUNC_, 0755);
+    // it's fine if this doesn't work, e.g. if /bin doesn't exist
+    struct fd *fd = generic_open("/bin/hwencode", O_WRONLY_ | O_CREAT_ | O_TRUNC_, 0755);
     if (!IS_ERR(fd)) {
         fd->ops->write(fd, hwencode_script, sizeof(hwencode_script) - 1);
         fd_close(fd);
