@@ -9,6 +9,7 @@ Changes made in this fork by [jasjudge](https://github.com/jasjudge), compared t
 - On iPad, the prompt stays visible after rotating the device.
 - Added the `keepalive` command, which keeps Shellix running in the background for a chosen time, like `keepalive 2h`. iOS shows the time that's left, and can still stop it early. This needs iOS 26 or later. See `/proc/ish/keepalive`.
 - `uname -a` includes the version of iOS.
+- The app says in `Info.plist` that its encryption is exempt from export documents (`ITSAppUsesNonExemptEncryption`), so App Store Connect doesn't ask about it for every build. It uses OpenSSL's standard algorithms, and isn't distributed in France.
 - The icons that can be chosen in the settings include the sizes that Apple recommends.
 - Renamed "Upgrade Repositories" in the settings to "Upgrade Alpine Linux".
 - Changes to `/etc/apk/repositories` are kept when the app starts. "Reset Repositories" in the settings goes back to the default.
