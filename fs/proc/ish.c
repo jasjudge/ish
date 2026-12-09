@@ -17,6 +17,8 @@ bool (*get_user_default)(const char *name, char **buffer, size_t *size);
 bool (*set_user_default)(const char *name, char *buffer, size_t size);
 bool (*remove_user_default)(const char *name);
 char *(*get_documents_directory)(void);
+int (*proc_ish_keepalive_control)(const char *data, size_t size);
+void (*proc_ish_keepalive_describe)(char *buf, size_t size);
 
 static int proc_ish_show_colors(struct proc_entry *UNUSED(entry), struct proc_data *buf) {
     proc_printf(buf,
@@ -192,6 +194,25 @@ static ssize_t proc_ish_write_poll_spin(struct proc_entry *UNUSED(entry), struct
     return poll_spin_control(data->data, data->size) == 0 ? (ssize_t) data->size : _EINVAL;
 }
 
+static int proc_ish_show_keepalive(struct proc_entry *UNUSED(entry), struct proc_data *buf) {
+    if (proc_ish_keepalive_describe == NULL) {
+        proc_printf(buf, "unavailable: this only works in the app\n");
+        return 0;
+    }
+    char text[512];
+    proc_ish_keepalive_describe(text, sizeof(text));
+    proc_printf(buf, "%s", text);
+    return 0;
+}
+static ssize_t proc_ish_write_keepalive(struct proc_entry *UNUSED(entry), struct proc_data *data, off_t UNUSED(off)) {
+    if (proc_ish_keepalive_control == NULL)
+        return _ENOTSUP;
+    int err = proc_ish_keepalive_control(data->data, data->size);
+    if (err == -2)
+        return _ENOTSUP;
+    return err == 0 ? (ssize_t) data->size : _EINVAL;
+}
+
 struct proc_children proc_ish_children = PROC_CHILDREN({
     {"colors", .show = proc_ish_show_colors},
     {".defaults", S_IFDIR, .readdir = proc_ish_underlying_defaults_readdir},
@@ -200,6 +221,7 @@ struct proc_children proc_ish_children = PROC_CHILDREN({
 #ifdef ISH_JIT
     {"jit", .show = proc_ish_show_jit, .pwrite = proc_ish_write_jit},
 #endif
+    {"keepalive", .show = proc_ish_show_keepalive, .pwrite = proc_ish_write_keepalive},
     {"poll_spin", .show = proc_ish_show_poll_spin, .pwrite = proc_ish_write_poll_spin},
     {"version", .show = proc_ish_show_version},
 });

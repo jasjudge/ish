@@ -20,6 +20,7 @@
 #import "PasteboardDevice.h"
 #import "NSObject+SaneKVO.h"
 #import "Roots.h"
+#import "KeepAlive.h"
 #import "TerminalViewController.h"
 #import "UserPreferences.h"
 #import "UIApplication+OpenURL.h"
@@ -337,7 +338,9 @@ void NetworkReachabilityCallback(SCNetworkReachabilityRef target, SCNetworkReach
     extern const char *proc_ish_version;
     proc_ish_version = strdup(ishVersion.UTF8String);
     extern const char *uname_version;
-    uname_version = proc_ish_version;
+    // So that programs can find out which version of iOS this is
+    uname_version = strdup([NSString stringWithFormat:@"%@ %@ %@", ishVersion, UIDevice.currentDevice.systemName, UIDevice.currentDevice.systemVersion].UTF8String);
+    KeepAliveInstall();
     // this defaults key is set when taking app store screenshots
     extern const char *uname_hostname_override;
     NSString *hostnameOverride = UserPreferences.shared._hostnameOverride;

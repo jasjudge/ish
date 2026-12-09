@@ -100,16 +100,51 @@ static const char la_script[] =
     "# Added by Shellix\n"
     "exec ls -a \"$@\"\n";
 
-// Adds the la command, unless there's already something with that name
-static void FsInstallCommands(void) {
+static const char keepalive_script[] =
+    "#!/bin/sh\n"
+    "# Added by Shellix. Keeps Shellix running in the background for a while, with iOS's\n"
+    "# continued processing (iOS 26 and later). See /proc/ish/keepalive.\n"
+    "usage() {\n"
+    "    echo 'usage: keepalive TIME   keep running in the background for TIME, like 30m, 2h, or 90s'\n"
+    "    echo '                        (a plain number is minutes, at most 24h)'\n"
+    "    echo '       keepalive        show whether it is on'\n"
+    "    echo '       keepalive stop   stop early'\n"
+    "}\n"
+    "file=/proc/ish/keepalive\n"
+    "case \"$1\" in\n"
+    "    ''|status) cat \"$file\" ;;\n"
+    "    stop) echo stop > \"$file\" && sleep 1 && cat \"$file\" ;;\n"
+    "    -h|--help|help) usage ;;\n"
+    "    *[0-9]h) seconds=$(( ${1%h} * 3600 )) ;;\n"
+    "    *[0-9]m) seconds=$(( ${1%m} * 60 )) ;;\n"
+    "    *[0-9]s) seconds=${1%s} ;;\n"
+    "    *[!0-9]*) usage >&2; exit 2 ;;\n"
+    "    *) seconds=$(( $1 * 60 )) ;;\n"
+    "esac\n"
+    "[ -n \"$seconds\" ] || exit 0\n"
+    "case \"$seconds\" in ''|*[!0-9]*) usage >&2; exit 2 ;; esac\n"
+    "if ! echo \"$seconds\" > \"$file\" 2>/dev/null; then\n"
+    "    [ \"$seconds\" -gt 86400 ] && { echo 'keepalive: the longest is 24h' >&2; exit 2; }\n"
+    "    cat \"$file\" >&2; exit 1\n"
+    "fi\n"
+    "sleep 1\n"
+    "cat \"$file\"\n";
+
+// Adds a command, unless there's already something with that name
+static void install_command(const char *path, const char *script) {
 #if !ISH_LINUX
     char buf[1];
-    if (read_file("/bin/la", buf, sizeof(buf)) != _ENOENT)
+    if (read_file(path, buf, sizeof(buf)) != _ENOENT)
         return;
-    if (write_file("/bin/la", la_script, strlen(la_script)) < 0)
+    if (write_file(path, script, strlen(script)) < 0)
         return;
-    generic_setattrat(AT_PWD, "/bin/la", make_attr(mode, 0755), true);
+    generic_setattrat(AT_PWD, path, make_attr(mode, 0755), true);
 #endif
+}
+
+static void FsInstallCommands(void) {
+    install_command("/bin/la", la_script);
+    install_command("/bin/keepalive", keepalive_script);
 }
 
 void FsInitialize(void) {

@@ -21,6 +21,7 @@
 /* End PBXAggregateTarget section */
 
 /* Begin PBXBuildFile section */
+		5E111C500000000000000042 /* KeepAlive.m in Sources */ = {isa = PBXBuildFile; fileRef = 5E111C500000000000000041 /* KeepAlive.m */; };
 		5E111C500000000000000015 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 5E111C500000000000000005 /* PrivacyInfo.xcprivacy */; };
 		5E111C500000000000000024 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 5E111C500000000000000004 /* PrivacyInfo.xcprivacy */; };
 		5E111C500000000000000023 /* Licenses in Resources */ = {isa = PBXBuildFile; fileRef = 5E111C500000000000000003 /* Licenses */; };
@@ -403,6 +404,8 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		5E111C500000000000000040 /* KeepAlive.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = KeepAlive.h; sourceTree = "<group>"; };
+		5E111C500000000000000041 /* KeepAlive.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = KeepAlive.m; sourceTree = "<group>"; };
 		5E111C500000000000000005 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		5E111C500000000000000004 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		5E111C500000000000000003 /* Licenses */ = {isa = PBXFileReference; lastKnownFileType = folder; path = Licenses; sourceTree = "<group>"; };
@@ -1021,6 +1024,8 @@
 				BBBF7B5B2415CDBB00EC4C14 /* Settings.bundle */,
 				5E111C500000000000000001 /* LicensesViewController.h */,
 				5E111C500000000000000002 /* LicensesViewController.m */,
+				5E111C500000000000000040 /* KeepAlive.h */,
+				5E111C500000000000000041 /* KeepAlive.m */,
 				5E111C500000000000000003 /* Licenses */,
 				5E111C500000000000000004 /* PrivacyInfo.xcprivacy */,
 				BB792B5C1F96D90D00FFB7A4 /* Assets.xcassets */,
@@ -2174,6 +2179,7 @@
 				BB28C7A026896B1F00BDC834 /* UserPreferences.m in Sources */,
 				BB28C7A126896B1F00BDC834 /* RootsTableViewController.m in Sources */,
 				5E111C500000000000000012 /* LicensesViewController.m in Sources */,
+				5E111C500000000000000042 /* KeepAlive.m in Sources */,
 				BB28C7A326896B1F00BDC834 /* BarButton.m in Sources */,
 				BB28C7A426896B1F00BDC834 /* AppGroup.m in Sources */,
 				BBECF3BC26913F1600DEC937 /* AppDelegate.m in Sources */,
@@ -2454,7 +2460,7 @@
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = BB0B85A42586F1CB00208600 /* ProjectDebug.xcconfig */;
 			buildSettings = {
-				CURRENT_PROJECT_VERSION = 816;
+				CURRENT_PROJECT_VERSION = 817;
 			};
 			name = "Debug-ApplePleaseFixFB19282108";
 		};
@@ -2462,7 +2468,7 @@
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = BB0B85A52586F1E100208600 /* ProjectRelease.xcconfig */;
 			buildSettings = {
-				CURRENT_PROJECT_VERSION = 816;
+				CURRENT_PROJECT_VERSION = 817;
 			};
 			name = Release;
 		};
@@ -2484,7 +2490,7 @@
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = BB28C7532689522C00BDC834 /* ProjectDebugLinux.xcconfig */;
 			buildSettings = {
-				CURRENT_PROJECT_VERSION = 816;
+				CURRENT_PROJECT_VERSION = 817;
 			};
 			name = DebugLinux;
 		};
@@ -2730,7 +2736,7 @@
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = BB28C7522689522700BDC834 /* ProjectReleaseLinux.xcconfig */;
 			buildSettings = {
-				CURRENT_PROJECT_VERSION = 816;
+				CURRENT_PROJECT_VERSION = 817;
 			};
 			name = ReleaseLinux;
 		};
