@@ -5,6 +5,7 @@ Changes made in this fork by [jasjudge](https://github.com/jasjudge), compared t
 ## Unreleased: ARM64
 
 - The version is now 1.0.
+- Removed the lists of iSH's old x86 packages in `deps/aports`, and the workflow that updated them.
 - On iPad with a hardware keyboard, the bar with the extra keys doesn't cover the last lines of the terminal when the app starts.
 - On iPad, the prompt stays visible after rotating the device.
 - The terminal doesn't stay empty when iOS stops its display in the background, for example to free memory. It shows the most recent output again, and programs that are running keep working.
@@ -117,6 +118,7 @@ Changes made in this fork by [jasjudge](https://github.com/jasjudge), compared t
 
 ## Modified files
 
+- `.github/workflows/update-alpine-repo.yml` (removed)
 - `app/AboutAppearanceViewController.m`
 - `app/AboutViewController.m`
 - `app/AccessibilityFixes.m`
@@ -179,6 +181,7 @@ Changes made in this fork by [jasjudge](https://github.com/jasjudge), compared t
 - `emu/mmu.h`
 - `emu/tlb.c`
 - `emu/tlb.h`
+- `deps/aports` (removed)
 - `fastlane/footer.txt`
 - `fs/adhoc.c`
 - `fs/devices.h`
