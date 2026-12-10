@@ -51,11 +51,6 @@ if [[ -n "$ENABLE_ADDRESS_SANITIZER" ]]; then
 fi
 log=$ISH_LOG
 log_handler=$ISH_LOGGER
-kernel=ish
-if [[ -n "$ISH_KERNEL" ]]; then
-    kernel=$ISH_KERNEL
-fi
-kconfig=""
 # Use precompiled code, and never make any while the app is running
 jit=true
 jit_emit=false
@@ -63,7 +58,7 @@ precompiled_gpl3=false
 if [[ $ISH_PRECOMPILED_GPL3 == YES ]]; then
     precompiled_gpl3=true
 fi
-for var in buildtype log b_ndebug b_sanitize log_handler kernel kconfig jit jit_emit precompiled_gpl3; do
+for var in buildtype log b_ndebug b_sanitize log_handler jit jit_emit precompiled_gpl3; do
     old_value=$(python3 -c "import sys, json; v = next(x['value'] for x in json.load(sys.stdin) if x['name'] == '$var'); print(str(v).lower() if isinstance(v, bool) else ','.join(v) if isinstance(v, list) else v)" <<< $config)
     new_value=${!var}
     if [[ $old_value != $new_value ]]; then

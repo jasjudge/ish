@@ -11,15 +11,9 @@
 
 @property (strong, nonatomic) UIWindow *window;
 
-#if !ISH_LINUX
 + (int)bootError;
-#endif
 
 @end
 
-#if !ISH_LINUX
 extern NSString *const ProcessExitedNotification;
-#else
-extern NSString *const KernelPanicNotification;
-#endif
 

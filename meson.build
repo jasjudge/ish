@@ -20,7 +20,6 @@ foreach channel : log_on + log_off
     endif
 endforeach
 add_project_arguments('-DLOG_HANDLER_' + get_option('log_handler').to_upper() + '=1', language: 'c')
-add_project_arguments('-DENGINE_' + get_option('engine').to_upper() + '=1', language: 'c')
 
 add_project_arguments('-DGUEST_ARM64=1', language: 'c')
 
@@ -114,162 +113,121 @@ libfakefs = library('fakefs',
     include_directories: includes,
     dependencies: sqlite3)
 
-subdir('deps')
+src = [
+    'kernel/init.c',
+    'kernel/errno.c',
 
-if get_option('kernel') == 'ish'
-    if get_option('engine') != 'asbestos'
-        error('Only asbestos is supported with ish kernel')
+    'kernel/calls.c',
+    'kernel/arch/arm64/calls.c',
+    'kernel/memory.c',
+    'kernel/user.c',
+    'kernel/vdso.c', vdso,
+    'kernel/task.c',
+    'kernel/group.c',
+    'kernel/log.c',
+
+    'kernel/fork.c',
+    'kernel/exec.c',
+    'kernel/builtin.c',
+    'kernel/exit.c',
+    'kernel/time.c',
+    'kernel/mmap.c',
+    'kernel/uname.c',
+    'kernel/tls.c',
+    'kernel/futex.c',
+    'kernel/getset.c',
+    'kernel/signal.c',
+    'kernel/resource.c',
+    'kernel/random.c',
+    'kernel/misc.c',
+    'kernel/seccomp.c',
+    'kernel/eventfd.c',
+    'kernel/pidfd.c',
+    'kernel/signalfd.c',
+    'kernel/memfd.c',
+    'kernel/mqueue.c',
+    'kernel/xattr.c',
+    'kernel/inotify.c',
+    'kernel/ipc.c',
+    'kernel/ptrace.c',
+    'kernel/native_offload.c',
+    'kernel/native_offload_policy.c',
+
+    'kernel/fs.c',
+    'kernel/fs_info.c',
+    'fs/mount.c',
+    'fs/fd.c',
+    'fs/inode.c',
+    'fs/stat.c',
+    'fs/dir.c',
+    'fs/generic.c',
+    'fs/path.c',
+    'fs/real.c',
+    'fs/fake.c',
+
+    'fs/proc.c',
+    'fs/proc/entry.c',
+    'fs/proc/ish.c',
+    'fs/proc/net.c',
+    'fs/proc/root.c',
+    'fs/proc/pid.c',
+
+    'fs/dyndev.c',
+
+    'fs/adhoc.c',
+    'fs/sock.c',
+    'fs/netlink.c',
+    'fs/pipe.c',
+    'fs/sockrestart.c',
+    'fs/lock.c',
+
+    'fs/dev.c',
+    'fs/mem.c',
+    'fs/tty.c',
+    'fs/tty-real.c',
+    'fs/pty.c',
+    'fs/tmp.c',
+
+    'fs/poll.c',
+    'kernel/poll.c',
+    'kernel/epoll.c',
+
+    'util/timer.c',
+    'util/sync.c',
+    'util/fifo.c',
+    'util/verbosetrace.c',
+    'util/fchdir.c',
+    'util/signpost.c',
+
+    'platform/' + host_machine.system() + '.c',
+]
+
+# only needed by the app and the command line tool, libish is a static library
+frameworks = []
+if host_machine.system() == 'darwin'
+    src += ['fs/videoenc.c']
+    frameworks += dependency('appleframeworks', modules: ['VideoToolbox', 'CoreMedia', 'CoreVideo', 'CoreFoundation'])
+endif
+
+libish = library('ish', src,
+    include_directories: includes)
+ish = declare_dependency(
+    link_with: [libish, libish_emu, libfakefs],
+    # cpu-offsets.h is generated, and main.c includes it: every target
+    # using ish waits for it before compiling (else a fresh build dir can
+    # compile main.c before the header exists or while it is written).
+    sources: offsets,
+    dependencies: dependencies + frameworks,
+    include_directories: includes)
+
+if not meson.is_cross_build()
+    # AOT images are not part of ish: the CLI links them in only when
+    # given (-Dcli_aot=aot_<name>.S from tools/jit_aot/gen.py).
+    cli_aot = get_option('cli_aot')
+    if cli_aot.length() > 0 and not ish_jit
+        error('-Dcli_aot needs -Djit=true (the images register with the JIT runtime)')
     endif
-
-    src = [
-        'kernel/init.c',
-        'kernel/errno.c',
-
-        'kernel/calls.c',
-        'kernel/arch/arm64/calls.c',
-        'kernel/memory.c',
-        'kernel/user.c',
-        'kernel/vdso.c', vdso,
-        'kernel/task.c',
-        'kernel/group.c',
-        'kernel/log.c',
-
-        'kernel/fork.c',
-        'kernel/exec.c',
-        'kernel/builtin.c',
-        'kernel/exit.c',
-        'kernel/time.c',
-        'kernel/mmap.c',
-        'kernel/uname.c',
-        'kernel/tls.c',
-        'kernel/futex.c',
-        'kernel/getset.c',
-        'kernel/signal.c',
-        'kernel/resource.c',
-        'kernel/random.c',
-        'kernel/misc.c',
-        'kernel/seccomp.c',
-        'kernel/eventfd.c',
-        'kernel/pidfd.c',
-        'kernel/signalfd.c',
-        'kernel/memfd.c',
-        'kernel/mqueue.c',
-        'kernel/xattr.c',
-        'kernel/inotify.c',
-        'kernel/ipc.c',
-        'kernel/ptrace.c',
-        'kernel/native_offload.c',
-        'kernel/native_offload_policy.c',
-
-        'kernel/fs.c',
-        'kernel/fs_info.c',
-        'fs/mount.c',
-        'fs/fd.c',
-        'fs/inode.c',
-        'fs/stat.c',
-        'fs/dir.c',
-        'fs/generic.c',
-        'fs/path.c',
-        'fs/real.c',
-        'fs/fake.c',
-
-        'fs/proc.c',
-        'fs/proc/entry.c',
-        'fs/proc/ish.c',
-        'fs/proc/net.c',
-        'fs/proc/root.c',
-        'fs/proc/pid.c',
-
-        'fs/dyndev.c',
-
-        'fs/adhoc.c',
-        'fs/sock.c',
-        'fs/netlink.c',
-        'fs/pipe.c',
-        'fs/sockrestart.c',
-        'fs/lock.c',
-
-        'fs/dev.c',
-        'fs/mem.c',
-        'fs/tty.c',
-        'fs/tty-real.c',
-        'fs/pty.c',
-        'fs/tmp.c',
-
-        'fs/poll.c',
-        'kernel/poll.c',
-        'kernel/epoll.c',
-
-        'util/timer.c',
-        'util/sync.c',
-        'util/fifo.c',
-        'util/verbosetrace.c',
-        'util/fchdir.c',
-        'util/signpost.c',
-
-        'platform/' + host_machine.system() + '.c',
-    ]
-
-    # only needed by the app and the command line tool, libish is a static library
-    frameworks = []
-    if host_machine.system() == 'darwin'
-        src += ['fs/videoenc.c']
-        frameworks += dependency('appleframeworks', modules: ['VideoToolbox', 'CoreMedia', 'CoreVideo', 'CoreFoundation'])
-    endif
-
-    libish = library('ish', src,
-        include_directories: includes)
-    ish = declare_dependency(
-        link_with: [libish, libish_emu, libfakefs],
-        # cpu-offsets.h is generated, and main.c includes it: every target
-        # using ish waits for it before compiling (else a fresh build dir can
-        # compile main.c before the header exists or while it is written).
-        sources: offsets,
-        dependencies: dependencies + frameworks,
-        include_directories: includes)
-
-    if not meson.is_cross_build()
-        # AOT images are not part of ish: the CLI links them in only when
-        # given (-Dcli_aot=aot_<name>.S from tools/jit_aot/gen.py).
-        cli_aot = get_option('cli_aot')
-        if cli_aot.length() > 0 and not ish_jit
-            error('-Dcli_aot needs -Djit=true (the images register with the JIT runtime)')
-        endif
-        executable('ish', ['main.c'] + files(cli_aot), dependencies: ish)
-    endif
-
-elif get_option('kernel') == 'linux'
-    kernel_src = [
-        'linux/main.c',
-        'linux/fakefs.c',
-    ]
-    user_src = []
-    emu_deps = []
-
-    if get_option('engine') == 'asbestos'
-        user_src += 'linux/emu_asbestos.c'
-        emu_deps += declare_dependency(link_with: libish_emu)
-    elif get_option('engine') == 'unicorn'
-        user_src += 'linux/emu_unicorn.c'
-        kernel_src += 'linux/emu_unicorn_kernel.c'
-        emu_deps += declare_dependency(
-            dependencies: [cc.find_library('unicorn', dirs: [meson.current_source_dir()+'/deps/unicorn/build'])],
-            include_directories: include_directories('deps/unicorn/include'),
-        )
-    endif
-
-    modules = static_library('linux_modules', kernel_src, dependencies: [linux_headers, sqlite3])
-    user_modules = static_library('linux_user', user_src, dependencies: [user_linux_headers] + emu_deps)
-    executable('ish',
-        build_linux,
-        link_with: [libfakefs],
-        dependencies: [
-            liblinux,
-            libm,
-            libdl,
-            threads,
-            declare_dependency(link_whole: [modules, user_modules]),
-        ] + emu_deps)
+    executable('ish', ['main.c'] + files(cli_aot), dependencies: ish)
 endif
 
 subdir('tools')

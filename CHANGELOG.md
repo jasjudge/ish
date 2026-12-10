@@ -5,6 +5,7 @@ Changes made in this fork by [jasjudge](https://github.com/jasjudge), compared t
 ## Unreleased: ARM64
 
 - The version is now 1.0.
+- Removed the version of the app that ran a real Linux kernel inside it ("iSH+Linux"), which iSH was trying out. It wasn't used and couldn't be built anymore. This removes the `linux` folder, the `deps/linux` submodule and its scripts, the Linux parts of the app's code, and the `kernel` and `engine` build options.
 - `tmpfs` works. It used to be unfinished: files couldn't be deleted, renamed or linked, `pwd` in it hung, and unmounting it closed the app. Now each `tmpfs` is kept in a new folder in the app's temporary folder, with the same code as the root filesystem, and the folder is deleted when it's unmounted. It isn't kept in memory, because iOS closes apps that use too much. The `mode`, `uid` and `gid` options work.
 - Bind mounts work, like `mount --bind /root/project /mnt/project`, so a folder or file can be shown in a second place too. This also works for folders mounted with `mount -t ios`. `mount -o remount` changes the options of a mount. Mounts that don't have a source or type don't fail with "Bad address" anymore, and `/proc/mounts` doesn't show random text when a mount had no options.
 - `splice` works. Before, it always failed, so programs had to copy data another way.
@@ -124,7 +125,9 @@ Changes made in this fork by [jasjudge](https://github.com/jasjudge), compared t
 
 ## Modified files
 
+- `.github/workflows/ci.yml`
 - `.github/workflows/update-alpine-repo.yml` (removed)
+- `.gitmodules`
 - `app/AboutAppearanceViewController.m`
 - `app/AboutViewController.m`
 - `app/AccessibilityFixes.m`
@@ -156,20 +159,36 @@ Changes made in this fork by [jasjudge](https://github.com/jasjudge), compared t
 - `app/Icons/phosphor.png`
 - `app/Icons/pixel.png`
 - `app/Info.plist`
+- `app/IOSCalls.m` (removed)
 - `app/iSH.entitlements`
 - `app/iSH.xcconfig`
+- `app/Linux.xcconfig` (removed)
+- `app/LinuxInterop.c` (removed)
+- `app/LinuxInterop.h` (removed)
+- `app/LinuxPTY.c` (removed)
+- `app/LinuxRoot.c` (removed)
+- `app/LinuxTTY.c` (removed)
 - `app/LocationDevice.h` (removed)
 - `app/LocationDevice.m` (removed)
-- `app/NotLinux.xcconfig`
+- `app/NotLinux.xcconfig` (removed)
+- `app/PasteboardDeviceLinux.c` (removed)
 - `app/Project.xcconfig`
+- `app/ProjectDebug.xcconfig`
+- `app/ProjectDebugLinux.xcconfig` (removed)
+- `app/ProjectRelease.xcconfig`
+- `app/ProjectReleaseLinux.xcconfig` (removed)
 - `app/Roots.m`
 - `app/RootsTableViewController.m`
 - `app/SceneDelegate.m`
+- `app/StaticLibLinux.xcconfig` (removed)
+- `app/StaticLibLinuxUser.xcconfig` (removed)
+- `app/Terminal.h`
 - `app/Terminal.m`
 - `app/terminal/term.js`
 - `app/TerminalView.m`
 - `app/TerminalViewController.h`
 - `app/TerminalViewController.m`
+- `app/Theme.m`
 - `app/UIViewController+Extras.h`
 - `app/UIViewController+Extras.m`
 - `app/UpgradeRootViewController.m`
@@ -182,12 +201,20 @@ Changes made in this fork by [jasjudge](https://github.com/jasjudge), compared t
 - `asbestos/gen.h`
 - `asbestos/helpers.c`
 - `asbestos/offsets.c`
+- `deps/aports` (removed)
+- `deps/clone-linux.sh` (removed)
+- `deps/kconfig-fragment.sh` (removed)
+- `deps/linux` (removed)
+- `deps/linux-build.sh` (removed)
+- `deps/linux-sparse.txt` (removed)
+- `deps/linux.config` (removed)
+- `deps/makefilter.py` (removed)
+- `deps/meson.build` (removed)
 - `emu/cpu.h`
 - `emu/interrupt.h`
 - `emu/mmu.h`
 - `emu/tlb.c`
 - `emu/tlb.h`
-- `deps/aports` (removed)
 - `fastlane/footer.txt`
 - `fs/adhoc.c`
 - `fs/devices.h`
@@ -226,6 +253,7 @@ Changes made in this fork by [jasjudge](https://github.com/jasjudge), compared t
 - `fs/videoenc.c`
 - `fs/videoenc.h`
 - `iSH.xcodeproj/project.pbxproj`
+- `iSH.xcodeproj/xcshareddata/xcschemes/iSH+Linux.xcscheme` (removed)
 - `kernel/calls.c`
 - `kernel/calls.h`
 - `kernel/elf.h`
@@ -264,6 +292,12 @@ Changes made in this fork by [jasjudge](https://github.com/jasjudge), compared t
 - `kernel/uname.c`
 - `kernel/user.c`
 - `kernel/vdso.c`
+- `linux/emu_asbestos.c` (removed)
+- `linux/emu_unicorn.c` (removed)
+- `linux/emu_unicorn.h` (removed)
+- `linux/emu_unicorn_kernel.c` (removed)
+- `linux/fakefs.c` (removed)
+- `linux/main.c` (removed)
 - `main.c`
 - `meson.build`
 - `meson_options.txt`
@@ -272,6 +306,7 @@ Changes made in this fork by [jasjudge](https://github.com/jasjudge), compared t
 - `README.md`
 - `SECURITY.md`
 - `tools/fakefs.c`
+- `tools/meson.build`
 - `util/sync.c`
 - `util/sync.h`
 - `util/timer.c`

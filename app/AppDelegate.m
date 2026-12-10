@@ -34,9 +34,6 @@
 #include "fs/devices.h"
 #include "fs/path.h"
 
-#if ISH_LINUX
-#import "LinuxInterop.h"
-#endif
 
 @interface AppDelegate ()
 
@@ -44,7 +41,6 @@
 
 @end
 
-#if !ISH_LINUX
 static void ios_handle_exit(struct task *task, int code) {
     // we are interested in init and in children of init
     // this is called with pids_lock as an implementation side effect, please do not cite as an example of good API design
@@ -64,15 +60,9 @@ static void ios_handle_die(const char *msg) {
     NSString *message = [NSString stringWithFormat:@"%s: %s", __func__, msg];
     iSHExceptionHandler([[NSException alloc] initWithName:NSGenericException reason:message userInfo:nil]);
 }
-#elif ISH_LINUX
-void ReportPanic(const char *message) {
-    [NSNotificationCenter.defaultCenter postNotificationName:KernelPanicNotification object:nil userInfo:@{@"message":@(message)}];
-}
-#endif
 
 static int bootError;
 
-#if !ISH_LINUX
 // Feed the kernel's memory governor the two numbers
 // jetsam actually operates on: the app's physical footprint and its remaining
 // allowance. `limit = phys_footprint + os_proc_available_memory()` is the live
@@ -153,12 +143,10 @@ static void ish_install_anon_cap(void) {
           capMB, effective, hostPage / 1024, kGuestMemoryShare * 100.0,
           (double) avail / (1024 * 1024));
 }
-#endif
 
 @implementation AppDelegate
 
 - (int)boot {
-#if !ISH_LINUX
     // Both of these have to happen before the first program runs
     ish_install_anon_cap();
     ish_memory_governor_start();
@@ -231,33 +219,12 @@ static void ish_install_anon_cap(void) {
         return err;
     task_start(current);
 
-#else
-    // On first launch, this will trigger the import of the default root. Make sure to do this before entering the kernel, because it needs to run something on the main thread, and that would deadlock.
-    [Roots instance];
-    NSArray<NSString *> *args = @[];
-    actuate_kernel([args componentsJoinedByString:@" "].UTF8String);
-#endif
     
     return 0;
 }
 
-#if ISH_LINUX
-const char *DefaultRootPath() {
-    return [Roots.instance rootUrl:Roots.instance.defaultRoot].fileSystemRepresentation;
-}
-
-void SyncHostname(void) {
-    async_do_in_workqueue(^{
-        char hostname[256];
-        if (gethostname(hostname, sizeof(hostname)) < 0)
-            return;
-        linux_sethostname(hostname);
-    });
-}
-#endif
 
 - (void)configureDns {
-#if !ISH_LINUX
     struct __res_state res;
     if (EXIT_SUCCESS != res_ninit(&res)) {
         NSLog(@"failed to get the DNS servers");
@@ -290,7 +257,6 @@ void SyncHostname(void) {
         fd->ops->write(fd, resolvConf.UTF8String, [resolvConf lengthOfBytesUsingEncoding:NSUTF8StringEncoding]);
         fd_close(fd);
     }
-#endif
 }
 
 + (int)bootError {
@@ -309,12 +275,6 @@ void SyncHostname(void) {
 
     bootError = [self boot];
 
-#if ISH_LINUX
-    [NSNotificationCenter.defaultCenter addObserverForName:UIApplicationWillEnterForegroundNotification object:UIApplication.sharedApplication queue:nil usingBlock:^(NSNotification * _Nonnull note) {
-        SyncHostname();
-    }];
-    SyncHostname();
-#endif
 
     return YES;
 }
@@ -331,7 +291,6 @@ void NetworkReachabilityCallback(SCNetworkReachabilityRef target, SCNetworkReach
     if ([NSUserDefaults.standardUserDefaults boolForKey:@"FASTLANE_SNAPSHOT"])
         [UIView setAnimationsEnabled:NO];
 
-#if !ISH_LINUX
     NSString *ishVersion = [NSString stringWithFormat:@"Shellix %@ (%@)",
                          [NSBundle.mainBundle objectForInfoDictionaryKey:@"CFBundleShortVersionString"],
                          [NSBundle.mainBundle objectForInfoDictionaryKey:(NSString *) kCFBundleVersionKey]];
@@ -350,7 +309,6 @@ void NetworkReachabilityCallback(SCNetworkReachabilityRef target, SCNetworkReach
     if (hostnameOverride) {
         uname_hostname_override = strdup(hostnameOverride.UTF8String);
     }
-#endif
     
     [UserPreferences.shared observe:@[@"shouldDisableDimming"] options:NSKeyValueObservingOptionInitial
                               owner:self usingBlock:^(typeof(self) self) {
@@ -403,8 +361,4 @@ void NetworkReachabilityCallback(SCNetworkReachabilityRef target, SCNetworkReach
 
 @end
 
-#if !ISH_LINUX
 NSString *const ProcessExitedNotification = @"ProcessExitedNotification";
-#else
-NSString *const KernelPanicNotification = @"KernelPanicNotification";
-#endif

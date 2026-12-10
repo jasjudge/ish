@@ -9,14 +9,10 @@
 #include "kernel/calls.h"
 #include "fs/path.h"
 
-#ifdef ISH_LINUX
-#import "LinuxInterop.h"
-#endif
 
 int fs_ish_version;
 int fs_ish_apk_version;
 
-#if !ISH_LINUX
 static ssize_t read_file(const char *path, char *buf, size_t size) {
     struct fd *fd = generic_open(path, O_RDONLY_, 0);
     if (IS_ERR(fd))
@@ -39,11 +35,6 @@ static ssize_t write_file(const char *path, const char *buf, size_t size) {
 static int remove_directory(const char *path) {
     return generic_rmdirat(AT_PWD, path);
 }
-#else
-#define read_file linux_read_file
-#define write_file linux_write_file
-#define remove_directory linux_remove_directory
-#endif
 
 static const char ssh_agent_script[] =
     "# Added by Shellix. Starts ssh-agent if it's installed, and uses the same one in every\n"
@@ -85,11 +76,9 @@ static void FsInstallSshAgent(void) {
 
     if (version < 1 && !write_new_file("/etc/profile.d/ssh-agent.sh", ssh_agent_script))
         return;
-#if !ISH_LINUX
     // ssh might not be installed yet
     generic_mkdirat(AT_PWD, "/etc/ssh", 0755);
     generic_mkdirat(AT_PWD, "/etc/ssh/ssh_config.d", 0755);
-#endif
     if (!write_new_file("/etc/ssh/ssh_config.d/ish.conf", ssh_config))
         return;
     write_file("/ish/ssh-agent", "2\n", 2);
@@ -132,14 +121,12 @@ static const char keepalive_script[] =
 
 // Adds a command, unless there's already something with that name
 static void install_command(const char *path, const char *script) {
-#if !ISH_LINUX
     char buf[1];
     if (read_file(path, buf, sizeof(buf)) != _ENOENT)
         return;
     if (write_file(path, script, strlen(script)) < 0)
         return;
     generic_setattrat(AT_PWD, path, make_attr(mode, 0755), true);
-#endif
 }
 
 static void FsInstallCommands(void) {
