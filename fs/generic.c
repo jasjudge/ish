@@ -9,6 +9,7 @@
 #include "fs/dev.h"
 #include "kernel/task.h"
 #include "kernel/errno.h"
+#include "kernel/calls.h"
 
 struct mount *find_mount_and_trim_path_bind(char *path, struct mount **bind) {
     struct mount *mount = mount_find(path);
@@ -35,6 +36,33 @@ struct mount *find_mount_and_trim_path_bind(char *path, struct mount **bind) {
     while (*src != '\0')
         *dst++ = *src++;
     *dst = '\0';
+    return mount;
+}
+
+// Linux fails changes on a read-only mount (mount -o ro) with EROFS. A bind
+// mount is read-only if it was made read-only itself or the mount it shows is.
+bool mount_is_readonly(struct mount *mount, struct mount *bind) {
+    return (mount != NULL && mount->flags & MS_READONLY_) ||
+        (bind != NULL && bind->flags & MS_READONLY_);
+}
+
+bool fd_on_readonly_mount(struct fd *fd) {
+    return mount_is_readonly(fd->mount, fd->bind);
+}
+
+// Like find_mount_and_trim_path, for a change. Returns NULL and sets *err to
+// _EROFS if the mount is read-only.
+static struct mount *find_mount_for_change(char *path, int *err) {
+    struct mount *bind;
+    struct mount *mount = find_mount_and_trim_path_bind(path, &bind);
+    bool readonly = mount_is_readonly(mount, bind);
+    if (bind != NULL)
+        mount_release(bind);
+    if (readonly) {
+        mount_release(mount);
+        *err = _EROFS;
+        return NULL;
+    }
     return mount;
 }
 
@@ -126,7 +154,12 @@ static struct fd *openat_path(struct fd *at, const char *path_raw, int flags, in
         return ERR_PTR(err);
     struct mount *bind;
     struct mount *mount = find_mount_and_trim_path_bind(path, &bind);
-    struct fd *fd = mount->fs->open(mount, path, flags, mode);
+    // On a read-only mount, nothing is created or truncated. Whether writing
+    // is allowed depends on what the file is, which is checked below.
+    bool readonly = mount_is_readonly(mount, bind);
+    struct fd *fd = mount->fs->open(mount, path, readonly ? flags & ~(O_CREAT_ | O_TRUNC_) : flags, mode);
+    if (IS_ERR(fd) && readonly && PTR_ERR(fd) == _ENOENT && flags & O_CREAT_)
+        fd = ERR_PTR(_EROFS);
     if (IS_ERR(fd)) {
         // if an error happens after this point, fd_close will release the
         // mount, but right now we need to do it manually
@@ -182,6 +215,15 @@ static struct fd *openat_path(struct fd *at, const char *path_raw, int flags, in
     else accmode = AC_R;
     err = access_check(&stat, accmode);
     if (err < 0)
+        goto error;
+
+    err = _EEXIST;
+    if (readonly && (flags & (O_CREAT_ | O_EXCL_)) == (O_CREAT_ | O_EXCL_))
+        goto error;
+    // Devices, pipes and sockets can still be written to
+    err = _EROFS;
+    if (readonly && (accmode & AC_W || flags & O_TRUNC_) &&
+            (S_ISREG(fd->type) || S_ISDIR(fd->type) || S_ISLNK(fd->type)))
         goto error;
 
     if (S_ISLNK(fd->type)) {
@@ -267,7 +309,11 @@ int generic_linkat(struct fd *src_at, const char *src_raw, struct fd *dst_at, co
     if (err < 0)
         return err;
     struct mount *mount = find_mount_and_trim_path(src);
-    struct mount *dst_mount = find_mount_and_trim_path(dst);
+    struct mount *dst_mount = find_mount_for_change(dst, &err);
+    if (dst_mount == NULL) {
+        mount_release(mount);
+        return err;
+    }
     if (mount != dst_mount)
         err = _EXDEV;
     else if (mount->fs->link == NULL)
@@ -289,7 +335,9 @@ int generic_unlinkat(struct fd *at, const char *path_raw) {
     int err = path_normalize(at, path_raw, path, N_SYMLINK_NOFOLLOW | N_PARENT_DIR_WRITE);
     if (err < 0)
         return err;
-    struct mount *mount = find_mount_and_trim_path(path);
+    struct mount *mount = find_mount_for_change(path, &err);
+    if (mount == NULL)
+        return err;
     err = _EPERM;
     if (mount->fs->unlink)
         err = mount->fs->unlink(mount, path);
@@ -311,8 +359,14 @@ int generic_renameat(struct fd *src_at, const char *src_raw, struct fd *dst_at, 
         return err;
     if (contains_mount_point(src))
         return _EBUSY;
-    struct mount *mount = find_mount_and_trim_path(src);
-    struct mount *dst_mount = find_mount_and_trim_path(dst);
+    struct mount *mount = find_mount_for_change(src, &err);
+    if (mount == NULL)
+        return err;
+    struct mount *dst_mount = find_mount_for_change(dst, &err);
+    if (dst_mount == NULL) {
+        mount_release(mount);
+        return err;
+    }
     if (mount != dst_mount)
         err = _EXDEV;
     else if (mount->fs->rename == NULL)
@@ -330,7 +384,9 @@ int generic_symlinkat(const char *target, struct fd *at, const char *link_raw) {
     int err = path_normalize(at, link_raw, link, N_SYMLINK_NOFOLLOW | N_PARENT_DIR_WRITE);
     if (err < 0)
         return err;
-    struct mount *mount = find_mount_and_trim_path(link);
+    struct mount *mount = find_mount_for_change(link, &err);
+    if (mount == NULL)
+        return err;
     err = _EPERM;
     if (mount->fs->symlink)
         err = mount->fs->symlink(mount, target, link);
@@ -349,7 +405,9 @@ int generic_mknodat(struct fd *at, const char *path_raw, mode_t_ mode, dev_t_ de
     int err = path_normalize(at, path_raw, path, N_SYMLINK_NOFOLLOW | N_PARENT_DIR_WRITE);
     if (err < 0)
         return err;
-    struct mount *mount = find_mount_and_trim_path(path);
+    struct mount *mount = find_mount_for_change(path, &err);
+    if (mount == NULL)
+        return err;
     err = _EPERM;
     if (mount->fs->mknod)
         err = mount->fs->mknod(mount, path, mode, dev);
@@ -363,7 +421,9 @@ int generic_setattrat(struct fd *at, const char *path_raw, struct attr attr, boo
     int err = path_normalize(at, path_raw, path, follow_links ? N_SYMLINK_FOLLOW : N_SYMLINK_NOFOLLOW);
     if (err < 0)
         return err;
-    struct mount *mount = find_mount_and_trim_path(path);
+    struct mount *mount = find_mount_for_change(path, &err);
+    if (mount == NULL)
+        return err;
     err = _EPERM;
     if (mount->fs->setattr)
         err = mount->fs->setattr(mount, path, attr);
@@ -376,7 +436,9 @@ int generic_utime(struct fd *at, const char *path_raw, struct timespec atime, st
     int err = path_normalize(at, path_raw, path, follow_links ? N_SYMLINK_FOLLOW : N_SYMLINK_NOFOLLOW);
     if (err < 0)
         return err;
-    struct mount *mount = find_mount_and_trim_path(path);
+    struct mount *mount = find_mount_for_change(path, &err);
+    if (mount == NULL)
+        return err;
     err = _EPERM;
     if (mount->fs->utime)
         err = mount->fs->utime(mount, path, atime, mtime);
@@ -402,7 +464,9 @@ int generic_mkdirat(struct fd *at, const char *path_raw, mode_t_ mode) {
     int err = path_normalize(at, path_raw, path, N_SYMLINK_FOLLOW | N_PARENT_DIR_WRITE);
     if (err < 0)
         return err;
-    struct mount *mount = find_mount_and_trim_path(path);
+    struct mount *mount = find_mount_for_change(path, &err);
+    if (mount == NULL)
+        return err;
     err = _EPERM;
     if (mount->fs->mkdir)
         err = mount->fs->mkdir(mount, path, mode);
@@ -418,7 +482,9 @@ int generic_rmdirat(struct fd *at, const char *path_raw) {
         return err;
     if (contains_mount_point(path))
         return _EBUSY;
-    struct mount *mount = find_mount_and_trim_path(path);
+    struct mount *mount = find_mount_for_change(path, &err);
+    if (mount == NULL)
+        return err;
     err = _EPERM;
     if (mount->fs->rmdir)
         err = mount->fs->rmdir(mount, path);

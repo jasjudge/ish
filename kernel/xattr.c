@@ -50,6 +50,7 @@ static int host_open(struct mount *mount, const char *path) {
 struct xattr_target {
     int host_fd;
     struct statbuf stat;
+    bool readonly; // on a read-only mount
 };
 
 static int target_path(addr_t path_addr, bool follow, struct xattr_target *target) {
@@ -62,7 +63,11 @@ static int target_path(addr_t path_addr, bool follow, struct xattr_target *targe
     err = path_normalize(AT_PWD, raw, path, follow ? N_SYMLINK_FOLLOW : N_SYMLINK_NOFOLLOW);
     if (err < 0)
         return err;
-    struct mount *mount = find_mount_and_trim_path(path);
+    struct mount *bind;
+    struct mount *mount = find_mount_and_trim_path_bind(path, &bind);
+    target->readonly = mount_is_readonly(mount, bind);
+    if (bind != NULL)
+        mount_release(bind);
     target->host_fd = host_open(mount, path);
     mount_release(mount);
     return target->host_fd < 0 ? target->host_fd : 0;
@@ -77,6 +82,7 @@ static int target_fd(fd_t f, struct xattr_target *target) {
     int err = fd->mount->fs->fstat(fd, &target->stat);
     if (err < 0)
         return err;
+    target->readonly = fd_on_readonly_mount(fd);
     target->host_fd = dup(fd->real_fd);
     return target->host_fd < 0 ? errno_map() : 0;
 }
@@ -124,6 +130,8 @@ static int_t do_setxattr(struct xattr_target *target, addr_t name_addr, addr_t v
         return _EINVAL;
     if (size > XATTR_SIZE_MAX)
         return _E2BIG;
+    if (target->readonly)
+        return _EROFS;
     err = check_access(target, name, true);
     if (err < 0)
         return err;
@@ -201,6 +209,8 @@ static int_t do_removexattr(struct xattr_target *target, addr_t name_addr) {
     int err = read_name(name_addr, name);
     if (err < 0)
         return err;
+    if (target->readonly)
+        return _EROFS;
     err = check_access(target, name, true);
     if (err < 0)
         return err;

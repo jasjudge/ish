@@ -187,6 +187,10 @@ struct fs_ops {
 struct mount *find_mount_and_trim_path(char *path);
 // Same, and if the path was under a bind mount, *bind gets a reference to it
 struct mount *find_mount_and_trim_path_bind(char *path, struct mount **bind);
+// Changes on a read-only mount fail with EROFS
+bool mount_is_readonly(struct mount *mount, struct mount *bind);
+struct fd;
+bool fd_on_readonly_mount(struct fd *fd);
 
 // adhoc fs
 struct fd *adhoc_fd_create(const struct fd_ops *ops);

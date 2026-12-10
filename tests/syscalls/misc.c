@@ -16,6 +16,7 @@
 #include <sys/mman.h>
 #include <sys/mount.h>
 #include <sys/statfs.h>
+#include <sys/statvfs.h>
 #include <sys/sysmacros.h>
 #include <sys/prctl.h>
 #include <sys/ptrace.h>
@@ -465,6 +466,67 @@ static void test_tmpfs(void) {
     rmdir("/tmp/tmpfs-test");
 }
 
+static void test_readonly_mount(void) {
+    const char *d = "/tmp/ro-test";
+    mkdir(d, 0755);
+    mkdir("/tmp/ro-bind", 0755);
+    CHECK(mount("none", d, "tmpfs", 0, NULL) == 0);
+    int fd = open("/tmp/ro-test/f", O_CREAT|O_WRONLY, 0644);
+    CHECK(fd >= 0 && write(fd, "data", 4) == 4 && close(fd) == 0);
+    CHECK(mkfifo("/tmp/ro-test/p", 0666) == 0 && mkdir("/tmp/ro-test/d", 0755) == 0);
+    CHECK(mount(NULL, d, NULL, MS_REMOUNT | MS_RDONLY, NULL) == 0);
+    struct statfs sf;
+    CHECK(statfs(d, &sf) == 0 && (sf.f_flags & ST_RDONLY));
+    ERR(open("/tmp/ro-test/f", O_WRONLY), EROFS);
+    ERR(open("/tmp/ro-test/f", O_RDONLY | O_TRUNC), EROFS);
+    ERR(open("/tmp/ro-test/new", O_CREAT | O_WRONLY, 0644), EROFS);
+    ERR(open("/tmp/ro-test/f", O_CREAT | O_EXCL | O_RDONLY, 0644), EEXIST);
+    fd = open("/tmp/ro-test/f", O_CREAT | O_RDONLY, 0644);
+    CHECK(fd >= 0);
+    ERR(fchmod(fd, 0600), EROFS);
+    ERR(fsetxattr(fd, "user.x", "1", 1, 0), EROFS);
+    close(fd);
+    CHECK(file_is("/tmp/ro-test/f", "data"));
+    ERR(unlink("/tmp/ro-test/f"), EROFS);
+    ERR(rmdir("/tmp/ro-test/d"), EROFS);
+    ERR(mkdir("/tmp/ro-test/e", 0755), EROFS);
+    ERR(rename("/tmp/ro-test/f", "/tmp/ro-test/g"), EROFS);
+    ERR(link("/tmp/ro-test/f", "/tmp/ro-test/g"), EROFS);
+    ERR(symlink("f", "/tmp/ro-test/s"), EROFS);
+    ERR(mknod("/tmp/ro-test/n", S_IFIFO | 0666, 0), EROFS);
+    ERR(chmod("/tmp/ro-test/f", 0600), EROFS);
+    ERR(chown("/tmp/ro-test/f", 1, 1), EROFS);
+    ERR(truncate("/tmp/ro-test/f", 0), EROFS);
+    ERR(utimensat(AT_FDCWD, "/tmp/ro-test/f", NULL, 0), EROFS);
+    ERR(setxattr("/tmp/ro-test/f", "user.x", "1", 1, 0), EROFS);
+    // A pipe can still be written to
+    fd = open("/tmp/ro-test/p", O_RDWR);
+    CHECK(fd >= 0 && write(fd, "x", 1) == 1);
+    close(fd);
+    // Writable again
+    CHECK(mount(NULL, d, NULL, MS_REMOUNT, NULL) == 0 && unlink("/tmp/ro-test/f") == 0);
+    CHECK(statfs(d, &sf) == 0 && !(sf.f_flags & ST_RDONLY));
+
+    // A read-only bind mount of a writable folder
+    fd = open("/tmp/ro-test/f", O_CREAT|O_WRONLY, 0644);
+    CHECK(fd >= 0 && write(fd, "data", 4) == 4 && close(fd) == 0);
+    CHECK(mount(d, "/tmp/ro-bind", NULL, MS_BIND, NULL) == 0);
+    CHECK(mount(NULL, "/tmp/ro-bind", NULL, MS_REMOUNT | MS_BIND | MS_RDONLY, NULL) == 0);
+    ERR(open("/tmp/ro-bind/f", O_WRONLY), EROFS);
+    ERR(unlink("/tmp/ro-bind/f"), EROFS);
+    CHECK(file_is("/tmp/ro-bind/f", "data"));
+    // The folder it shows can still be written to
+    fd = open("/tmp/ro-test/f", O_WRONLY | O_APPEND);
+    CHECK(fd >= 0 && close(fd) == 0);
+    CHECK(umount("/tmp/ro-bind") == 0 && umount(d) == 0);
+    // Mounted read-only from the start
+    CHECK(mount("none", d, "tmpfs", MS_RDONLY, NULL) == 0);
+    ERR(mkdir("/tmp/ro-test/e", 0755), EROFS);
+    CHECK(umount(d) == 0);
+    rmdir(d);
+    rmdir("/tmp/ro-bind");
+}
+
 // What strace and debuggers use: stops at system calls, events, registers
 #ifndef PTRACE_GET_SYSCALL_INFO
 #define PTRACE_GET_SYSCALL_INFO 0x420e
@@ -472,6 +534,7 @@ static void test_tmpfs(void) {
 struct psi { uint8_t op, pad[3]; uint32_t arch; uint64_t ip, sp; union { struct { uint64_t nr, args[6]; } entry; struct { int64_t rval; uint8_t is_error; } exit; }; };
 struct pt_regs64 { uint64_t regs[31], sp, pc, pstate; };
 static volatile long ptrace_word = 0x1122334455667788;
+
 static void test_ptrace(void) {
     ERR(ptrace(PTRACE_SEIZE, getpid(), 0, 0), EIO);
     ERR(ptrace(PTRACE_CONT, 999999, 0, 0), ESRCH);
@@ -577,6 +640,7 @@ int main(void) {
     test_remap_file_pages();
     test_bind_mount();
     test_tmpfs();
+    test_readonly_mount();
     test_ptrace();
     printf("%d of %d failed\n", failures, tests);
     return failures != 0;
