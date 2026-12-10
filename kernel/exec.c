@@ -737,7 +737,9 @@ int __do_execve(const char *file, struct exec_args argv, struct exec_args envp) 
     current->undumpable = false;
     vfork_notify(current);
 
-    if (current->ptrace.traced) {
+    if (current->ptrace.traced && (current->ptrace.options & PTRACE_O_TRACEEXEC_)) {
+        ptrace_event(PTRACE_EVENT_EXEC_, current->pid);
+    } else if (current->ptrace.traced) {
         lock(&pids_lock);
         send_signal(current, SIGTRAP_, (struct siginfo_) {
             .code = SI_USER_,

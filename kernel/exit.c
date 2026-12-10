@@ -80,6 +80,10 @@ noreturn void do_exit(int status) {
     // do_exit_group's safety valve not to give up on it while it waits for
     // pids_lock below.
     atomic_store(&current->exit_started, true);
+    // Threads killed by another thread's exit_group don't stop for this
+    // (do_exit_group did it for the thread that started the exit)
+    if (current->ptrace.traced && !current->group->doing_group_exit)
+        ptrace_event(PTRACE_EVENT_EXIT_, status);
 
     // Block SIGSEGV during exit to prevent cosmetic crashes from host
     // pthread stack unwinding (especially with many threads exiting at once).
@@ -165,6 +169,7 @@ noreturn void do_exit(int status) {
     // the actual freeing needs pids_lock
     lock(&pids_lock);
     current->exiting = true;
+    ptrace_exit(current);
     // release the sighand (may already be NULL if another thread in the group
     // exited concurrently and released it, e.g. after safety-valve SIGUSR1)
     if (current->sighand != NULL) {
@@ -269,6 +274,8 @@ noreturn void do_exit_group(int status) {
         current = NULL;
         pthread_exit(NULL);
     }
+    if (current->ptrace.traced)
+        ptrace_event(PTRACE_EVENT_EXIT_, status);
     struct tgroup *group = current->group;
     lock(&pids_lock);
     lock(&group->lock);
@@ -609,13 +616,16 @@ static bool reap_if_needed(struct task *task, struct siginfo_ *info_out, struct 
         info_out->sig = SIGCHLD_;
         return true;
     }
+    // Only the tracer sees a tracee's stops
+    if (task->ptrace.tracer == NULL || task->ptrace.tracer->group != current->group)
+        return false;
     lock(&task->ptrace.lock);
     if (task->ptrace.stopped && task->ptrace.signal) {
-        // I had this code here because it made something work, but it's now
-        // making GDB think we support events (we don't). I can't remember what
-        // it fixed but until then commenting it out for now.
-        info_out->child.status = /* task->ptrace.trap_event << 16 |*/ task->ptrace.signal << 8 | 0x7f;
-        task->ptrace.signal = 0;
+        info_out->child.status = task->ptrace.signal << 8 | 0x7f;
+        if (rusage_out != NULL)
+            *rusage_out = task->ptrace.rusage;
+        if (!(options & WNOWAIT_))
+            task->ptrace.signal = 0;
         unlock(&task->ptrace.lock);
         return true;
     }
@@ -659,21 +669,39 @@ retry:
                     goto found_something;
             }
         }
+        // Stops and exits of traced tasks that aren't child processes
+        if (idtype == P_ALL_) {
+            bool traced = false;
+            if (ptrace_wait_other(-1, info, rusage, options & WEXITED_, options & WNOWAIT_, &traced)) {
+                info->sig = SIGCHLD_;
+                goto found_something;
+            }
+            if (traced)
+                no_children = false;
+        }
         if (no_children) {
             err = _ECHILD;
             goto error;
         }
     } else {
+        bool traced = false;
+        if (ptrace_wait_other(id, info, rusage, options & WEXITED_, options & WNOWAIT_, &traced)) {
+            info->sig = SIGCHLD_;
+            goto found_something;
+        }
         // check if this child is a zombie
         struct task *task = pid_get_task_zombie(id);
         err = _ECHILD;
-        if (task == NULL || task->parent == NULL || task->parent->group != current->group)
-            goto error;
-        task = task->group->leader;
-        info->child.pid = id;
-        info->child.uid = task->uid;
-        if (reap_if_needed(task, info, rusage, options))
-            goto found_something;
+        if (task == NULL || task->parent == NULL || task->parent->group != current->group) {
+            if (!traced)
+                goto error;
+        } else {
+            task = task->group->leader;
+            info->child.pid = id;
+            info->child.uid = task->uid;
+            if (reap_if_needed(task, info, rusage, options))
+                goto found_something;
+        }
     }
 
     // WNOHANG leaves the info in an implementation-defined state. set the pid
@@ -858,7 +886,7 @@ dword_t sys_wait4(pid_t_ id, addr_t status_addr, dword_t options, addr_t rusage_
     }
 
     struct siginfo_ info = {.child.pid = 0xbaba};
-    struct rusage_ rusage;
+    struct rusage_ rusage = {};
     int_t res = do_wait(idtype, id, &info, &rusage, options | WEXITED_);
     if (res < 0 || (res == 0 && info.child.pid == 0))
         return res;

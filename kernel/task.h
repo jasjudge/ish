@@ -70,10 +70,27 @@ struct task {
 
         bool traced;
         bool stopped;
+        // Wait status of a stop the tracer hasn't seen yet (signal number, and
+        // event << 8), or 0
         int signal;
         struct siginfo_ info;
-        int trap_event;
+        int stop_kind; // PTRACE_STOP_*
+        int resume_signal; // signal the tracer passed when resuming
+        bool syscall_stops; // resumed with PTRACE_SYSCALL
+        bool exit_reported; // PTRACE_EVENT_EXIT stop already done
+        dword_t options;
+        qword_t message; // for PTRACE_GETEVENTMSG
+        int syscall_nr; // the tracer can change it at the entry stop
+        struct rusage_ rusage; // CPU time used when it stopped, for wait
+
+        // locked by pids_lock
+        struct task *tracer;
+        struct list tracee_link; // in tracer->tracees
     } ptrace;
+    // Tasks traced by this one, and exits of tracees that aren't its
+    // children (struct ptrace_exit). Locked by pids_lock.
+    struct list tracees;
+    struct list ptrace_exits;
 
     // locked by pids_lock
     struct task *parent;

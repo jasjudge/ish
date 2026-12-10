@@ -18,6 +18,7 @@
 #include <sys/statfs.h>
 #include <sys/sysmacros.h>
 #include <sys/prctl.h>
+#include <sys/ptrace.h>
 #include <sys/stat.h>
 #include <sys/syscall.h>
 #include <sys/time.h>
@@ -464,6 +465,103 @@ static void test_tmpfs(void) {
     rmdir("/tmp/tmpfs-test");
 }
 
+// What strace and debuggers use: stops at system calls, events, registers
+#ifndef PTRACE_GET_SYSCALL_INFO
+#define PTRACE_GET_SYSCALL_INFO 0x420e
+#endif
+struct psi { uint8_t op, pad[3]; uint32_t arch; uint64_t ip, sp; union { struct { uint64_t nr, args[6]; } entry; struct { int64_t rval; uint8_t is_error; } exit; }; };
+struct pt_regs64 { uint64_t regs[31], sp, pc, pstate; };
+static volatile long ptrace_word = 0x1122334455667788;
+static void test_ptrace(void) {
+    ERR(ptrace(PTRACE_SEIZE, getpid(), 0, 0), EIO);
+    ERR(ptrace(PTRACE_CONT, 999999, 0, 0), ESRCH);
+    pid_t pid = fork();
+    if (pid == 0) {
+        ptrace(PTRACE_TRACEME, 0, 0, 0);
+        raise(SIGSTOP);
+        syscall(SYS_chdir, "");
+        long r = syscall(SYS_getppid);
+        // The tracer skips this one and makes it return 77
+        _exit(r == 77 && ptrace_word == 42 ? 5 : 6);
+    }
+    int st;
+    CHECK(waitpid(pid, &st, 0) == pid && WIFSTOPPED(st) && WSTOPSIG(st) == SIGSTOP);
+    ERR(ptrace(PTRACE_SETOPTIONS, pid, 0, 0x80), EINVAL); // PTRACE_O_TRACESECCOMP
+    CHECK(ptrace(PTRACE_SETOPTIONS, pid, 0, PTRACE_O_TRACESYSGOOD | PTRACE_O_TRACEEXIT) == 0);
+    struct psi info;
+    CHECK(ptrace(PTRACE_GET_SYSCALL_INFO, pid, sizeof(info), &info) == 24 && info.op == 0 && info.arch == 0xc00000b7 && info.ip && info.sp);
+    siginfo_t si;
+    CHECK(ptrace(PTRACE_GETSIGINFO, pid, 0, &si) == 0 && si.si_signo == SIGSTOP);
+    errno = 0;
+    CHECK(ptrace(PTRACE_PEEKDATA, pid, &ptrace_word, 0) == 0x1122334455667788 && errno == 0);
+    CHECK(ptrace(PTRACE_POKEDATA, pid, &ptrace_word, 42) == 0);
+    ERR(ptrace(PTRACE_PEEKUSER, pid, 0, 0), EIO);
+
+    // chdir("") fails with ENOENT, seen at the entry and exit stops
+    int chdir_ok = 0, getppid_ok = 0, exit_ok = 0;
+    for (int i = 0; i < 10; i++) {
+        if (ptrace(PTRACE_SYSCALL, pid, 0, 0) != 0) break;
+        if (waitpid(pid, &st, 0) != pid || !WIFSTOPPED(st)) break;
+        if (st >> 8 == (SIGTRAP | PTRACE_EVENT_EXIT << 8)) {
+            unsigned long msg = 0;
+            exit_ok = ptrace(PTRACE_GETEVENTMSG, pid, 0, &msg) == 0 && msg == 5 << 8;
+            break;
+        }
+        if (WSTOPSIG(st) != (SIGTRAP | 0x80)) continue;
+        int n = ptrace(PTRACE_GET_SYSCALL_INFO, pid, sizeof(info), &info);
+        if (info.op == 1 && info.entry.nr == SYS_chdir && n == 80) {
+            CHECK(ptrace(PTRACE_SYSCALL, pid, 0, 0) == 0 && waitpid(pid, &st, 0) == pid && WSTOPSIG(st) == (SIGTRAP | 0x80));
+            n = ptrace(PTRACE_GET_SYSCALL_INFO, pid, sizeof(info), &info);
+            chdir_ok = n == 33 && info.op == 2 && info.exit.is_error && info.exit.rval == -ENOENT;
+        } else if (info.op == 1 && info.entry.nr == SYS_getppid) {
+            struct pt_regs64 regs;
+            struct iovec iov = {&regs, sizeof(regs)};
+            CHECK(ptrace(PTRACE_GETREGSET, pid, 1, &iov) == 0 && iov.iov_len == sizeof(regs) && regs.regs[8] == SYS_getppid && regs.pc == info.ip);
+            int nr = -1;
+            struct iovec niov = {&nr, sizeof(nr)};
+            CHECK(ptrace(PTRACE_SETREGSET, pid, 0x404, &niov) == 0); // NT_ARM_SYSTEM_CALL: skip it
+            regs.regs[0] = 77;
+            CHECK(ptrace(PTRACE_SETREGSET, pid, 1, &iov) == 0);
+            CHECK(ptrace(PTRACE_SYSCALL, pid, 0, 0) == 0 && waitpid(pid, &st, 0) == pid);
+            n = ptrace(PTRACE_GET_SYSCALL_INFO, pid, sizeof(info), &info);
+            getppid_ok = info.op == 2 && info.exit.rval == 77;
+        }
+    }
+    CHECK(chdir_ok);
+    CHECK(getppid_ok);
+    CHECK(exit_ok);
+    CHECK(ptrace(PTRACE_CONT, pid, 0, 0) == 0 && waitpid(pid, &st, 0) == pid && WIFEXITED(st) && WEXITSTATUS(st) == 5);
+
+    // Following a forked child, then detaching
+    pid = fork();
+    if (pid == 0) {
+        ptrace(PTRACE_TRACEME, 0, 0, 0);
+        raise(SIGSTOP);
+        pid_t c = fork();
+        if (c == 0) _exit(3);
+        _exit(child_status(c) == 3 ? 4 : 1);
+    }
+    CHECK(waitpid(pid, &st, 0) == pid && WSTOPSIG(st) == SIGSTOP);
+    CHECK(ptrace(PTRACE_SETOPTIONS, pid, 0, PTRACE_O_TRACEFORK) == 0);
+    CHECK(ptrace(PTRACE_CONT, pid, 0, 0) == 0 && waitpid(pid, &st, 0) == pid && st >> 8 == (SIGTRAP | PTRACE_EVENT_FORK << 8));
+    unsigned long grandchild = 0;
+    CHECK(ptrace(PTRACE_GETEVENTMSG, pid, 0, &grandchild) == 0 && grandchild > 0);
+    CHECK(waitpid(grandchild, &st, __WALL) == (pid_t) grandchild && WIFSTOPPED(st) && WSTOPSIG(st) == SIGSTOP);
+    CHECK(ptrace(PTRACE_CONT, grandchild, 0, 0) == 0);
+    CHECK(waitpid(grandchild, &st, __WALL) == (pid_t) grandchild && WIFEXITED(st) && WEXITSTATUS(st) == 3);
+    CHECK(ptrace(PTRACE_DETACH, pid, 0, 0) == 0);
+    CHECK(child_status(pid) == 4);
+
+    // Attaching to a running process
+    pid = fork();
+    if (pid == 0) { for (int i = 0; i < 300; i++) usleep(10000); _exit(7); }
+    CHECK(ptrace(PTRACE_ATTACH, pid, 0, 0) == 0);
+    ERR(ptrace(PTRACE_ATTACH, pid, 0, 0), EPERM);
+    CHECK(waitpid(pid, &st, 0) == pid && WIFSTOPPED(st) && WSTOPSIG(st) == SIGSTOP);
+    CHECK(ptrace(PTRACE_KILL, pid, 0, 0) == 0);
+    CHECK(child_status(pid) == -SIGKILL);
+}
+
 int main(void) {
     setvbuf(stdout, NULL, _IONBF, 0);
     alarm(60);
@@ -479,6 +577,7 @@ int main(void) {
     test_remap_file_pages();
     test_bind_mount();
     test_tmpfs();
+    test_ptrace();
     printf("%d of %d failed\n", failures, tests);
     return failures != 0;
 }
