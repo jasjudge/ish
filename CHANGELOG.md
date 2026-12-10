@@ -4,6 +4,7 @@ Changes made in this fork by [jasjudge](https://github.com/jasjudge), compared t
 
 ## Unreleased: ARM64
 
+- The app's program is named `Shellix` instead of `iSH`, and the Files extension `ShellixFileProvider` instead of `iSHFileProvider`. This is the name crash reports show. The bundle ID stays the same, so nothing is lost when updating. The color preview in the appearance settings shows `gYw` instead of `iSH`.
 - The version is now 1.0.
 - `tmpfs` works. It used to be unfinished: files couldn't be deleted, renamed or linked, `pwd` in it hung, and unmounting it closed the app. Now each `tmpfs` is kept in a new folder in the app's temporary folder, with the same code as the root filesystem, and the folder is deleted when it's unmounted. It isn't kept in memory, because iOS closes apps that use too much. The `mode`, `uid` and `gid` options work.
 - Bind mounts work, like `mount --bind /root/project /mnt/project`, so a folder or file can be shown in a second place too. This also works for folders mounted with `mount -t ios`. `mount -o remount` changes the options of a mount. Mounts that don't have a source or type don't fail with "Bad address" anymore, and `/proc/mounts` doesn't show random text when a mount had no options.
@@ -125,6 +126,7 @@ Changes made in this fork by [jasjudge](https://github.com/jasjudge), compared t
 ## Modified files
 
 - `.github/workflows/update-alpine-repo.yml` (removed)
+- `.github/workflows/upload-build.yml`
 - `app/AboutAppearanceViewController.m`
 - `app/AboutViewController.m`
 - `app/AccessibilityFixes.m`
@@ -182,12 +184,13 @@ Changes made in this fork by [jasjudge](https://github.com/jasjudge), compared t
 - `asbestos/gen.h`
 - `asbestos/helpers.c`
 - `asbestos/offsets.c`
+- `deps/aports` (removed)
 - `emu/cpu.h`
 - `emu/interrupt.h`
 - `emu/mmu.h`
 - `emu/tlb.c`
 - `emu/tlb.h`
-- `deps/aports` (removed)
+- `fastlane/Fastfile`
 - `fastlane/footer.txt`
 - `fs/adhoc.c`
 - `fs/devices.h`
