@@ -22,6 +22,7 @@
 
 /* Begin PBXBuildFile section */
 		5E111C500000000000000042 /* KeepAlive.m in Sources */ = {isa = PBXBuildFile; fileRef = 5E111C500000000000000041 /* KeepAlive.m */; };
+		5E111C500000000000000052 /* Share.m in Sources */ = {isa = PBXBuildFile; fileRef = 5E111C500000000000000051 /* Share.m */; };
 		5E111C500000000000000015 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 5E111C500000000000000005 /* PrivacyInfo.xcprivacy */; };
 		5E111C500000000000000014 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 5E111C500000000000000004 /* PrivacyInfo.xcprivacy */; };
 		5E111C500000000000000013 /* Licenses in Resources */ = {isa = PBXBuildFile; fileRef = 5E111C500000000000000003 /* Licenses */; };
@@ -311,6 +312,8 @@
 /* Begin PBXFileReference section */
 		5E111C500000000000000040 /* KeepAlive.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = KeepAlive.h; sourceTree = "<group>"; };
 		5E111C500000000000000041 /* KeepAlive.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = KeepAlive.m; sourceTree = "<group>"; };
+		5E111C500000000000000050 /* Share.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Share.h; sourceTree = "<group>"; };
+		5E111C500000000000000051 /* Share.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = Share.m; sourceTree = "<group>"; };
 		5E111C500000000000000005 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		5E111C500000000000000004 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		5E111C500000000000000003 /* Licenses */ = {isa = PBXFileReference; lastKnownFileType = folder; path = Licenses; sourceTree = "<group>"; };
@@ -882,6 +885,8 @@
 				5E111C500000000000000002 /* LicensesViewController.m */,
 				5E111C500000000000000040 /* KeepAlive.h */,
 				5E111C500000000000000041 /* KeepAlive.m */,
+				5E111C500000000000000050 /* Share.h */,
+				5E111C500000000000000051 /* Share.m */,
 				5E111C500000000000000003 /* Licenses */,
 				5E111C500000000000000004 /* PrivacyInfo.xcprivacy */,
 				BB792B5C1F96D90D00FFB7A4 /* Assets.xcassets */,
@@ -1797,6 +1802,7 @@
 				BB28C7A126896B1F00BDC834 /* RootsTableViewController.m in Sources */,
 				5E111C500000000000000012 /* LicensesViewController.m in Sources */,
 				5E111C500000000000000042 /* KeepAlive.m in Sources */,
+				5E111C500000000000000052 /* Share.m in Sources */,
 				BB28C7A326896B1F00BDC834 /* BarButton.m in Sources */,
 				BB28C7A426896B1F00BDC834 /* AppGroup.m in Sources */,
 				BBECF3BC26913F1600DEC937 /* AppDelegate.m in Sources */,

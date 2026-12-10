@@ -119,6 +119,27 @@ static const char keepalive_script[] =
     "sleep 1\n"
     "cat \"$file\"\n";
 
+static const char *share_script =
+    "#!/bin/sh\n"
+    "# share FILE...: opens the share sheet with the files, to send them with AirDrop, Mail or\n"
+    "# Messages, or save them in the Files app. Added by Shellix (see /proc/ish/share).\n"
+    "if [ $# -eq 0 ] || [ \"$1\" = -h ] || [ \"$1\" = --help ]; then\n"
+    "    echo 'usage: share FILE...' >&2\n"
+    "    echo 'Opens the share sheet with the files, to send them to another app or device.' >&2\n"
+    "    [ $# -eq 0 ] && exit 2 || exit 0\n"
+    "fi\n"
+    "list=\n"
+    "for f in \"$@\"; do\n"
+    "    if [ -d \"$f\" ]; then echo \"share: $f is a folder; share a file, like one made with: tar -czf folder.tar.gz folder\" >&2; exit 1; fi\n"
+    "    if [ ! -f \"$f\" ]; then echo \"share: $f: no such file\" >&2; exit 1; fi\n"
+    "    p=$(realpath \"$f\") || exit 1\n"
+    "    list=\"$list$p\n\"\n"
+    "done\n"
+    "if ! printf '%s' \"$list\" 2>/dev/null > /proc/ish/share; then\n"
+    "    echo 'share: the share sheet could not be opened' >&2\n"
+    "    exit 1\n"
+    "fi\n";
+
 // Adds a command, unless there's already something with that name
 static void install_command(const char *path, const char *script) {
     char buf[1];
@@ -132,6 +153,7 @@ static void install_command(const char *path, const char *script) {
 static void FsInstallCommands(void) {
     install_command("/bin/la", la_script);
     install_command("/bin/keepalive", keepalive_script);
+    install_command("/bin/share", share_script);
 }
 
 void FsInitialize(void) {

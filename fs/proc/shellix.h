@@ -18,3 +18,7 @@ extern char *(*get_documents_directory)(void);
 // when it isn't available.
 extern int (*proc_shellix_keepalive_control)(const char *data, size_t size);
 extern void (*proc_shellix_keepalive_describe)(char *buf, size_t size);
+// For /proc/ish/share, set by the app (app/Share.m). Writing file paths, one per line, copies the
+// files to a new folder on the host and calls this with it, to show the share sheet. Returns 0,
+// or -1 when the app isn't on screen. The app deletes the folder when the sheet closes.
+extern int (*proc_shellix_share)(const char *host_dir);

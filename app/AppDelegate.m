@@ -21,6 +21,7 @@
 #import "NSObject+SaneKVO.h"
 #import "Roots.h"
 #import "KeepAlive.h"
+#import "Share.h"
 #import "TerminalViewController.h"
 #import "UserPreferences.h"
 #import "UIApplication+OpenURL.h"
@@ -300,6 +301,7 @@ void NetworkReachabilityCallback(SCNetworkReachabilityRef target, SCNetworkReach
     // So that programs can find out which version of iOS this is
     uname_version = strdup([NSString stringWithFormat:@"%@ %@ %@", shellixVersion, UIDevice.currentDevice.systemName, UIDevice.currentDevice.systemVersion].UTF8String);
     KeepAliveInstall();
+    ShareInstall();
     // this defaults key is set when taking app store screenshots
     extern const char *uname_hostname_override;
     NSString *hostnameOverride = UserPreferences.shared._hostnameOverride;

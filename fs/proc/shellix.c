@@ -8,6 +8,13 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <dirent.h>
+#include <errno.h>
+#include <fcntl.h>
+#include <unistd.h>
+#include "kernel/fs.h"
+#include "fs/fd.h"
+#include "fs/path.h"
 
 const char *proc_shellix_version = "";
 char **(*get_all_defaults_keys)(void);
@@ -19,6 +26,7 @@ bool (*remove_user_default)(const char *name);
 char *(*get_documents_directory)(void);
 int (*proc_shellix_keepalive_control)(const char *data, size_t size);
 void (*proc_shellix_keepalive_describe)(char *buf, size_t size);
+int (*proc_shellix_share)(const char *host_dir);
 
 static int proc_shellix_show_colors(struct proc_entry *UNUSED(entry), struct proc_data *buf) {
     proc_printf(buf,
@@ -213,6 +221,104 @@ static ssize_t proc_shellix_write_keepalive(struct proc_entry *UNUSED(entry), st
     return err == 0 ? (ssize_t) data->size : _EINVAL;
 }
 
+// Copies one file from the guest into dir on the host. path is resolved like open() in the
+// process that writes to /proc/ish/share, so relative paths and all mounts work.
+static int share_copy(const char *path, const char *dir) {
+    struct statbuf stat;
+    int err = generic_statat(AT_PWD, path, &stat, true);
+    if (err < 0)
+        return err;
+    if ((stat.mode & S_IFMT) == S_IFDIR)
+        return _EISDIR;
+    if ((stat.mode & S_IFMT) != S_IFREG)
+        return _EINVAL;
+    struct fd *fd = generic_open(path, O_RDONLY_, 0);
+    if (IS_ERR(fd))
+        return PTR_ERR(fd);
+    const char *name = strrchr(path, '/');
+    name = name ? name + 1 : path;
+    char host_path[MAX_PATH + 64];
+    snprintf(host_path, sizeof(host_path), "%s/%s", dir, name);
+    int out = open(host_path, O_WRONLY | O_CREAT | O_EXCL, 0644);
+    if (out < 0) {
+        fd_close(fd);
+        return errno == EEXIST ? _EEXIST : _EIO;
+    }
+    char *buf = malloc(1 << 16);
+    ssize_t n;
+    err = 0;
+    while ((n = fd->ops->read(fd, buf, 1 << 16)) > 0) {
+        if (write(out, buf, n) != n) {
+            err = _ENOSPC;
+            break;
+        }
+    }
+    if (n < 0)
+        err = (int) n;
+    free(buf);
+    close(out);
+    fd_close(fd);
+    return err;
+}
+
+static void share_cleanup(const char *dir) {
+    char cmd[MAX_PATH + 64];
+    DIR *d = opendir(dir);
+    if (d != NULL) {
+        struct dirent *e;
+        while ((e = readdir(d)) != NULL) {
+            if (strcmp(e->d_name, ".") == 0 || strcmp(e->d_name, "..") == 0)
+                continue;
+            snprintf(cmd, sizeof(cmd), "%s/%s", dir, e->d_name);
+            unlink(cmd);
+        }
+        closedir(d);
+    }
+    rmdir(dir);
+}
+
+static int proc_shellix_show_share(struct proc_entry *UNUSED(entry), struct proc_data *buf) {
+    proc_printf(buf, "Write file paths here, one per line, to share them with the share sheet. The share command does this.\n");
+    return 0;
+}
+
+static ssize_t proc_shellix_write_share(struct proc_entry *UNUSED(entry), struct proc_data *data, off_t UNUSED(off)) {
+    if (proc_shellix_share == NULL)
+        return _ENOTSUP;
+    const char *tmp = getenv("TMPDIR");
+    char dir[MAX_PATH];
+    snprintf(dir, sizeof(dir), "%s/shellix-share-XXXXXX", tmp && *tmp ? tmp : "/tmp");
+    if (mkdtemp(dir) == NULL)
+        return _EIO;
+    int err = 0, count = 0;
+    char path[MAX_PATH];
+    size_t start = 0;
+    while (start < data->size && err == 0) {
+        size_t end = start;
+        while (end < data->size && data->data[end] != '\n')
+            end++;
+        size_t len = end - start;
+        if (len >= sizeof(path)) {
+            err = _ENAMETOOLONG;
+        } else if (len > 0) {
+            memcpy(path, data->data + start, len);
+            path[len] = '\0';
+            err = share_copy(path, dir);
+            count++;
+        }
+        start = end + 1;
+    }
+    if (err == 0 && count == 0)
+        err = _EINVAL;
+    if (err == 0 && proc_shellix_share(dir) != 0)
+        err = _EAGAIN;
+    if (err != 0) {
+        share_cleanup(dir);
+        return err;
+    }
+    return (ssize_t) data->size;
+}
+
 struct proc_children proc_shellix_children = PROC_CHILDREN({
     {"colors", .show = proc_shellix_show_colors},
     {".defaults", S_IFDIR, .readdir = proc_shellix_underlying_defaults_readdir},
@@ -223,5 +329,6 @@ struct proc_children proc_shellix_children = PROC_CHILDREN({
 #endif
     {"keepalive", .show = proc_shellix_show_keepalive, .pwrite = proc_shellix_write_keepalive},
     {"poll_spin", .show = proc_shellix_show_poll_spin, .pwrite = proc_shellix_write_poll_spin},
+    {"share", .show = proc_shellix_show_share, .pwrite = proc_shellix_write_share},
     {"version", .show = proc_shellix_show_version},
 });
