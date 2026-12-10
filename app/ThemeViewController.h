@@ -1,6 +1,6 @@
 //
 //  ThemeViewController.h
-//  libiSHApp
+//  libShellixApp
 //
 //  Created by Saagar Jha on 7/16/22.
 //

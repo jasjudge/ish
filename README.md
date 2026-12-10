@@ -108,13 +108,13 @@ Use the iOS 27.1 SDK or later to get everything that's specific to iPhone Duo.
    ```
    git clone --recurse-submodules https://github.com/jasjudge/shellix.git
    ```
-2. In `app/iSH.xcconfig`, change `ROOT_BUNDLE_IDENTIFIER` to something unique, and set `DEVELOPMENT_TEAM` to your team ID.
-3. Open `iSH.xcodeproj`, choose the iSH scheme and your device, and click Run.
+2. In `app/Shellix.xcconfig`, change `ROOT_BUNDLE_IDENTIFIER` to something unique, and set `DEVELOPMENT_TEAM` to your team ID.
+3. Open `Shellix.xcodeproj`, choose the Shellix scheme and your device, and click Run.
 
 Or build it from the command line:
 
 ```
-xcodebuild -project iSH.xcodeproj -scheme iSH -configuration Release -destination 'generic/platform=iOS' -allowProvisioningUpdates build
+xcodebuild -project Shellix.xcodeproj -scheme Shellix -configuration Release -destination 'generic/platform=iOS' -allowProvisioningUpdates build
 ```
 
 To make Bash, GCC, and a few other programs faster, add `ISH_PRECOMPILED_GPL3=YES` to the end of that command. Don't use this for the App Store or TestFlight.
@@ -147,7 +147,7 @@ Use `meson setup build -Djit=true` for a version that compiles code while it's r
 
 ### Logging
 
-To log what programs are doing, set `ISH_LOG` in `app/iSH.xcconfig`, or run `meson configure -Dlog="<channels>"` in the build directory. The channels are separated by spaces:
+To log what programs are doing, set `ISH_LOG` in `app/Shellix.xcconfig`, or run `meson configure -Dlog="<channels>"` in the build directory. The channels are separated by spaces:
 
 - `strace`: the parameters and results of almost every system call
 - `instr`: every instruction, which is very slow

@@ -1,6 +1,6 @@
 //
 //  ExceptionExfiltrator.m
-//  libiSHApp
+//  libShellixApp
 //
 //  Created by Saagar Jha on 5/5/23.
 //

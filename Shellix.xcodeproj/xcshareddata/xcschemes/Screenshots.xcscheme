@@ -15,9 +15,9 @@
             <BuildableReference
                BuildableIdentifier = "primary"
                BlueprintIdentifier = "BB41591B255EF9E300E0950C"
-               BuildableName = "iSHUITests.xctest"
-               BlueprintName = "iSHUITests"
-               ReferencedContainer = "container:iSH.xcodeproj">
+               BuildableName = "ShellixUITests.xctest"
+               BlueprintName = "ShellixUITests"
+               ReferencedContainer = "container:Shellix.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
          <BuildActionEntry
@@ -49,9 +49,9 @@
             <BuildableReference
                BuildableIdentifier = "primary"
                BlueprintIdentifier = "BB41591B255EF9E300E0950C"
-               BuildableName = "iSHUITests.xctest"
-               BlueprintName = "iSHUITests"
-               ReferencedContainer = "container:iSH.xcodeproj">
+               BuildableName = "ShellixUITests.xctest"
+               BlueprintName = "ShellixUITests"
+               ReferencedContainer = "container:Shellix.xcodeproj">
             </BuildableReference>
             <SelectedTests>
                <Test
@@ -91,9 +91,9 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "BB41591B255EF9E300E0950C"
-            BuildableName = "iSHUITests.xctest"
-            BlueprintName = "iSHUITests"
-            ReferencedContainer = "container:iSH.xcodeproj">
+            BuildableName = "ShellixUITests.xctest"
+            BlueprintName = "ShellixUITests"
+            ReferencedContainer = "container:Shellix.xcodeproj">
          </BuildableReference>
       </MacroExpansion>
    </ProfileAction>
