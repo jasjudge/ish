@@ -318,11 +318,23 @@ int_t sys_sched_setscheduler(pid_t_ UNUSED(pid), int_t policy, addr_t param_addr
     return 0;
 }
 
+// The same ranges as Linux: 1 to 99 for SCHED_FIFO and SCHED_RR, and 0 for
+// SCHED_OTHER, SCHED_BATCH, SCHED_IDLE and SCHED_DEADLINE.
 int_t sys_sched_get_priority_max(int_t policy) {
     STRACE("sched_get_priority_max(%d)", policy);
-    if (policy == 0)
-        return 0;
-    return _EINVAL;
+    switch (policy) {
+        case 1: case 2: return 99;
+        case 0: case 3: case 5: case 6: return 0;
+        default: return _EINVAL;
+    }
+}
+int_t sys_sched_get_priority_min(int_t policy) {
+    STRACE("sched_get_priority_min(%d)", policy);
+    switch (policy) {
+        case 1: case 2: return 1;
+        case 0: case 3: case 5: case 6: return 0;
+        default: return _EINVAL;
+    }
 }
 
 int_t sys_ioprio_get(int_t UNUSED(which), int_t UNUSED(who), int_t UNUSED(ioprio)) {

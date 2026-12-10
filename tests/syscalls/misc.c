@@ -244,6 +244,46 @@ static void test_rest(void) {
     ERR(name_to_handle_at(AT_FDCWD, "/", &fh.h, &mnt, 0), EOPNOTSUPP);
 }
 
+static void test_sched_priority(void) {
+    CHECK(sched_get_priority_min(SCHED_FIFO) == 1 && sched_get_priority_max(SCHED_FIFO) == 99);
+    CHECK(sched_get_priority_min(SCHED_RR) == 1 && sched_get_priority_max(SCHED_RR) == 99);
+    CHECK(sched_get_priority_min(SCHED_OTHER) == 0 && sched_get_priority_max(SCHED_OTHER) == 0);
+    CHECK(sched_get_priority_min(SCHED_BATCH) == 0 && sched_get_priority_max(SCHED_IDLE) == 0);
+    ERR(sched_get_priority_min(42), EINVAL);
+    ERR(sched_get_priority_max(-1), EINVAL);
+}
+
+static void test_splice(void) {
+    int p[2], q[2], fd = open("/tmp/misc-splice", O_CREAT|O_RDWR|O_TRUNC, 0600);
+    char buf[20] = "";
+    CHECK(fd >= 0 && pipe(p) == 0 && pipe(q) == 0);
+    // pipe to file, at an offset and at the file position
+    loff_t off = 2;
+    CHECK(write(p[1], "hello", 5) == 5 && splice(p[0], NULL, fd, &off, 100, 0) == 5 && off == 7);
+    CHECK(pread(fd, buf, 20, 0) == 7 && memcmp(buf, "\0\0hello", 7) == 0);
+    CHECK(write(p[1], "xy", 2) == 2 && splice(p[0], NULL, fd, NULL, 100, 0) == 2 && lseek(fd, 0, SEEK_CUR) == 2);
+    // file to pipe, only as much as asked for
+    off = 2;
+    memset(buf, 0, sizeof(buf));
+    CHECK(splice(fd, &off, p[1], NULL, 3, 0) == 3 && off == 5 && read(p[0], buf, 20) == 3 && strcmp(buf, "hel") == 0);
+    // pipe to pipe, without waiting for more than is there
+    memset(buf, 0, sizeof(buf));
+    CHECK(write(p[1], "abc", 3) == 3 && splice(p[0], NULL, q[1], NULL, 100, 0) == 3 && read(q[0], buf, 20) == 3 && strcmp(buf, "abc") == 0);
+    ERR(splice(p[0], NULL, q[1], NULL, 100, SPLICE_F_NONBLOCK), EAGAIN);
+    // errors
+    ERR(splice(fd, NULL, fd, NULL, 1, 0), EINVAL);
+    off = 0;
+    ERR(splice(p[0], &off, fd, NULL, 1, 0), ESPIPE);
+    ERR(splice(1000, NULL, p[1], NULL, 1, 0), EBADF);
+    ERR(splice(p[1], NULL, fd, NULL, 1, 0), EBADF);
+    CHECK(splice(p[0], NULL, fd, NULL, 0, 0) == 0);
+    // end of file
+    close(p[1]);
+    CHECK(splice(p[0], NULL, fd, NULL, 10, 0) == 0);
+    close(p[0]); close(q[0]); close(q[1]); close(fd);
+    unlink("/tmp/misc-splice");
+}
+
 int main(void) {
     setvbuf(stdout, NULL, _IONBF, 0);
     alarm(60);
@@ -252,6 +292,8 @@ int main(void) {
     test_signals();
     test_process_vm();
     test_rest();
+    test_sched_priority();
+    test_splice();
     printf("%d of %d failed\n", failures, tests);
     return failures != 0;
 }

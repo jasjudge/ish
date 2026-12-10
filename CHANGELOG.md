@@ -5,6 +5,8 @@ Changes made in this fork by [jasjudge](https://github.com/jasjudge), compared t
 ## Unreleased: ARM64
 
 - The version is now 1.0.
+- `splice` works. Before, it always failed, so programs had to copy data another way.
+- `sched_get_priority_min` and `sched_get_priority_max` give the same ranges as Linux. Before, they failed for the real-time and background schedulers, and the minimum was the maximum.
 - Removed the lists of iSH's old x86 packages in `deps/aports`, and the workflow that updated them.
 - On iPad with a hardware keyboard, the bar with the extra keys doesn't cover the last lines of the terminal when the app starts.
 - On iPad, the prompt stays visible after rotating the device.

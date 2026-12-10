@@ -1,4 +1,5 @@
 #include "debug.h"
+#include <poll.h>
 #include <string.h>
 #include <sys/stat.h>
 #include "kernel/calls.h"
@@ -1490,8 +1491,109 @@ dword_t sys_sendfile64(fd_t out_fd, fd_t in_fd, addr_t offset_addr, dword_t coun
     }
     return total;
 }
-dword_t sys_splice(fd_t UNUSED(in_fd), addr_t UNUSED(in_off_addr), fd_t UNUSED(out_fd), addr_t UNUSED(out_off_addr), dword_t UNUSED(count), dword_t UNUSED(flags)) {
-    return _EINVAL;
+static bool fd_is_pipe(struct fd *fd) {
+    return S_ISFIFO(fd->type) || (is_adhoc_fd(fd) && S_ISFIFO(fd->stat.mode));
+}
+
+#define SPLICE_F_NONBLOCK_ 2
+// Pipes are host pipes, so this copies instead of moving pages. Like Linux, it
+// returns after one read, so it doesn't wait for more than is there.
+dword_t sys_splice(fd_t in_fd, addr_t in_off_addr, fd_t out_fd, addr_t out_off_addr, dword_t count, dword_t flags) {
+    STRACE("splice(%d, %#x, %d, %#x, %u, %#x)", in_fd, in_off_addr, out_fd, out_off_addr, count, flags);
+    struct fd *in = f_get(in_fd);
+    struct fd *out = f_get(out_fd);
+    if (in == NULL || out == NULL)
+        return _EBADF;
+    if (flags & ~15)
+        return _EINVAL;
+    bool in_pipe = fd_is_pipe(in), out_pipe = fd_is_pipe(out);
+    if (!in_pipe && !out_pipe)
+        return _EINVAL;
+    if ((fd_getflags(in) & O_ACCMODE_) == O_WRONLY_ || (fd_getflags(out) & O_ACCMODE_) == O_RDONLY_)
+        return _EBADF;
+    if ((in_pipe && in_off_addr != 0) || (out_pipe && out_off_addr != 0))
+        return _ESPIPE;
+    if (in_pipe && out_pipe && in->stat.inode != 0 && in->stat.inode == out->stat.inode)
+        return _EINVAL;
+    if (!in->ops->read && !in->ops->pread)
+        return _EINVAL;
+    if (!out->ops->write && !out->ops->pwrite)
+        return _EINVAL;
+
+    off_t_ in_off = -1, out_off = -1;
+    if (in_off_addr != 0) {
+        if (user_get(in_off_addr, in_off))
+            return _EFAULT;
+        if (in_off < 0 || !in->ops->pread)
+            return _EINVAL;
+    }
+    if (out_off_addr != 0) {
+        if (user_get(out_off_addr, out_off))
+            return _EFAULT;
+        if (out_off < 0 || !out->ops->pwrite)
+            return _EINVAL;
+    }
+    if (count == 0)
+        return 0;
+
+    if (flags & SPLICE_F_NONBLOCK_) {
+        if (in_pipe && in->ops == &realfs_fdops) {
+            struct pollfd p = {.fd = in->real_fd, .events = POLLIN};
+            if (poll(&p, 1, 0) == 0)
+                return _EAGAIN;
+        }
+        if (out_pipe && out->ops == &realfs_fdops) {
+            struct pollfd p = {.fd = out->real_fd, .events = POLLOUT};
+            if (poll(&p, 1, 0) == 0)
+                return _EAGAIN;
+        }
+    }
+
+    char buf[65536];
+    size_t chunk = count < sizeof(buf) ? count : sizeof(buf);
+    ssize_t nread;
+    if (in_off >= 0)
+        nread = in->ops->pread(in, buf, chunk, in_off);
+    else if (in->ops->read)
+        nread = in->ops->read(in, buf, chunk);
+    else {
+        nread = in->ops->pread(in, buf, chunk, in->offset);
+        if (nread > 0)
+            in->offset += nread;
+    }
+    if (nread <= 0)
+        return nread;
+
+    // The data can't be put back, so write all of it
+    ssize_t total = 0;
+    while (total < nread) {
+        ssize_t n;
+        if (out_off >= 0)
+            n = out->ops->pwrite(out, buf + total, nread - total, out_off + total);
+        else if (out->ops->write)
+            n = out->ops->write(out, buf + total, nread - total);
+        else {
+            n = out->ops->pwrite(out, buf + total, nread - total, out->offset);
+            if (n > 0)
+                out->offset += n;
+        }
+        if (n == _EINTR || n == _EAGAIN)
+            continue;
+        if (n <= 0) {
+            if (total == 0)
+                return n == 0 ? _EIO : n;
+            break;
+        }
+        total += n;
+    }
+
+    in_off += nread;
+    out_off += total;
+    if (in_off_addr != 0 && user_put(in_off_addr, in_off))
+        return _EFAULT;
+    if (out_off_addr != 0 && user_put(out_off_addr, out_off))
+        return _EFAULT;
+    return total;
 }
 dword_t sys_copy_file_range(fd_t in_fd, addr_t in_off_addr, fd_t out_fd,
         addr_t out_off_addr, dword_t len, uint_t flags) {
