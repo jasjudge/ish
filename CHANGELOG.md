@@ -246,6 +246,7 @@ Changes made in this fork by [jasjudge](https://github.com/jasjudge), compared t
 - `kernel/poll.c`
 - `kernel/ptrace.c`
 - `kernel/ptrace.h`
+- `kernel/random.c`
 - `kernel/resource.c`
 - `kernel/resource.h`
 - `kernel/seccomp.c`
