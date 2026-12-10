@@ -4,6 +4,8 @@
 #   shellix-test                write ./test.out
 #   shellix-test -o FILE        write FILE instead
 #   shellix-test NAME...        run only the checks whose names start with NAME, e.g. shellix-test ssh node
+#   shellix-test -s NAME        skip the checks whose names start with NAME; use it more than once to skip more
+#   Ctrl-\                      while it runs: skip the check that's running now and go on with the next one
 #
 # Every check has a time limit, so a check that hangs is reported as a failure instead of stopping the run.
 # test.out holds no personal information: no device name, no user names, no files or network addresses.
@@ -11,10 +13,12 @@
 LIB=${SHELLIX_TEST_LIB:-/usr/libexec/shellix-test}
 OUT=$PWD/test.out
 VERSION=@VERSION@
-while getopts o:h opt; do
+SKIP_NAMES=""
+while getopts o:s:h opt; do
     case $opt in
         o) OUT=$OPTARG ;;
-        *) sed -n 2,8p "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        s) SKIP_NAMES="$SKIP_NAMES $OPTARG" ;;
+        *) sed -n 2,10p "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     esac
 done
 shift $((OPTIND - 1))
@@ -34,10 +38,11 @@ cleanup() {
 }
 summary() {
     log ""
-    log "summary: $PASS passed, $FAIL failed$1"
+    log "summary: $PASS passed, $FAIL failed, $SKIPPED skipped$1"
     [ -n "$FAILED" ] && log "failed:$FAILED"
+    [ -n "$SKIPPED_NAMES" ] && log "skipped:$SKIPPED_NAMES"
     echo
-    echo "$PASS passed, $FAIL failed$1."
+    echo "$PASS passed, $FAIL failed, $SKIPPED skipped$1."
     echo "Results: $OUT"
 }
 stopped() {
@@ -47,8 +52,11 @@ stopped() {
 }
 trap cleanup EXIT
 trap stopped INT TERM
+# Ctrl-\ skips the check that's running
+skip_now=no
+trap '[ -n "$pid" ] && skip_now=yes' QUIT
 
-PASS=0 FAIL=0 FAILED=""
+PASS=0 FAIL=0 FAILED="" SKIPPED=0 SKIPPED_NAMES=""
 : > "$OUT" || { echo "shellix-test: can't write $OUT" >&2; exit 1; }
 log() { printf '%s\n' "$*" >> "$OUT"; }
 
@@ -61,23 +69,44 @@ check() {
         for w in $ONLY; do case $name in "$w"*) wanted=yes ;; esac; done
         [ $wanted = yes ] || return 0
     fi
+    for w in $SKIP_NAMES; do
+        case $name in "$w"*)
+            printf '%-28s SKIP\n' "$name"
+            log "== $name: SKIP (asked to skip it)"
+            SKIPPED=$((SKIPPED + 1)); SKIPPED_NAMES="$SKIPPED_NAMES $name"
+            return 0 ;;
+        esac
+    done
     printf '%-28s ' "$name"
     start=$(date +%s)
     # Run it as its own process group, so that when it runs out of time, everything it started (like a server)
     # is stopped with it, even if a program in it ignores the first signal.
     ( cd "$W" && exec setsid "$@" ) < /dev/null > "$W/.out" 2>&1 &
-    pid=$! late=no n=0
-    while kill -0 $pid 2>/dev/null; do
+    pid=$! late=no n=0 skip_now=no
+    rm -f "$W/.ps"
+    while kill -0 $pid 2>/dev/null && [ $skip_now = no ]; do
         if [ $n -ge "$secs" ]; then
             late=yes
-            kill -TERM -$pid $pid 2>/dev/null; sleep 2; kill -KILL -$pid $pid 2>/dev/null
             break
         fi
         sleep 1; n=$((n + 1))
     done
+    if [ $skip_now = yes ] || [ $late = yes ]; then
+        running
+        kill -TERM -$pid $pid 2>/dev/null; sleep 2; kill -KILL -$pid $pid 2>/dev/null
+    fi
     wait $pid 2>/dev/null
     rc=$?
+    pid=""
     took=$(( $(date +%s) - start ))
+    if [ $skip_now = yes ]; then
+        echo "SKIP (Ctrl-\\)"
+        log "== $name: SKIP (skipped with Ctrl-\\ after ${took}s)"
+        tail -n 6 "$W/.out" | sed -e 's/[0-9]\{1,3\}\(\.[0-9]\{1,3\}\)\{3\}/x.x.x.x/g' | hide_host | sed 's/^/   | /' >> "$OUT"
+        cat "$W/.ps" >> "$OUT"
+        SKIPPED=$((SKIPPED + 1)); SKIPPED_NAMES="$SKIPPED_NAMES $name"
+        return 0
+    fi
     if [ $late = yes ]; then
         result="FAIL (no answer after ${secs}s)"
     elif grep -Eq -- "$pat" "$W/.out"; then
@@ -94,12 +123,18 @@ check() {
     # hide anything that looks like a host name or address before it goes into the file
     tail -n 6 "$W/.out" | sed -e 's/[0-9]\{1,3\}\(\.[0-9]\{1,3\}\)\{3\}/x.x.x.x/g' | hide_host \
         | sed 's/^/   | /' >> "$OUT"
+    [ -f "$W/.ps" ] && cat "$W/.ps" >> "$OUT"
+}
+# what else is running, to find programs left over from an earlier check: program names only
+running() {
+    { echo "   running when it was stopped:"; ps -o pid,ppid,stat,comm 2>/dev/null | sed 's/^/   :  /'; } > "$W/.ps"
 }
 HOST=$(hostname 2>/dev/null)
 hide_host() { if [ -n "$HOST" ]; then awk -v h="$HOST" '{ while ((i = index($0, h)) > 0) $0 = substr($0, 1, i - 1) "HOST" substr($0, i + length(h)); print }'; else cat; fi; }
 
 echo "shellix-test $VERSION: writing $OUT"
 echo "This takes about 10 to 30 minutes. Keep Shellix open and on screen."
+echo "To skip a check that's taking too long, press Ctrl-\\. Ctrl-C stops everything."
 echo
 
 log "shellix-test $VERSION"

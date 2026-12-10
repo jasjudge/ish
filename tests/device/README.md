@@ -21,6 +21,10 @@ programs (strace, Python, Node, gcc, git, ssh and more), then writes the results
    It's in your home folder; in the Files app it's under Shellix. If you don't have a GitHub account, email it to
    shellix@jasjudge.com.
 
+To run only some checks, name them: `shellix-test ssh node`. To leave some out, use `-s`: `shellix-test -s ssh -s node`.
+If a check takes too long, press Ctrl-\\ to skip it and go on with the next one. Ctrl-C stops the whole test, and the
+results so far are kept.
+
 To remove everything afterwards: `apk del shellix-test`.
 
 ## What's in test.out
