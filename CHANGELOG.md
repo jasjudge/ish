@@ -4,6 +4,7 @@ Changes made in this fork by [jasjudge](https://github.com/jasjudge), compared t
 
 ## Unreleased: ARM64
 
+- The app's program is named `Shellix` instead of `iSH`, and the Files extension `ShellixFileProvider` instead of `iSHFileProvider`. This is the name crash reports show. The bundle ID stays the same, so nothing is lost when updating. The color preview in the appearance settings shows `gYw` instead of `iSH`.
 - The version is now 1.0.
 - Added `shellix-test` (`tests/device`), a test anyone can run on their device that writes the results to `test.out`, and a "Test results" form for sending them on GitHub. The package is in shellix-repo.
 - Removed "native offload" from OpenMinis, which could run a Mac program in place of a Linux one, or native code in place of some functions. The app never turned it on, it can't start other programs on iOS anyway, and the Mac command-line option for it (`-n`) is gone. Programs are made faster with the precompiled code instead.
@@ -133,6 +134,7 @@ Changes made in this fork by [jasjudge](https://github.com/jasjudge), compared t
 
 - `.github/workflows/ci.yml`
 - `.github/workflows/update-alpine-repo.yml` (removed)
+- `.github/workflows/upload-build.yml`
 - `.gitignore`
 - `.gitmodules`
 - `app/AboutAppearanceViewController.m`
@@ -222,6 +224,7 @@ Changes made in this fork by [jasjudge](https://github.com/jasjudge), compared t
 - `emu/mmu.h`
 - `emu/tlb.c`
 - `emu/tlb.h`
+- `fastlane/Fastfile`
 - `fastlane/footer.txt`
 - `fs/adhoc.c`
 - `fs/devices.h`
