@@ -2,9 +2,6 @@
 #define MISC_H
 
 // The app's own sources don't get this from the build system like everything else
-#ifndef GUEST_ARM64
-#define GUEST_ARM64 1
-#endif
 
 #ifdef __KERNEL__
 #include <linux/types.h>
@@ -130,11 +127,7 @@ typedef int32_t sdword_t;
 typedef uint16_t word_t;
 typedef uint8_t byte_t;
 
-#ifdef GUEST_ARM64
 typedef uint64_t addr_t;
-#else
-typedef dword_t addr_t;
-#endif
 typedef dword_t uint_t;
 typedef sdword_t int_t;
 
@@ -142,11 +135,7 @@ typedef sdword_t pid_t_;
 typedef dword_t uid_t_;
 typedef word_t mode_t_;
 typedef sqword_t off_t_;
-#ifdef GUEST_ARM64
 typedef sqword_t time_t_;
-#else
-typedef dword_t time_t_;
-#endif
 typedef dword_t clock_t_;
 
 #define uint(size) glue3(uint,size,_t)

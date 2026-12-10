@@ -29,11 +29,7 @@ void do_uname(struct uname *uts) {
     // before this version work. When adding more, see tests/syscalls.
     strcpy(uts->release, "5.10.0-shellix");
     snprintf(uts->version, sizeof(uts->version), "%s %s %s", uname_version, __DATE__, __TIME__);
-#if defined(GUEST_ARM64)
     strcpy(uts->arch, "aarch64");
-#else
-    strcpy(uts->arch, "i686");
-#endif
     strcpy(uts->domain, "(none)");
 }
 
@@ -58,7 +54,6 @@ static uint64_t get_total_ram() {
 }
 static void sysinfo_specific(struct sys_info *info) {
     uint64_t total_ram = get_total_ram();
-#if defined(GUEST_ARM64)
     info->mem_unit = 1;
     uint64_t limit, available;
     if (ish_get_memory_status(&limit, &available)) {
@@ -69,16 +64,6 @@ static void sysinfo_specific(struct sys_info *info) {
         info->totalram = total_ram;
         info->freeram = total_ram / 2;
     }
-#else
-    // For x86, scale down to 32-bit with mem_unit
-    if (total_ram > UINT32_MAX) {
-        info->mem_unit = (uint32_t)(total_ram / UINT32_MAX) + 1;
-        info->totalram = (uint32_t)(total_ram / info->mem_unit);
-    } else {
-        info->mem_unit = 1;
-        info->totalram = (uint32_t)total_ram;
-    }
-#endif
 }
 #elif __linux__
 static void sysinfo_specific(struct sys_info *info) {

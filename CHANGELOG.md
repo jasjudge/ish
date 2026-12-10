@@ -5,6 +5,7 @@ Changes made in this fork by [jasjudge](https://github.com/jasjudge), compared t
 ## Unreleased: ARM64
 
 - The version is now 1.0.
+- Removed what was left from when iSH ran x86 programs: the code for x86 programs in the kernel, the x86 testing tools in `tools` (`ptraceomatic`, `unicornomatic`, and the vDSO tools), the x86 tests in `tests/e2e` and `tests/manual`, and the old kind of signal frame that only x86 used. `sched_setscheduler` returns 0 when it works. It used to return the process ID, because its number was still treated as x86's `sigreturn`.
 - Removed the version of the app that ran a real Linux kernel inside it ("iSH+Linux"), which iSH was trying out. It wasn't used and couldn't be built anymore. This removes the `linux` folder, the `deps/linux` submodule and its scripts, the Linux parts of the app's code, and the `kernel` and `engine` build options.
 - `tmpfs` works. It used to be unfinished: files couldn't be deleted, renamed or linked, `pwd` in it hung, and unmounting it closed the app. Now each `tmpfs` is kept in a new folder in the app's temporary folder, with the same code as the root filesystem, and the folder is deleted when it's unmounted. It isn't kept in memory, because iOS closes apps that use too much. The `mode`, `uid` and `gid` options work.
 - Bind mounts work, like `mount --bind /root/project /mnt/project`, so a folder or file can be shown in a second place too. This also works for folders mounted with `mount -t ios`. `mount -o remount` changes the options of a mount. Mounts that don't have a source or type don't fail with "Bad address" anymore, and `/proc/mounts` doesn't show random text when a mount had no options.
@@ -127,6 +128,7 @@ Changes made in this fork by [jasjudge](https://github.com/jasjudge), compared t
 
 - `.github/workflows/ci.yml`
 - `.github/workflows/update-alpine-repo.yml` (removed)
+- `.gitignore`
 - `.gitmodules`
 - `app/AboutAppearanceViewController.m`
 - `app/AboutViewController.m`
@@ -292,6 +294,7 @@ Changes made in this fork by [jasjudge](https://github.com/jasjudge), compared t
 - `kernel/uname.c`
 - `kernel/user.c`
 - `kernel/vdso.c`
+- `kernel/vdso.h`
 - `linux/emu_asbestos.c` (removed)
 - `linux/emu_unicorn.c` (removed)
 - `linux/emu_unicorn.h` (removed)
@@ -305,8 +308,22 @@ Changes made in this fork by [jasjudge](https://github.com/jasjudge), compared t
 - `platform/darwin.c`
 - `README.md`
 - `SECURITY.md`
+- `tests/e2e` (removed)
+- `tests/manual` (removed)
 - `tools/fakefs.c`
 - `tools/meson.build`
+- `tools/ptraceomatic-config.h` (removed)
+- `tools/ptraceomatic-gdb.gdb` (removed)
+- `tools/ptraceomatic.c` (removed)
+- `tools/ptutil.c` (removed)
+- `tools/ptutil.h` (removed)
+- `tools/transplant.h` (removed)
+- `tools/undefined-flags.c` (removed)
+- `tools/undefined-flags.h` (removed)
+- `tools/unicornomatic.c` (removed)
+- `tools/vdso-dump.c` (removed)
+- `tools/vdso-transplant-main.c` (removed)
+- `tools/vdso-transplant.c` (removed)
 - `util/sync.c`
 - `util/sync.h`
 - `util/timer.c`

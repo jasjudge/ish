@@ -29,8 +29,6 @@ jobs:
           ninja -C build
         env:
           CC: ${{matrix.cc}}
-      - name: Test
-        run: ninja -C build test
 
   build-mac:
     runs-on: macos-26
