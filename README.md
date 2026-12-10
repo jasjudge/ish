@@ -63,7 +63,7 @@ To move the cursor, hold the space bar and drag in any direction. You can get to
 
 The ARM64 engine is based on [OpenMinis/ish-arm64](https://github.com/OpenMinis/ish-arm64), which is also a fork of iSH. Many instructions and system calls have been fixed since then.
 
-Filesystems from iSH, or from versions of this fork that ran x86 programs, don't work in Shellix. **If there's one in the app, it gets deleted when the app starts.** The last x86 version is in the [`x86`](https://github.com/jasjudge/shellix/tree/x86) branch.
+Filesystems from iSH, or from versions of this fork that ran x86 programs, don't work in Shellix. **If there's one in the app, it gets deleted when the app starts.**
 
 ## How it works
 
