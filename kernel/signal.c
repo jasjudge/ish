@@ -492,9 +492,12 @@ void receive_signals(void) {
         unlock(&current->group->lock);
         if (now_stopped) {
             lock(&pids_lock);
-            notify(&current->parent->group->child_exit);
-            // TODO add siginfo
-            send_signal(current->parent, current->group->leader->exit_signal, SIGINFO_NIL);
+            // the first process has no parent to tell
+            if (current->parent != NULL) {
+                notify(&current->parent->group->child_exit);
+                // TODO add siginfo
+                send_signal(current->parent, current->group->leader->exit_signal, SIGINFO_NIL);
+            }
             unlock(&pids_lock);
         }
     }
@@ -848,6 +851,15 @@ static int kill_task(struct task *task, dword_t sig) {
             current->euid != task->uid &&
             current->euid != task->suid)
         return _EPERM;
+    // Like Linux, the first process (init) only gets the signals it has a handler for. Anything else, even
+    // SIGKILL and SIGSTOP, is dropped, so it can't be stopped or killed by accident.
+    if (task->parent == NULL && sig != 0 && task->sighand != NULL) {
+        lock(&task->sighand->lock);
+        bool handled = signal_action(task->sighand, sig) == SIGNAL_CALL_HANDLER;
+        unlock(&task->sighand->lock);
+        if (!handled)
+            return 0;
+    }
     struct siginfo_ info = {
         .code = SI_USER_,
         .kill.pid = current->pid,

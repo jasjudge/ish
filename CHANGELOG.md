@@ -4,6 +4,7 @@ Changes made in this fork by [jasjudge](https://github.com/jasjudge), compared t
 
 ## Unreleased: ARM64
 
+- Fixed a crash of the whole app when the first process (init) was stopped, for example with `kill -STOP 1`. Like on Linux, the first process now ignores signals it has no handler for, including SIGKILL and SIGSTOP.
 - Three new themes in Settings → Appearance → Theme: Aubergine (dark purple, like the Ubuntu terminal), Tango (light or dark, to match the device) and Graphite (dark gray).
 - Added the `share` command, like `share report.pdf`, which opens the share sheet with files, to send them with AirDrop, Mail or Messages, or save them in the Files app. See `/proc/ish/share`.
 - The Import button in Settings → Filesystems is now a + button, with two choices: New Filesystem, which adds a filesystem with the same files as a new install of Shellix under a name you choose, and Import from Files. Add stays off until the name can be used, and the reason is shown. Renaming a filesystem checks the new name now (it checked the old one, so names like `a/b` got through).
