@@ -4,6 +4,7 @@ Changes made in this fork by [jasjudge](https://github.com/jasjudge), compared t
 
 ## Unreleased: ARM64
 
+- The Import button in Settings → Filesystems is now a + button, with two choices: New Filesystem, which adds a filesystem with the same files as a new install of Shellix under a name you choose, and Import from Files. Add stays off until the name can be used, and the reason is shown. Renaming a filesystem checks the new name now (it checked the old one, so names like `a/b` got through).
 - Renamed everything named iSH or ish to Shellix, except where iSH is credited and the paths that programs use. The app's program is `Shellix` and the Files extension is `ShellixFileProvider`, which is the name crash reports show. The project is `Shellix.xcodeproj` with the `Shellix` scheme, the Mac program is `build/shellix`, the settings are `SHELLIX_LOG`, `SHELLIX_PRECOMPILED_GPL3` and the other `SHELLIX_` names, and built-in commands are turned off with `SHELLIX_BUILTINS=0`. The names inside the code and the precompiled code changed too. `/proc/ish`, `/ish` and the `app.ish.` prefix of stored extended attributes stay the same, so filesystems and programs keep working. The bundle ID stays the same, so nothing is lost when updating. The color samples in the appearance settings and in `/proc/ish/colors` show `gYw`.
 - The version is now 1.0.
 - Added `shellix-test` (`tests/device`), a test anyone can run on their device that writes the results to `test.out`, and a "Test results" form for sending them on GitHub. The package is in shellix-repo.
@@ -226,6 +227,7 @@ Changes made in this fork by [jasjudge](https://github.com/jasjudge), compared t
 - `app/ProjectReleaseLinux.xcconfig` (removed)
 - `app/Roots.h`
 - `app/Roots.m`
+- `app/Roots.storyboard`
 - `app/RootsTableViewController.h`
 - `app/RootsTableViewController.m`
 - `app/SceneDelegate.h`

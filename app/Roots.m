@@ -272,17 +272,34 @@ void root_progress_callback(void *cookie, double progress, const char *message, 
     return YES;
 }
 
+- (NSString *)problemWithNewName:(NSString *)name {
+    if (name.length == 0)
+        return @"Filesystem name can't be empty";
+    if ([name containsString:@"/"])
+        return @"Filesystem name can't contain /";
+    if ([name isEqualToString:@"."] || [name isEqualToString:@".."])
+        return @"Filesystem name can't be . or ..";
+    if ([self.roots containsObject:name])
+        return [NSString stringWithFormat:@"There's already a filesystem named %@", name];
+    return nil;
+}
+
+- (BOOL)addNewRootNamed:(NSString *)name error:(NSError **)error progressReporter:(id<ProgressReporter> _Nullable)progress {
+    NSString *problem = [self problemWithNewName:name];
+    if (problem != nil) {
+        *error = [NSError errorWithDomain:@"Shellix" code:0 userInfo:@{NSLocalizedDescriptionKey: problem}];
+        return NO;
+    }
+    return [self importRootFromArchive:[NSBundle.mainBundle URLForResource:@"root" withExtension:@"tar.gz"]
+                                  name:name error:error progressReporter:progress];
+}
+
 - (BOOL)renameRoot:(NSString *)name toName:(NSString *)newName error:(NSError **)error {
-    if (name.length == 0) {
-        *error = [NSError errorWithDomain:@"Shellix" code:0 userInfo:@{NSLocalizedDescriptionKey: @"Filesystem name can't be empty"}];
-        return NO;
-    }
-    if ([name containsString:@"/"]) {
-        *error = [NSError errorWithDomain:@"Shellix" code:0 userInfo:@{NSLocalizedDescriptionKey: @"Filesystem name can't contain /"}];
-        return NO;
-    }
-    if ([name isEqualToString:@"."] || [name isEqualToString:@".."]) {
-        *error = [NSError errorWithDomain:@"Shellix" code:0 userInfo:@{NSLocalizedDescriptionKey: @"Filesystem name can't be . or .."}];
+    if ([newName isEqualToString:name])
+        return YES;
+    NSString *problem = [self problemWithNewName:newName];
+    if (problem != nil) {
+        *error = [NSError errorWithDomain:@"Shellix" code:0 userInfo:@{NSLocalizedDescriptionKey: problem}];
         return NO;
     }
     if ([name isEqualToString:self.defaultRoot]) {

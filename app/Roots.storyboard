@@ -73,9 +73,9 @@
                         </connections>
                     </tableView>
                     <navigationItem key="navigationItem" title="Filesystems" leftItemsSupplementBackButton="YES" id="10D-7Y-shL">
-                        <barButtonItem key="rightBarButtonItem" title="Import" id="8Bo-9f-BwE">
+                        <barButtonItem key="rightBarButtonItem" systemItem="add" id="8Bo-9f-BwE">
                             <connections>
-                                <action selector="importFilesystem:" destination="6Vk-68-e3U" id="wwh-UQ-gZ2"/>
+                                <action selector="addFilesystem:" destination="6Vk-68-e3U" id="wwh-UQ-gZ2"/>
                             </connections>
                         </barButtonItem>
                     </navigationItem>

@@ -134,7 +134,87 @@ static NSArray<NSString *> *RecommendedPackages(void) {
     vc.rootName = Roots.instance.roots[self.tableView.indexPathForSelectedRow.row];
 }
 
-- (IBAction)importFilesystem:(id)sender {
+// The + button: import a filesystem from a file, or add a new one like a fresh install
+- (IBAction)addFilesystem:(UIBarButtonItem *)sender {
+    UIAlertController *menu = [UIAlertController alertControllerWithTitle:nil message:nil
+                                                           preferredStyle:UIAlertControllerStyleActionSheet];
+    [menu addAction:[UIAlertAction actionWithTitle:@"New Filesystem" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
+        [self askForNewFilesystemName:@""];
+    }]];
+    [menu addAction:[UIAlertAction actionWithTitle:@"Import from Files" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
+        [self importFilesystem:sender];
+    }]];
+    [menu addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
+    menu.popoverPresentationController.barButtonItem = sender;
+    [self presentViewController:menu animated:YES completion:nil];
+}
+
+static NSString *const kNewFilesystemMessage = @"It starts with the same files as a new install of Shellix: Alpine Linux and nothing else.";
+
+static NSString *TrimmedName(UITextField *field) {
+    return [field.text stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+}
+
+// Asks for the name. Add stays off until the name can be used, and the message says what's wrong with it.
+- (void)askForNewFilesystemName:(NSString *)name {
+    UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"New Filesystem"
+                                                                   message:kNewFilesystemMessage
+                                                            preferredStyle:UIAlertControllerStyleAlert];
+    __block id observer = nil;
+    void (^stopObserving)(void) = ^{
+        if (observer != nil)
+            [NSNotificationCenter.defaultCenter removeObserver:observer];
+        observer = nil;
+    };
+    [alert addTextFieldWithConfigurationHandler:^(UITextField *field) {
+        field.placeholder = @"Name";
+        field.text = name;
+        field.autocapitalizationType = UITextAutocapitalizationTypeNone;
+        field.autocorrectionType = UITextAutocorrectionTypeNo;
+    }];
+    [alert addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:^(UIAlertAction *action) {
+        stopObserving();
+    }]];
+    UIAlertAction *add = [UIAlertAction actionWithTitle:@"Add" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
+        stopObserving();
+        [self addNewFilesystemNamed:TrimmedName(alert.textFields.firstObject)];
+    }];
+    [alert addAction:add];
+    alert.preferredAction = add;
+
+    __weak UIAlertController *weakAlert = alert;
+    void (^check)(void) = ^{
+        UIAlertController *alert = weakAlert;
+        NSString *newName = TrimmedName(alert.textFields.firstObject);
+        NSString *problem = newName.length == 0 ? nil : [Roots.instance problemWithNewName:newName];
+        add.enabled = newName.length > 0 && problem == nil;
+        alert.message = problem != nil ? [problem stringByAppendingString:@"."] : kNewFilesystemMessage;
+    };
+    observer = [NSNotificationCenter.defaultCenter addObserverForName:UITextFieldTextDidChangeNotification
+                                                               object:alert.textFields.firstObject
+                                                                queue:NSOperationQueue.mainQueue
+                                                           usingBlock:^(NSNotification *note) { check(); }];
+    check();
+    [self presentViewController:alert animated:YES completion:nil];
+}
+
+- (void)addNewFilesystemNamed:(NSString *)name {
+    ProgressReportViewController *progressVC = [self.storyboard instantiateViewControllerWithIdentifier:@"progress"];
+    progressVC.title = [NSString stringWithFormat:@"Adding %@", name];
+    [self presentViewController:progressVC animated:YES completion:nil];
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+        NSError *error;
+        BOOL success = [Roots.instance addNewRootNamed:name error:&error progressReporter:progressVC];
+        dispatch_async(dispatch_get_main_queue(), ^{
+            [progressVC dismissViewControllerAnimated:YES completion:^{
+                if (!success && error != nil)
+                    [self presentError:error title:@"Couldn't add the filesystem"];
+            }];
+        });
+    });
+}
+
+- (void)importFilesystem:(id)sender {
     UIDocumentPickerViewController *picker = [[UIDocumentPickerViewController alloc]
                                               initWithDocumentTypes:@[@"public.tar-archive", @"org.gnu.gnu-zip-archive"]
                                               inMode:UIDocumentPickerModeImport];

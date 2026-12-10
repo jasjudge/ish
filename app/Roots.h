@@ -28,6 +28,10 @@ NS_ASSUME_NONNULL_BEGIN
 - (BOOL)exportRootNamed:(NSString *)name toArchive:(NSURL *)archive error:(NSError **)error progressReporter:(id<ProgressReporter> _Nullable)progress;
 - (BOOL)destroyRootNamed:(NSString *)name error:(NSError **)error;
 - (BOOL)renameRoot:(NSString *)name toName:(NSString *)newName error:(NSError **)error;
+// Why a new filesystem can't have this name, or nil if it can.
+- (nullable NSString *)problemWithNewName:(NSString *)name;
+// Adds a filesystem with the same files as a new install.
+- (BOOL)addNewRootNamed:(NSString *)name error:(NSError **)error progressReporter:(id<ProgressReporter> _Nullable)progress;
 
 // If this is set, all the filesystems get deleted and replaced with a new one the next time
 // the app starts. They can't be deleted right away because one of them is in use.
