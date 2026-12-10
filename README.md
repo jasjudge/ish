@@ -9,7 +9,10 @@
 
 A Linux terminal that runs on your iPhone or iPad. There's no server and no remote connection: programs run on the device, in a real [Alpine Linux](https://alpinelinux.org) system with its package manager.
 
-It isn't on the App Store. For now, the way to get it is to [build it yourself](#building-the-app).
+It isn't on the App Store yet. For now, the way to get it is to [build it yourself](#building-the-app).
+
+> [!NOTE]
+> **TestFlight beta coming soon.** A closed beta on TestFlight is waiting for Apple's review. How to join will be explained here once it's approved.
 
 ## What it can do
 
