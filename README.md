@@ -1,18 +1,29 @@
 <p align="center">
-<picture>
-<source media="(prefers-color-scheme: dark)" srcset="app/Icons/midnight.png">
-<img src="app/Icons/paper.png" width="128" alt="Shellix icon">
-</picture>
+<img src="docs/images/header.jpg" alt="Shellix">
 </p>
 
 # Shellix
 
 A Linux terminal that runs on your iPhone or iPad. There's no server and no remote connection: programs run on the device, in a real [Alpine Linux](https://alpinelinux.org) system with its package manager.
 
-It isn't on the App Store yet. For now, the way to get it is to [build it yourself](#building-the-app).
+It isn't on the App Store yet. For now, you can [join the TestFlight beta](#join-the-testflight-beta), or [build it yourself](#building-the-app).
 
-> [!NOTE]
-> **TestFlight beta coming soon.** A closed beta on TestFlight is waiting for Apple's review. How to join will be explained here once it's approved.
+<p align="center">
+<img src="docs/images/iphone-1.jpg" width="24%" alt="A real Linux terminal">
+<img src="docs/images/iphone-2.jpg" width="24%" alt="Install thousands of programs">
+<img src="docs/images/iphone-3.jpg" width="24%" alt="Write code anywhere">
+<img src="docs/images/iphone-4.jpg" width="24%" alt="Use the tools you know">
+</p>
+
+## Join the TestFlight beta
+
+Shellix is in a closed beta on [TestFlight](https://testflight.apple.com), Apple's app for trying apps before they're released. To get an invite:
+
+1. **[Request an invite by email](mailto:shellix@jasjudge.com?subject=Shellix%20TestFlight%20invite&body=Hi%2C%0A%0AI%27d%20like%20to%20join%20the%20Shellix%20TestFlight%20beta.%0A%0AThe%20email%20address%20of%20my%20Apple%20Account%3A%20%0AMy%20device%20(for%20example%2C%20iPhone%2017%20or%20iPad%20Air)%3A%20%0A)**, or write to shellix@jasjudge.com. Include the email address of your Apple Account, because that's where the invite goes.
+2. Install [TestFlight](https://apps.apple.com/app/testflight/id899247664) from the App Store.
+3. When the invite arrives, open it on your iPhone or iPad and tap **View in TestFlight**, then **Install**.
+
+Shellix needs iOS 15 or later. Use **Send Beta Feedback** in TestFlight, or [open an issue](https://github.com/jasjudge/shellix/issues), to report problems.
 
 ## What it can do
 
@@ -22,6 +33,16 @@ It isn't on the App Store yet. For now, the way to get it is to [build it yourse
 - **Encodes video in hardware** with the `hwencode` command.
 - **Supports iPhone Duo.** The layout adapts when it's folded, unfolded, or propped up like a laptop, with the extra keys in the fold.
 - **Remembers SSH keys** until the app is closed, if OpenSSH is installed.
+
+<p align="center">
+<img src="docs/images/duo-mockup.jpg" width="80%" alt="Shellix on an iPhone Duo, propped up like a laptop">
+</p>
+
+<p align="center">
+<img src="docs/images/ipad-1.jpg" width="32%" alt="Shellix on iPad">
+<img src="docs/images/duo-folded-1.jpg" width="29%" alt="Shellix on a folded iPhone Duo">
+<img src="docs/images/duo-laptop-1.jpg" width="29%" alt="Shellix on an iPhone Duo in laptop mode">
+</p>
 
 iOS doesn't let apps run code that they create themselves, so programs are slower than on a computer with the same processor. Programs that generate code while they're running, like Node.js, are affected the most.
 
