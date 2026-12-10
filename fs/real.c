@@ -1,5 +1,4 @@
 #include <string.h>
-#include "util/verbosetrace.h"
 #include <unistd.h>
 #include <fcntl.h>
 #include <errno.h>
@@ -110,14 +109,6 @@ struct fd *realfs_open(struct mount *mount, const char *path, int flags, int mod
     struct fd *fd = fd_create(&realfs_fdops);
     fd->real_fd = fd_no;
     fd->dir = NULL;
-
-    /* Bind-mount change tracker: any open that may modify the file fires an
-     * upsert event. The hook is intentionally agnostic about path layout —
-     * we just emit whatever path realfs received. The Swift consumer
-     * decides whether the path is one it cares about. */
-    if (flags & (O_CREAT_ | O_TRUNC_ | O_WRONLY_ | O_RDWR_ | O_APPEND_)) {
-        fakefs_record_change(path, FAKEFS_CHANGE_OP_WRITE);
-    }
     return fd;
 }
 
@@ -422,21 +413,6 @@ int realfs_getpath(struct fd *fd, char *buf) {
     if (err < 0)
         return err;
 
-    /* For bind-mounted dirs, F_GETPATH resolves symlinks and returns the
-     * host persistent path (e.g. /Users/.../MinisChat/minis/<sid>/attachments).
-     * This won't start with mount->source, so the normal prefix strip fails.
-     * Detect and translate back to the Linux path. */
-    char linux_path[MAX_PATH];
-    if (fakefs_bind_mount_resolve_path(buf, linux_path, sizeof(linux_path))) {
-        /* [T-ios-log-verbose-tier] Per-resolve trace; see util/verbosetrace.h. */
-        if (ish_verbose_trace_enabled && strstr(buf, "minis") != NULL)
-            fprintf(stderr, "realfs_getpath: bind_mount_resolve OK: \"%s\" -> \"%s\"\n", buf, linux_path);
-        strlcpy(buf, linux_path, MAX_PATH);
-        return 0;
-    }
-    if (ish_verbose_trace_enabled && strstr(buf, "minis") != NULL)
-        fprintf(stderr, "realfs_getpath: bind_mount_resolve MISS: F_GETPATH=\"%s\" source=\"%s\"\n", buf, fd->mount->source);
-
     if (strcmp(fd->mount->source, "/") != 0 || strcmp(buf, "/") == 0) {
         size_t source_len = strlen(fd->mount->source);
         /* Verify buf actually starts with mount->source before stripping.
@@ -471,7 +447,6 @@ int realfs_unlink(struct mount *mount, const char *path) {
     int res = unlinkat(mount->root_fd, fix_path(path), 0);
     if (res < 0)
         return errno_map();
-    fakefs_record_change(path, FAKEFS_CHANGE_OP_UNLINK);
     return res;
 }
 
@@ -479,7 +454,6 @@ int realfs_rmdir(struct mount *mount, const char *path) {
     int err = unlinkat(mount->root_fd, fix_path(path), AT_REMOVEDIR);
     if (err < 0)
         return errno_map();
-    fakefs_record_change(path, FAKEFS_CHANGE_OP_UNLINK);
     return 0;
 }
 
@@ -487,10 +461,6 @@ int realfs_rename(struct mount *mount, const char *src, const char *dst) {
     int err = renameat(mount->root_fd, fix_path(src), mount->root_fd, fix_path(dst));
     if (err < 0)
         return errno_map();
-    /* Source is gone, destination appeared. Emit two events; the Swift
-     * consumer filters paths it doesn't care about. */
-    fakefs_record_change(src, FAKEFS_CHANGE_OP_UNLINK);
-    fakefs_record_change(dst, FAKEFS_CHANGE_OP_RENAME);
     return err;
 }
 
@@ -527,8 +497,6 @@ int realfs_truncate(struct mount *mount, const char *path, off_t_ size) {
     if (ftruncate(fd, size) < 0)
         err = errno_map();
     close(fd);
-    if (err == 0)
-        fakefs_record_change(path, FAKEFS_CHANGE_OP_TRUNCATE);
     return err;
 }
 
