@@ -29,7 +29,7 @@ pid=""
 cleanup() {
     [ -n "$pid" ] && kill -KILL -$pid $pid 2>/dev/null
     for m in $MOUNTS; do umount "$m" 2>/dev/null; done
-    pkill -f "sshd -p 2299" 2>/dev/null
+    [ -f "$W/sshd.pid" ] && kill "$(cat "$W/sshd.pid")" 2>/dev/null
     rm -rf "$W"
 }
 summary() {
@@ -154,10 +154,18 @@ check gcc 300 '^gcc ok$' sh -c 'gcc -O2 -o t t.c -lpthread && ./t'
 check git 120 '^1$' sh -c 'git init -q g && cd g && echo a > a && git add a && git -c user.name=t -c user.email=t@t commit -qm a && git log --oneline | wc -l'
 check sqlite 60 '^42$' sqlite3 :memory: 'create table t(x); insert into t values(7); select x*6 from t;'
 check xz 120 '^same$' sh -c 'head -c 2000000 /dev/urandom > r && xz -k r && xz -dc r.xz | cmp - r && echo same'
+# The server stays attached (-D), so the time limit stops it with the check. It uses its own pid file and a
+# free port, so a server left from an earlier run doesn't get in the way.
 check ssh 120 '^ssh ok$' sh -c 'ssh-keygen -A >/dev/null 2>&1; mkdir -p k && ssh-keygen -q -t ed25519 -N "" -f k/id &&
-    cp k/id.pub k/auth && chmod 600 k/auth &&
-    /usr/sbin/sshd -p 2299 -o ListenAddress=127.0.0.1 -o PermitRootLogin=yes -o AuthorizedKeysFile=$PWD/k/auth -o StrictModes=no &&
-    sleep 2 && ssh -i k/id -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o BatchMode=yes -p 2299 root@127.0.0.1 "echo ssh ok"'
+    cp k/id.pub k/auth && chmod 600 k/auth || exit 1
+    port=$((22000 + $$ % 1000))
+    /usr/sbin/sshd -D -p $port -o ListenAddress=127.0.0.1 -o PermitRootLogin=yes -o AuthorizedKeysFile=$PWD/k/auth \
+        -o StrictModes=no -o PidFile=$PWD/sshd.pid &
+    server=$!
+    sleep 2
+    ssh -i k/id -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o BatchMode=yes -o ConnectTimeout=20 \
+        -p $port root@127.0.0.1 "echo ssh ok"
+    rc=$?; kill $server 2>/dev/null; wait $server 2>/dev/null; exit $rc'
 
 # --- files and mounts
 mkdir -p "$W/src" "$W/bind" "$W/ro" "$W/tmpfs" && echo hi > "$W/src/f"
