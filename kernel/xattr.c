@@ -39,7 +39,7 @@ static int xattr_errno(void) {
 
 // Opens the host's version of a file. Symlinks and devices are normal files in a fakefs.
 static int host_open(struct mount *mount, const char *path) {
-    if (mount->fs != &fakefs && mount->fs != &realfs)
+    if (mount->fs != &fakefs && mount->fs != &tmpfs && mount->fs != &realfs)
         return _ENOTSUP;
     int fd = openat(mount->root_fd, fix_path(path), O_RDONLY | O_NONBLOCK | O_CLOEXEC | (mount->fs == &realfs ? O_SYMLINK : O_NOFOLLOW));
     if (fd < 0)
@@ -72,7 +72,7 @@ static int target_fd(fd_t f, struct xattr_target *target) {
     struct fd *fd = f_get(f);
     if (fd == NULL)
         return _EBADF;
-    if (fd->mount->fs != &fakefs && fd->mount->fs != &realfs)
+    if (fd->mount->fs != &fakefs && fd->mount->fs != &tmpfs && fd->mount->fs != &realfs)
         return _ENOTSUP;
     int err = fd->mount->fs->fstat(fd, &target->stat);
     if (err < 0)

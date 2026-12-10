@@ -91,6 +91,10 @@ struct mount {
     // "" for its root) in front. bind_target can't be a bind mount itself.
     struct mount *bind_target;
     const char *bind_root;
+
+    // If not NULL, /proc/mounts shows this instead of source, which the
+    // filesystem uses for something else (tmpfs keeps its folder there)
+    const char *shown_source;
 };
 extern lock_t mounts_lock;
 

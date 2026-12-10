@@ -1,512 +1,216 @@
-#include <sys/stat.h>
+// tmpfs: a filesystem that's empty when it's mounted and gone when it's
+// unmounted.
+//
+// It's kept in a new folder in the app's temporary folder instead of in
+// memory, because iOS closes apps that use too much memory. The folder is a
+// fakefs, like the root filesystem, so owners, permissions, devices and links
+// work the same way. The folder is deleted when the tmpfs is unmounted, and
+// leftovers from an app that was closed are deleted at the next mount. The
+// fs_ops are in fs/fake.c, next to the fakefs ones they share.
+#include <dirent.h>
+#include <errno.h>
+#include <ftw.h>
+#include <limits.h>
+#include <signal.h>
+#include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
+#include <unistd.h>
+#include <sqlite3.h>
 #include "kernel/task.h"
 #include "kernel/errno.h"
 #include "kernel/fs.h"
-#include "fs/path.h"
-#include "util/refcount.h"
+#include "fs/fake-db.h"
+#include "fs/real.h"
+#include "util/sync.h"
 #include "debug.h"
 
-// ========================
-// ======== INODES ========
-// ========================
+#define TMPFS_PREFIX "shellix-tmpfs-"
 
-struct tmp_inode {
-    struct refcount refcount;
-    lock_t lock;
-
-    struct statbuf stat;
-    union {
-        void *file_data;
-        //char *symlink_data;
-    };
-};
-
-static struct tmp_inode *tmp_inode_new(mode_t_ mode) {
-    struct tmp_inode *node = malloc(sizeof(struct tmp_inode));
-    if (node == NULL)
-        return NULL;
-    refcount_init(node);
-    lock_init(&node->lock);
-
-    node->stat = (struct statbuf) {};
-    static _Atomic ino_t next_inode = 1;
-    node->stat.inode = next_inode++;
-
-    node->stat.mode = mode;
-    node->stat.uid = current->euid;
-    node->stat.gid = current->egid;
-    if (S_ISREG(mode)) {
-        node->file_data = malloc(0);
-        if (node->file_data == NULL) {
-            free(node);
-            return NULL;
-        }
-    }
-    return node;
+static const char *tmpfs_host_base(void) {
+    const char *base = getenv("TMPDIR");
+    if (base == NULL || base[0] == '\0')
+        base = "/tmp";
+    return base;
 }
 
-DEFINE_REFCOUNT_STATIC(tmp_inode)
-
-static void tmp_inode_cleanup(struct tmp_inode *inode) {
-    if (S_ISREG(inode->stat.mode)) {
-        free(inode->file_data);
-    }
-    free(inode);
-}
-
-// ===================================
-// ======== DIRECTORY ENTRIES ========
-// ===================================
-
-struct tmp_dirent {
-    char name[MAX_NAME + 1];
-    struct tmp_inode *inode;
-    unsigned long index;
-
-    struct tmp_dirent *parent;
-    struct list children;
-    unsigned long next_index;
-
-    struct refcount refcount;
-    lock_t lock;
-    struct list dir;
-};
-
-DEFINE_REFCOUNT_STATIC(tmp_dirent)
-
-static void tmp_dirent_cleanup(struct tmp_dirent *dirent) {
-    list_remove(&dirent->dir); // TODO locking thinking emoji
-    tmp_inode_release(dirent->inode);
-    free(dirent);
-}
-
-static void tmp_dirent_init(struct tmp_dirent *dirent) {
-    refcount_init(dirent);
-    list_init(&dirent->children);
-    dirent->next_index = 0;
-    lock_init(&dirent->lock);
-}
-
-// Frees the child inode on failure, so you don't need to! But be careful you don't free it yourself.
-// In other words: Takes ownership of `child`
-static int tmpfs_dir_link(struct tmp_dirent *dir, const char *name, struct tmp_inode *child, struct tmp_dirent **dirent_out) {
-    if (!S_ISDIR(dir->inode->stat.mode)) {
-        tmp_inode_release(child);
-        return _ENOTDIR;
-    }
-    struct tmp_dirent *new_dirent = malloc(sizeof(struct tmp_dirent));
-    if (new_dirent == NULL) {
-        tmp_inode_release(child);
-        return _ENOMEM;
-    }
-
-    tmp_dirent_init(new_dirent);
-    strcpy(new_dirent->name, name);
-    new_dirent->inode = tmp_inode_retain(child);
-    new_dirent->index = dir->next_index++;
-    new_dirent->parent = tmp_dirent_retain(dir);
-    list_add_tail(&dir->children, &new_dirent->dir);
-
-    if (dirent_out)
-        *dirent_out = tmp_dirent_retain(new_dirent);
+static int remove_entry(const char *path, const struct stat *UNUSED(st), int UNUSED(type), struct FTW *UNUSED(ftw)) {
+    remove(path);
     return 0;
 }
 
-static void tmpfs_fd_seekdir(struct fd *fd, struct tmp_dirent *dirent) {
-    if (dirent != NULL)
-        tmp_dirent_retain(dirent);
-    if (fd->tmpfs.dir_pos != NULL)
-        tmp_dirent_release(fd->tmpfs.dir_pos);
-    fd->tmpfs.dir_pos = dirent;
+static void remove_tree(const char *path) {
+    nftw(path, remove_entry, 16, FTW_DEPTH | FTW_PHYS);
 }
 
-static struct tmp_dirent *tmpfs_dir_lookup(struct tmp_dirent *dir, const char *name) {
-    if (!S_ISDIR(dir->inode->stat.mode))
-        return ERR_PTR(_ENOTDIR);
-    struct tmp_dirent *dirent = NULL;
-    struct tmp_dirent *d;
-    list_for_each_entry(&dir->children, d, dir) {
-        if (d->inode == NULL)
+// Deletes the folders of tmpfs mounts from processes that aren't running anymore
+static void remove_leftovers(void) {
+    static lock_t leftovers_lock = LOCK_INITIALIZER;
+    static bool done = false;
+    lock(&leftovers_lock);
+    if (done) {
+        unlock(&leftovers_lock);
+        return;
+    }
+    done = true;
+    unlock(&leftovers_lock);
+
+    const char *base = tmpfs_host_base();
+    DIR *dir = opendir(base);
+    if (dir == NULL)
+        return;
+    struct dirent *entry;
+    while ((entry = readdir(dir)) != NULL) {
+        if (strncmp(entry->d_name, TMPFS_PREFIX, strlen(TMPFS_PREFIX)) != 0)
             continue;
-        if (strcmp(d->name, name) == 0) {
-            dirent = d;
-            break;
+        long pid = strtol(entry->d_name + strlen(TMPFS_PREFIX), NULL, 10);
+        if (pid <= 0 || pid == getpid())
+            continue;
+        if (kill((pid_t) pid, 0) == 0 || errno != ESRCH)
+            continue;
+        char path[PATH_MAX];
+        snprintf(path, sizeof(path), "%s/%s", base, entry->d_name);
+        remove_tree(path);
+    }
+    closedir(dir);
+}
+
+// The options for the top folder, like mode=1777,uid=0,gid=0. Others, like
+// size=, are accepted and ignored.
+static int parse_options(const char *info, struct ish_stat *root) {
+    char options[MAX_PATH];
+    snprintf(options, sizeof(options), "%s", info != NULL ? info : "");
+    char *save = NULL;
+    for (char *option = strtok_r(options, ",", &save); option != NULL; option = strtok_r(NULL, ",", &save)) {
+        char *value = strchr(option, '=');
+        if (value == NULL)
+            continue;
+        *value++ = '\0';
+        char *end;
+        unsigned long number;
+        if (strcmp(option, "mode") == 0) {
+            number = strtoul(value, &end, 8);
+            if (*value == '\0' || *end != '\0' || number > 07777)
+                return _EINVAL;
+            root->mode = S_IFDIR | (uint32_t) number;
+        } else if (strcmp(option, "uid") == 0 || strcmp(option, "gid") == 0) {
+            number = strtoul(value, &end, 10);
+            if (*value == '\0' || *end != '\0' || number > UINT32_MAX)
+                return _EINVAL;
+            if (option[0] == 'u')
+                root->uid = (uint32_t) number;
+            else
+                root->gid = (uint32_t) number;
         }
     }
-    if (dirent == NULL)
-        return ERR_PTR(_ENOENT);
-    return tmp_dirent_retain(dirent);
-}
-
-// TODO: should this function even exist? can't tmpfs_dir_link check for existence?
-static int tmpfs_dir_lookup_existence(struct tmp_dirent *dir, const char *name) {
-    struct tmp_dirent *dirent = tmpfs_dir_lookup(dir, name);
-    if (dirent == ERR_PTR(_ENOENT))
-        return 0;
-    if (IS_ERR(dirent))
-        return PTR_ERR(dirent);
-    tmp_dirent_release(dirent);
-    return _EEXIST;
-}
-
-static struct tmp_dirent *__tmpfs_lookup(struct mount *mount, const char *path, bool parent, const char **filename_out) {
-    struct tmp_dirent *root = mount->data;
-    struct tmp_dirent *dirent = tmp_dirent_retain(root); // strong reference
-
-    char component[MAX_NAME + 1] = {};
-    int err = 0;
-    while (path_next_component(&path, component, &err)) {
-        if (parent && *path == '\0')
-            break;
-
-        lock(&dirent->lock);
-        struct tmp_dirent *child = tmpfs_dir_lookup(dirent, component);
-        unlock(&dirent->lock);
-
-        tmp_dirent_release(dirent);
-        if (IS_ERR(child))
-            return child;
-        dirent = child;
-    }
-
-    if (parent && filename_out)
-        *filename_out = path - strlen(component);
-
-    if (err < 0)
-        return ERR_PTR(err);
-    return dirent;
-}
-static struct tmp_dirent *tmpfs_lookup(struct mount *mount, const char *path) {
-    return __tmpfs_lookup(mount, path, false, NULL);
-}
-static struct tmp_dirent *tmpfs_lookup_parent(struct mount *mount, const char *path, const char **filename_out) {
-    if (strcmp(path, "/") == 0)
-        return NULL;
-    return __tmpfs_lookup(mount, path, true, filename_out);
-}
-
-static int tmpfs_file_resize(struct tmp_inode *file, size_t size) {
-    assert(S_ISREG(file->stat.mode));
-    size_t old_size = file->stat.size;
-    void *new_data = realloc(file->file_data, size);
-    if (new_data == NULL)
-        return _ENOMEM;
-    file->file_data = new_data;
-    file->stat.size = size;
-    memset((char *) file->file_data + old_size, 0, file->stat.size - old_size);
     return 0;
 }
 
-// ========================
-// ======== FS OPS ========
-// ========================
+// The same tables as a fakefs made by tools/fakefs.c
+static const char *schema =
+    "create table meta (id integer unique default 0, db_inode integer);"
+    "create table stats (inode integer primary key, stat blob);"
+    "create table paths (path blob primary key, inode integer references stats(inode));"
+    "create index inode_to_path on paths (inode, path);"
+    "pragma user_version=3;";
 
-extern const struct fd_ops tmpfs_fdops;
-
-static int tmpfs_mount(struct mount *mount) {
-    struct tmp_inode *root_inode = tmp_inode_new(S_IFDIR | 0777);
-    if (root_inode == NULL)
-        return _ENOMEM;
-
-    struct tmp_dirent *root = malloc(sizeof(struct tmp_dirent));
-    if (root == NULL) {
-        free(root_inode);
-        return _ENOMEM;
+static int create_db(const char *db_path, struct ish_stat *root) {
+    sqlite3 *db;
+    if (sqlite3_open_v2(db_path, &db, SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE, NULL) != SQLITE_OK) {
+        sqlite3_close(db);
+        return _EIO;
     }
-
-    tmp_dirent_init(root);
-    strcpy(root->name, "");
-    root->inode = root_inode;
-    root->parent = NULL;
-
-    mount->data = root;
-    return 0;
-}
-
-// This is the only place where a tmpfs directory tree is recursively freed.
-// mount_remove only unmounts when nothing uses the mount anymore, so no file
-// descriptor still points into the tree.
-static void tmpfs_free_tree(struct tmp_dirent *dirent) {
-    struct tmp_dirent *child, *tmp;
-    list_for_each_entry_safe(&dirent->children, child, tmp, dir) {
-        list_remove(&child->dir);
-        tmpfs_free_tree(child);
-    }
-    if (dirent->inode != NULL)
-        tmp_inode_release(dirent->inode);
-    free(dirent);
-}
-
-static int tmpfs_umount(struct mount *mount) {
-    tmpfs_free_tree(mount->data);
-    mount->data = NULL;
-    return 0;
-}
-
-static struct fd *tmpfs_open(struct mount *mount, const char *path, int flags, int mode) {
-    struct tmp_dirent *dirent;
-    if (flags & O_CREAT_) {
-        // FIXME: will create a file when given a path that ends with a slash
-        const char *filename;
-        struct tmp_dirent *parent = tmpfs_lookup_parent(mount, path, &filename);
-        if (IS_ERR(parent))
-            return ERR_PTR(PTR_ERR(parent));
-        lock(&parent->lock);
-        int err = 0;
-
-        dirent = tmpfs_dir_lookup(parent, filename);
-        if (flags & O_EXCL_ && !IS_ERR(dirent)) {
-            err = _EEXIST;
-            goto out_creat;
-        }
-
-        if (dirent == ERR_PTR(_ENOENT)) {
-            struct tmp_inode *inode = tmp_inode_new(S_IFREG | mode);
-            if (inode == NULL) {
-                err = _ENOMEM;
-                goto out_creat;
-            }
-            err = tmpfs_dir_link(parent, filename, inode, &dirent);
-            tmp_inode_release(inode);
-            if (err < 0) {
-                goto out_creat;
-            }
-        }
-
-out_creat:
-        if (err < 0) {
-            tmp_dirent_release(dirent);
-            dirent = ERR_PTR(err);
-        }
-        unlock(&parent->lock);
-        tmp_dirent_release(parent);
-    } else {
-        dirent = tmpfs_lookup(mount, path);
-    }
-    if (IS_ERR(dirent))
-        return ERR_PTR(PTR_ERR(dirent));
-
-    struct fd *fd = fd_create(&tmpfs_fdops);
-    if (fd == NULL) {
-        tmp_dirent_release(dirent);
-        return ERR_PTR(_ENOMEM);
-    }
-    fd->tmpfs.dirent = dirent;
-
-    fd->tmpfs.dir_pos = NULL;
-    lock(&dirent->lock);
-    if (!list_empty(&dirent->children)) {
-        tmpfs_fd_seekdir(fd, list_first_entry(&dirent->children, struct tmp_dirent, dir));
-    }
-    unlock(&dirent->lock);
-    return fd;
-}
-
-static int tmpfs_stat(struct mount *mount, const char *path, struct statbuf *stat) {
-    struct tmp_dirent *dirent = tmpfs_lookup(mount, path);
-    if (IS_ERR(dirent))
-        return PTR_ERR(dirent);
-    struct tmp_inode *inode = dirent->inode;
-    lock(&inode->lock);
-    *stat = dirent->inode->stat;
-    unlock(&inode->lock);
-    tmp_dirent_release(dirent);
-    return 0;
-}
-
-static int tmpfs_close(struct fd *fd) {
-    // shouldn't need locking as this is the last reference to the fd
-    tmp_dirent_release(fd->tmpfs.dirent);
-    fd->tmpfs.dirent = NULL;
-    return 0;
-}
-
-static int tmpfs_mkdir(struct mount *mount, const char *path, mode_t_ mode) {
-    const char *filename;
-    struct tmp_dirent *parent = tmpfs_lookup_parent(mount, path, &filename);
-    if (IS_ERR(parent))
-        return PTR_ERR(parent);
-    lock(&parent->lock);
-
-    int err = tmpfs_dir_lookup_existence(parent, filename);
-    if (err < 0)
+    int err = _EIO;
+    sqlite3_stmt *stmt = NULL;
+    if (sqlite3_exec(db, "pragma journal_mode=wal", NULL, NULL, NULL) != SQLITE_OK ||
+            sqlite3_exec(db, schema, NULL, NULL, NULL) != SQLITE_OK)
         goto out;
-
-    struct tmp_inode *inode = tmp_inode_new(S_IFDIR | mode);
-    err = _ENOMEM;
-    if (inode == NULL)
+    // The inode of the database, so that fake_db_init doesn't rebuild it
+    struct stat db_stat;
+    if (stat(db_path, &db_stat) < 0)
         goto out;
-
-    err = tmpfs_dir_link(parent, filename, inode, NULL);
+    if (sqlite3_prepare_v2(db, "insert into meta (db_inode) values (?)", -1, &stmt, NULL) != SQLITE_OK)
+        goto out;
+    sqlite3_bind_int64(stmt, 1, (sqlite3_int64) db_stat.st_ino);
+    if (sqlite3_step(stmt) != SQLITE_DONE)
+        goto out;
+    sqlite3_finalize(stmt);
+    stmt = NULL;
+    if (sqlite3_prepare_v2(db, "insert into stats (stat) values (?)", -1, &stmt, NULL) != SQLITE_OK)
+        goto out;
+    sqlite3_bind_blob(stmt, 1, root, sizeof(*root), SQLITE_TRANSIENT);
+    if (sqlite3_step(stmt) != SQLITE_DONE)
+        goto out;
+    sqlite3_finalize(stmt);
+    stmt = NULL;
+    if (sqlite3_prepare_v2(db, "insert into paths values (x'', last_insert_rowid())", -1, &stmt, NULL) != SQLITE_OK)
+        goto out;
+    if (sqlite3_step(stmt) != SQLITE_DONE)
+        goto out;
+    err = 0;
 out:
-    unlock(&parent->lock);
-    tmp_dirent_release(parent);
+    if (stmt != NULL)
+        sqlite3_finalize(stmt);
+    sqlite3_close(db);
     return err;
 }
 
-// ========================
-// ======== FD OPS ========
-// ========================
-
-static struct tmp_inode *tmpfs_fd_inode(struct fd *fd) {
-    return fd->tmpfs.dirent->inode;
-}
-
-static int tmpfs_getpath(struct fd *fd, char *buf) {
-    struct tmp_dirent *dirent = fd->tmpfs.dirent;
-    struct tmp_dirent *root_dirent = fd->mount->data;
-    char *p = buf + MAX_PATH - 1;
-    *p = '\0';
-    while (dirent != root_dirent) {
-        size_t name_len = strlen(dirent->name);
-        p -= name_len + 1;
-        if (p < buf)
-            return _ENAMETOOLONG;
-        p[0] = '/';
-        memcpy(&p[1], dirent->name, name_len);
-        dirent = dirent->parent;
-    }
-    memmove(buf, p, strlen(p) + 1);
-    return 0;
-}
-
-static int tmpfs_fstat(struct fd *fd, struct statbuf *stat) {
-    struct tmp_inode *inode = tmpfs_fd_inode(fd);
-    lock(&inode->lock);
-    *stat = inode->stat;
-    unlock(&inode->lock);
-    return 0;
-}
-
-static ssize_t tmpfs_read(struct fd *fd, void *buf, size_t bufsize) {
-    ssize_t res;
-    struct tmp_inode *inode = tmpfs_fd_inode(fd);
-    lock(&inode->lock);
-    res = _EISDIR;
-    if (S_ISDIR(inode->stat.mode))
-        goto out;
-    assert(S_ISREG(inode->stat.mode));
-
-    if (bufsize > inode->stat.size - fd->offset) {
-        bufsize = inode->stat.size - fd->offset;
-        if (fd->offset >= inode->stat.size)
-            bufsize = 0;
-    }
-    memcpy(buf, inode->file_data + fd->offset, bufsize);
-    fd->offset += bufsize;
-    res = bufsize;
-
-out:
-    unlock(&inode->lock);
-    return res;
-}
-
-static ssize_t tmpfs_write(struct fd *fd, const void *buf, size_t bufsize) {
-    ssize_t res;
-    struct tmp_inode *inode = tmpfs_fd_inode(fd);
-    lock(&inode->lock);
-    res = _EISDIR;
-    if (S_ISDIR(inode->stat.mode))
-        goto out;
-    assert(S_ISREG(inode->stat.mode));
-
-    if (inode->stat.size < fd->offset + bufsize) {
-        res = tmpfs_file_resize(inode, fd->offset + bufsize);
-        if (res < 0)
-            goto out;
-    }
-    memcpy(inode->file_data + fd->offset, buf, bufsize);
-    fd->offset += bufsize;
-    res = bufsize;
-
-out:
-    unlock(&inode->lock);
-    return res;
-}
-
-static off_t_ tmpfs_lseek(struct fd *fd, off_t_ off, int whence) {
-    qword_t size = 0;
-    if (whence == LSEEK_END) {
-        struct tmp_inode *inode = tmpfs_fd_inode(fd);
-        lock(&inode->lock);
-        size = inode->stat.size;
-        unlock(&inode->lock);
-    }
-
-    int err = generic_seek(fd, off, whence, size);
+int tmpfs_mount(struct mount *mount) {
+    struct ish_stat root = {
+        .mode = S_IFDIR | 01777,
+        .uid = current != NULL ? current->euid : 0,
+        .gid = current != NULL ? current->egid : 0,
+    };
+    int err = parse_options(mount->info, &root);
     if (err < 0)
         return err;
 
-    return fd->offset;
-}
+    remove_leftovers();
+    char dir[PATH_MAX];
+    snprintf(dir, sizeof(dir), "%s/" TMPFS_PREFIX "%d-XXXXXX", tmpfs_host_base(), (int) getpid());
+    if (mkdtemp(dir) == NULL)
+        return errno_map();
 
-static int tmpfs_readdir(struct fd *fd, struct dir_entry *entry) {
-    struct tmp_dirent *parent = fd->tmpfs.dirent;
-    int res = _ENOTDIR;
-    if (!S_ISDIR(parent->inode->stat.mode))
-        goto out;
+    char data_path[PATH_MAX], db_path[PATH_MAX];
+    snprintf(data_path, sizeof(data_path), "%s/data", dir);
+    snprintf(db_path, sizeof(db_path), "%s/meta.db", dir);
+    err = _EIO;
+    if (mkdir(data_path, 0777) < 0)
+        goto fail;
+    if ((err = create_db(db_path, &root)) < 0)
+        goto fail;
 
-    lock(&fd->lock);
-    lock(&parent->lock);
-    struct tmp_dirent *dirent = fd->tmpfs.dir_pos;
-    if (dirent == NULL) {
-        res = 0;
-        goto out;
+    // /proc/mounts shows what it was mounted from, like on Linux
+    mount->shown_source = mount->source;
+    mount->source = strdup(data_path);
+    if ((err = realfs_mount(mount)) < 0)
+        goto fail_source;
+    if ((err = fake_db_init(&mount->fakefs, db_path, mount->root_fd)) < 0) {
+        close(mount->root_fd);
+        goto fail_source;
     }
-    struct tmp_dirent *next_dirent = list_next_entry(dirent, dir);
-    if (&next_dirent->dir == &parent->children) // end of list
-        next_dirent = NULL;
-    tmpfs_fd_seekdir(fd, next_dirent);
+    return 0;
 
-    entry->inode = dirent->inode->stat.inode;
-    strcpy(entry->name, dirent->name);
-    res = 1;
-
-out:
-    unlock(&parent->lock);
-    unlock(&fd->lock);
-    return res;
+fail_source:
+    free((void *) mount->source);
+    mount->source = mount->shown_source;
+    mount->shown_source = NULL;
+fail:
+    remove_tree(dir);
+    return err;
 }
 
-static unsigned long tmpfs_telldir(struct fd *fd) {
-    if (fd->tmpfs.dir_pos == NULL)
-        return (unsigned long) -1;
-    return fd->tmpfs.dir_pos->index;
-}
-
-static void tmpfs_seekdir(struct fd *fd, unsigned long ptr) {
-    struct tmp_dirent *dir = fd->tmpfs.dirent;
-    lock(&dir->lock);
-    assert(S_ISDIR(dir->inode->stat.mode));
-    struct tmp_dirent *child;
-    list_for_each_entry(&dir->children, child, dir) {
-        if (child->index >= ptr)
-            break;
+int tmpfs_umount(struct mount *mount) {
+    fake_db_deinit(&mount->fakefs);
+    close(mount->root_fd);
+    // source is the data folder, in the folder of this tmpfs
+    char dir[PATH_MAX];
+    snprintf(dir, sizeof(dir), "%s", mount->source);
+    char *slash = strrchr(dir, '/');
+    if (slash != NULL && strcmp(slash, "/data") == 0 && strstr(dir, "/" TMPFS_PREFIX) != NULL) {
+        *slash = '\0';
+        remove_tree(dir);
     }
-    if (&child->dir == &dir->children)
-        child = NULL;
-    tmpfs_fd_seekdir(fd, child);
-    unlock(&dir->lock);
+    return 0;
 }
-
-const struct fs_ops tmpfs = {
-    .name = "tmpfs", .magic = 0x01021994,
-    .mount = tmpfs_mount,
-    .umount = tmpfs_umount,
-    .open = tmpfs_open,
-    .close = tmpfs_close,
-    .stat = tmpfs_stat,
-    .fstat = tmpfs_fstat,
-    .getpath = tmpfs_getpath,
-    .mkdir = tmpfs_mkdir,
-};
-
-const struct fd_ops tmpfs_fdops = {
-    .read = tmpfs_read,
-    .write = tmpfs_write,
-    .lseek = tmpfs_lseek,
-    .readdir = tmpfs_readdir,
-    .telldir = tmpfs_telldir,
-    .seekdir = tmpfs_seekdir,
-};

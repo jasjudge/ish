@@ -15,6 +15,8 @@
 #include <sys/epoll.h>
 #include <sys/mman.h>
 #include <sys/mount.h>
+#include <sys/statfs.h>
+#include <sys/sysmacros.h>
 #include <sys/prctl.h>
 #include <sys/stat.h>
 #include <sys/syscall.h>
@@ -431,6 +433,37 @@ static void test_bind_mount(void) {
     rmdir("/tmp/bind-dst2");
 }
 
+static void test_tmpfs(void) {
+    mkdir("/tmp/tmpfs-test", 0755);
+    CHECK(mount("none", "/tmp/tmpfs-test", "tmpfs", 0, "mode=750,uid=12,gid=34") == 0);
+    struct stat st;
+    CHECK(stat("/tmp/tmpfs-test", &st) == 0 && (st.st_mode & 07777) == 0750 && st.st_uid == 12 && st.st_gid == 34);
+    struct statfs sf;
+    CHECK(statfs("/tmp/tmpfs-test", &sf) == 0 && sf.f_type == 0x01021994);
+    int fd = open("/tmp/tmpfs-test/f", O_CREAT|O_WRONLY|O_TRUNC, 0600);
+    CHECK(fd >= 0 && write(fd, "data", 4) == 4);
+    ERR(umount("/tmp/tmpfs-test"), EBUSY);
+    close(fd);
+    CHECK(file_is("/tmp/tmpfs-test/f", "data"));
+    CHECK(chown("/tmp/tmpfs-test/f", 5, 6) == 0 && stat("/tmp/tmpfs-test/f", &st) == 0 && st.st_uid == 5 && st.st_gid == 6);
+    struct timespec times[2] = {{1000, 0}, {2000, 0}};
+    CHECK(utimensat(AT_FDCWD, "/tmp/tmpfs-test/f", times, 0) == 0 && stat("/tmp/tmpfs-test/f", &st) == 0 && st.st_mtime == 2000);
+    CHECK(mkdir("/tmp/tmpfs-test/d", 0700) == 0 && rename("/tmp/tmpfs-test/f", "/tmp/tmpfs-test/d/g") == 0);
+    CHECK(link("/tmp/tmpfs-test/d/g", "/tmp/tmpfs-test/h") == 0 && stat("/tmp/tmpfs-test/h", &st) == 0 && st.st_nlink == 2);
+    CHECK(symlink("d/g", "/tmp/tmpfs-test/l") == 0 && file_is("/tmp/tmpfs-test/l", "data"));
+    CHECK(mknod("/tmp/tmpfs-test/null", S_IFCHR | 0666, makedev(1, 3)) == 0 && stat("/tmp/tmpfs-test/null", &st) == 0 && S_ISCHR(st.st_mode));
+    CHECK(unlink("/tmp/tmpfs-test/h") == 0 && unlink("/tmp/tmpfs-test/l") == 0 && unlink("/tmp/tmpfs-test/d/g") == 0 && rmdir("/tmp/tmpfs-test/d") == 0);
+    char cwd[256];
+    CHECK(chdir("/tmp/tmpfs-test") == 0 && getcwd(cwd, sizeof(cwd)) && strcmp(cwd, "/tmp/tmpfs-test") == 0 && chdir("/") == 0);
+    CHECK(umount("/tmp/tmpfs-test") == 0 && access("/tmp/tmpfs-test/null", F_OK) != 0);
+    // empty again after mounting it again
+    CHECK(mount("none", "/tmp/tmpfs-test", "tmpfs", 0, NULL) == 0 && access("/tmp/tmpfs-test/null", F_OK) != 0);
+    CHECK(stat("/tmp/tmpfs-test", &st) == 0 && (st.st_mode & 07777) == 01777);
+    CHECK(umount("/tmp/tmpfs-test") == 0);
+    ERR(mount("none", "/tmp/tmpfs-test", "tmpfs", 0, "mode=9"), EINVAL);
+    rmdir("/tmp/tmpfs-test");
+}
+
 int main(void) {
     setvbuf(stdout, NULL, _IONBF, 0);
     alarm(60);
@@ -445,6 +478,7 @@ int main(void) {
     test_process_madvise();
     test_remap_file_pages();
     test_bind_mount();
+    test_tmpfs();
     printf("%d of %d failed\n", failures, tests);
     return failures != 0;
 }

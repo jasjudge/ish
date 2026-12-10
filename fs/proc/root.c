@@ -130,7 +130,7 @@ static int proc_show_mounts(struct proc_entry *UNUSED(entry), struct proc_data *
         if (point[0] == '\0')
             point = "/";
 
-        proc_print_escaped(buf, mount->source);
+        proc_print_escaped(buf, mount->shown_source != NULL ? mount->shown_source : mount->source);
         proc_printf(buf, " ");
         proc_print_escaped(buf, point);
         proc_printf(buf, " %s ", mount->fs->name);

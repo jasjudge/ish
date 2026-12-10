@@ -121,10 +121,6 @@ struct fd {
         struct {
             int num;
         } devpts;
-        struct {
-            struct tmp_dirent *dirent;
-            struct tmp_dirent *dir_pos;
-        } tmpfs;
         void *fs_data;
     };
 

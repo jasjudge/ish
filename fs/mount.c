@@ -110,6 +110,7 @@ int do_mount(const struct fs_ops *fs, const char *source, const char *point, con
     new_mount->refcount = 0;
     new_mount->bind_target = NULL;
     new_mount->bind_root = NULL;
+    new_mount->shown_source = NULL;
     if (fs->mount) {
         int err = fs->mount(new_mount);
         if (err < 0) {
@@ -196,6 +197,7 @@ int mount_remove(struct mount *mount) {
     }
     list_remove(&mount->mounts);
     path_cache_invalidate();
+    free((void *) mount->shown_source);
     free((void *) mount->info);
     free((void *) mount->source);
     free((void *) mount->point);

@@ -5,7 +5,7 @@ Changes made in this fork by [jasjudge](https://github.com/jasjudge), compared t
 ## Unreleased: ARM64
 
 - The version is now 1.0.
-- Unmounting a `tmpfs` doesn't close the app anymore, and `pwd` in a `tmpfs` doesn't hang.
+- `tmpfs` works. It used to be unfinished: files couldn't be deleted, renamed or linked, `pwd` in it hung, and unmounting it closed the app. Now each `tmpfs` is kept in a new folder in the app's temporary folder, with the same code as the root filesystem, and the folder is deleted when it's unmounted. It isn't kept in memory, because iOS closes apps that use too much. The `mode`, `uid` and `gid` options work.
 - Bind mounts work, like `mount --bind /root/project /mnt/project`, so a folder or file can be shown in a second place too. This also works for folders mounted with `mount -t ios`. `mount -o remount` changes the options of a mount. Mounts that don't have a source or type don't fail with "Bad address" anymore, and `/proc/mounts` doesn't show random text when a mount had no options.
 - `splice` works. Before, it always failed, so programs had to copy data another way.
 - Added `kcmp`, `process_madvise`, and `remap_file_pages`.
@@ -216,6 +216,7 @@ Changes made in this fork by [jasjudge](https://github.com/jasjudge), compared t
 - `fs/proc/pid.c`
 - `fs/proc/root.c`
 - `fs/real.c`
+- `fs/real.h`
 - `fs/sock.c`
 - `fs/sock.h`
 - `fs/stat.c`

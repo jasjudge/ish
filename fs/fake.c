@@ -1481,6 +1481,37 @@ const struct fs_ops fakefs = {
     .inode_orphaned = fakefs_inode_orphaned,
 };
 
+// A fakefs in a temporary folder, see fs/tmp.c
+int tmpfs_mount(struct mount *mount);
+int tmpfs_umount(struct mount *mount);
+const struct fs_ops tmpfs = {
+    .name = "tmpfs", .magic = 0x01021994,
+    .mount = tmpfs_mount,
+    .umount = tmpfs_umount,
+    .statfs = realfs_statfs,
+    .open = fakefs_open,
+    .readlink = fakefs_readlink,
+    .link = fakefs_link,
+    .unlink = fakefs_unlink,
+    .rename = fakefs_rename,
+    .symlink = fakefs_symlink,
+    .mknod = fakefs_mknod,
+
+    .close = realfs_close,
+    .stat = fakefs_stat,
+    .fstat = fakefs_fstat,
+    .flock = realfs_flock,
+    .setattr = fakefs_setattr,
+    .fsetattr = fakefs_fsetattr,
+    .getpath = realfs_getpath,
+    .utime = realfs_utime,
+
+    .mkdir = fakefs_mkdir,
+    .rmdir = fakefs_rmdir,
+
+    .inode_orphaned = fakefs_inode_orphaned,
+};
+
 bool fakefs_bind_mount_translate_path(const char *path, char *out_path, size_t out_size) {
     return bind_mount_translate_path(path, out_path, out_size);
 }
