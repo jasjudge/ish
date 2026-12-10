@@ -334,10 +334,13 @@ static dword_t do_clone(dword_t flags, addr_t stack, addr_t ptid, addr_t tls, ad
     // task might be destroyed by the time we finish, so save the pid
     pid_t pid = task->pid;
 
-    if (current->ptrace.traced) {
-        current->ptrace.trap_event = PTRACE_EVENT_FORK_;
-        send_signal(current, SIGTRAP_, SIGINFO_NIL);
-    }
+    // A tracer that follows new tasks traces this one from its start
+    int ptrace_event_kind = PTRACE_EVENT_CLONE_;
+    if (flags & CLONE_VFORK_)
+        ptrace_event_kind = PTRACE_EVENT_VFORK_;
+    else if ((flags & CSIGNAL_) == SIGCHLD_ && !(flags & CLONE_THREAD_))
+        ptrace_event_kind = PTRACE_EVENT_FORK_;
+    ptrace_event_kind = ptrace_clone_event(task, ptrace_event_kind);
 
     // Starting the thread can fail when the host is out of thread resources
     // (each guest thread costs a host thread plus its stack). Report it to the
@@ -355,10 +358,14 @@ static dword_t do_clone(dword_t flags, addr_t stack, addr_t ptid, addr_t tls, ad
             cond_destroy(&vfork.cond);
         }
         lock(&pids_lock);
+        ptrace_unlink(task);
         task_destroy(task);
         unlock(&pids_lock);
         return start_err;
     }
+
+    if (ptrace_event_kind)
+        ptrace_event(ptrace_event_kind, pid);
 
     if (flags & CLONE_VFORK_) {
         lock(&vfork.lock);
@@ -370,6 +377,7 @@ static dword_t do_clone(dword_t flags, addr_t stack, addr_t ptid, addr_t tls, ad
         task->vfork = NULL;
         unlock(&task->general_lock);
         cond_destroy(&vfork.cond);
+        ptrace_event(PTRACE_EVENT_VFORK_DONE_, pid);
     }
 
     return pid;

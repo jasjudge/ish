@@ -976,14 +976,20 @@ dword_t sys_umask(dword_t mask) {
 }
 
 static int mount_statfs(struct mount *mount, struct statfsbuf *stat) {
+    // ST_RDONLY, ST_NOSUID, ST_NODEV and ST_NOEXEC have the same values as
+    // the mount flags
+    int mount_flags = mount->flags & (MS_READONLY_ | MS_NOSUID_ | MS_NODEV_ | MS_NOEXEC_);
     // A bind mount is on the same filesystem as what it shows
-    if (mount->bind_target != NULL)
+    if (mount->bind_target != NULL) {
         mount = mount->bind_target;
+        mount_flags |= mount->flags & MS_READONLY_;
+    }
     int err = 0;
     if (mount->fs->statfs)
         err = mount->fs->statfs(mount, stat);
     if (stat->type == 0)
         stat->type = mount->fs->magic;
+    stat->flags |= mount_flags;
     return err;
 }
 
@@ -1201,6 +1207,8 @@ dword_t sys_utime(addr_t path_addr, addr_t times_addr) {
 static int generic_fsetattr(struct fd *fd, struct attr attr) {
     if (fd->mount->fs->fsetattr == NULL)
         return _EPERM;
+    if (fd_on_readonly_mount(fd))
+        return _EROFS;
     return fd->mount->fs->fsetattr(fd, attr);
 }
 

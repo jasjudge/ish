@@ -69,6 +69,15 @@ void handle_interrupt(int interrupt) {
         ISH_SIGNPOST_SCOPE_BEGIN(syscall, "syscall", _sc_spid);
         // ARM64: syscall number in x8, args in x0-x5, return in x0
         unsigned syscall_num = cpu->regs[8];
+        // A tracer that asked for system call stops sees the call before and
+        // after it runs. At the first stop it can change the call, or skip it
+        // with -1 (x0 then stays as the tracer left it).
+        bool ptrace_syscall = current->ptrace.traced && current->ptrace.syscall_stops;
+        bool ptrace_skip = false;
+        if (ptrace_syscall) {
+            syscall_num = ptrace_syscall_enter(syscall_num);
+            ptrace_skip = (int) syscall_num == -1;
+        }
         // Snapshot for SA_RESTART: x0 (first arg) is about to be clobbered by
         // the return value; save it and the number so an interrupted syscall
         // can be re-executed if a SA_RESTART signal is delivered.
@@ -84,7 +93,7 @@ void handle_interrupt(int interrupt) {
         // === FAST PATH: Hot syscalls ===
         int fast_result = -1;  // -1 means fast path not taken
         bool fast_path_taken = false;
-        bool blocked = current->seccomp != NULL && !seccomp_check();
+        bool blocked = ptrace_skip || (current->seccomp != NULL && !seccomp_check());
 
         // Fast path 1: fstat64 (syscall 80) - most common during Python import
         if (blocked) {
@@ -122,7 +131,9 @@ void handle_interrupt(int interrupt) {
         } else {
             // === SLOW PATH: Full syscall ===
             if (syscall_num >= syscall_table_size || syscall_table[syscall_num] == NULL) {
-                printk("%d(%s) missing syscall %d\n", current->pid, current->comm, syscall_num);
+                // strace skips a call by changing it to 0xffff
+                if (syscall_num == cpu->regs[8])
+                    printk("%d(%s) missing syscall %d\n", current->pid, current->comm, syscall_num);
                 cpu->regs[0] = (uint64_t)(int64_t)(int32_t)_ENOSYS;
             } else {
                 if (syscall_table[syscall_num] == (syscall_t) syscall_stub) {
@@ -199,6 +210,8 @@ void handle_interrupt(int interrupt) {
                 }
             }
         }
+        if (ptrace_syscall)
+            ptrace_syscall_exit();
         // [T-ish-group-null-post-syscall-crash] The syscall we just ran may have
         // left this thread orphaned: a blocking syscall (futex/poll/wait) can
         // return right as another thread's do_exit_group() safety valve

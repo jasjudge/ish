@@ -124,7 +124,9 @@ void send_signal(struct task *task, int sig, struct siginfo_ info) {
     lock(&sighand->lock);
     // If it's blocked, what happens to it is decided when it's unblocked, or it's received
     // some other way
-    bool deliver = signal_action(sighand, sig) != SIGNAL_IGNORE || sigset_has(task->blocked, sig);
+    // A tracer sees ignored signals too
+    bool deliver = signal_action(sighand, sig) != SIGNAL_IGNORE || sigset_has(task->blocked, sig) ||
+        task->ptrace.traced;
     if (deliver) {
         deliver_signal_unlocked(task, sig, info);
         // Poke the target CPU so it exits the JIT loop at the next gadget
@@ -135,6 +137,10 @@ void send_signal(struct task *task, int sig, struct siginfo_ info) {
     unlock(&sighand->lock);
     if (deliver)
         signalfd_notify(task, sig);
+
+    // Wake a traced task waiting for its tracer
+    if (sig == SIGKILL_ && task->ptrace.traced)
+        notify(&task->ptrace.cond);
 
     if (sig == SIGCONT_ || sig == SIGKILL_) {
         lock(&task->group->lock);
@@ -405,31 +411,15 @@ static void receive_signal(struct sighand *sighand, struct siginfo_ *info) {
         *action = (struct sigaction_) {.handler = SIG_DFL_};
 }
 
-void signal_delivery_stop(int sig, struct siginfo_ *info) {
-    lock(&current->ptrace.lock);
-    current->ptrace.stopped = true;
-    current->ptrace.signal = sig;
-    current->ptrace.info = *info;
-    unlock(&current->ptrace.lock);
-    notify(&current->parent->group->child_exit);
-    // TODO add siginfo
-    send_signal(current->parent, current->group->leader->exit_signal, SIGINFO_NIL);
-
+// Called with the sighand lock held. Returns the signal to deliver: the one
+// the tracer passed when resuming, or 0 for none.
+static int signal_delivery_stop(int sig, struct siginfo_ *info) {
     unlock(&current->sighand->lock);
-    lock(&current->ptrace.lock);
-    while (current->ptrace.stopped) {
-        wait_for_ignore_signals(&current->ptrace.cond, &current->ptrace.lock, NULL);
-        lock(&current->sighand->lock);
-        bool got_sigkill = sigset_has(current->pending, SIGKILL_);
-        unlock(&current->sighand->lock);
-        if (got_sigkill) {
-            STRACE("%d received a SIGKILL in signal delivery stop\n", current->pid);
-            unlock(&current->ptrace.lock);
-            do_exit_group(SIGKILL_);
-        }
-    }
-    unlock(&current->ptrace.lock);
+    int resume_sig = ptrace_stop(sig, PTRACE_STOP_SIGNAL, info);
+    if (resume_sig < 0)
+        do_exit_group(SIGKILL_);
     lock(&current->sighand->lock);
+    return resume_sig;
 }
 
 bool signal_pending(void) {
@@ -475,7 +465,14 @@ void receive_signals(void) {
             // parent to tell it to continue.
             // Any signals received while waiting are left on the queue, except
             // for SIGKILL_, which causes an immediate exit.
-            signal_delivery_stop(sig, &sigqueue->info);
+            int new_sig = signal_delivery_stop(sig, &sigqueue->info);
+            if (new_sig > 0 && new_sig < NUM_SIGS) {
+                struct siginfo_ info = sigqueue->info;
+                if (new_sig != sig)
+                    info = (struct siginfo_) {.code = SI_USER_};
+                info.sig = new_sig;
+                receive_signal(sighand, &info);
+            }
         } else {
             receive_signal(sighand, &sigqueue->info);
         }

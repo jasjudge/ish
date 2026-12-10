@@ -121,8 +121,12 @@ struct task *task_create_(struct task *parent) {
     lock_init(&task->waiting_cond_lock);
     cond_init(&task->pause);
 
+    // Tracing isn't inherited (ptrace_clone_event decides about following)
+    memset(&task->ptrace, 0, sizeof(task->ptrace));
     lock_init(&task->ptrace.lock);
     cond_init(&task->ptrace.cond);
+    list_init(&task->tracees);
+    list_init(&task->ptrace_exits);
     return task;
 }
 
@@ -208,6 +212,10 @@ void task_run_current(void) {
     // Without this, every guest process leaks ~304KB of TLB + ~48KB of
     // fiber_frame, dominating app memory after repeated ffmpeg invocations.
     pthread_cleanup_push(task_run_tlb_cleanup, tlb);
+
+    // A traced task that was just created stops (SIGSTOP) before it runs
+    if (current->ptrace.traced)
+        receive_signals();
 
     while (true) {
         // Check for group exit before entering JIT — this catches threads
