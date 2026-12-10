@@ -1,6 +1,6 @@
 //
 //  KeepAlive.h
-//  iSH
+//  Shellix
 //
 
 #include <stddef.h>

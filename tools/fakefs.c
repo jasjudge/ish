@@ -40,7 +40,7 @@ static bool progress_update(struct progress *p, double progress, const char *mes
     return !cancelled;
 }
 
-// This isn't linked with ish which is why there's so much copy/pasted code
+// This isn't linked with shellix which is why there's so much copy/pasted code
 
 // I hate this code
 static bool path_normalize(const char *path, char *out) {

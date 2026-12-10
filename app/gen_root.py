@@ -48,10 +48,10 @@ def main():
                 data = io.BytesIO(MOTD)
             dst.addfile(member, data)
 
-        ish = tarfile.TarInfo('./ish')
-        ish.type = tarfile.DIRTYPE
-        ish.mode = 0o755
-        dst.addfile(ish)
+        shellix = tarfile.TarInfo('./ish')
+        shellix.type = tarfile.DIRTYPE
+        shellix.mode = 0o755
+        dst.addfile(shellix)
         # If /etc/apk/repositories is the same as this, the app knows that nobody changed it
         for name, contents in [('version', ''), ('apk-version', apk_version() + '\n'), ('repositories', repositories)]:
             file = tarfile.TarInfo(f'./ish/{name}')

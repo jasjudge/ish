@@ -244,7 +244,7 @@ struct sigcontext_ {
     uint64_t sp;
     uint64_t pc;
     uint64_t pstate;
-    // Extension area for FPSIMD state. [T-ish-sigframe-mcontext-176] Linux
+    // Extension area for FPSIMD state. [T-shellix-sigframe-mcontext-176] Linux
     // declares it __aligned__(16), which makes the whole sigcontext 16-byte
     // aligned: __reserved sits at offset 288 and uc_mcontext at offset 176 of
     // the ucontext. musl's mcontext_t and Go's runtime (defs_linux_arm64.go:

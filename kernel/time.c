@@ -246,11 +246,11 @@ uint_t sys_alarm(uint_t seconds) {
 }
 
 
-// [T-ish-nanosleep-uninterruptible] A guest sleep must be interruptible by a
+// [T-shellix-nanosleep-uninterruptible] A guest sleep must be interruptible by a
 // guest signal.
 //
 // Both nanosleep paths used to call the HOST's nanosleep() directly. That is a
-// host-level block: iSH's signal machinery cannot reach a thread parked inside
+// host-level block: Shellix's signal machinery cannot reach a thread parked inside
 // it, so a SIGTERM sent to a sleeping task just sat in the pending queue until
 // the host sleep ran to completion on its own. `sleep 8` therefore always slept
 // the full 8 seconds no matter what was sent to it.
@@ -349,7 +349,7 @@ dword_t sys_nanosleep(addr_t req_addr, addr_t rem_addr) {
     // Short-circuit only truly tiny sleeps (<=50us: Go's usleep(3..20) inside
     // scheduler spin loops) into a yield. This used to be <=1ms, which turned
     // every Go timer / sysmon back-off sleep into a spin — the twin of the
-    // futex sub-ms bug fixed in kernel/futex.c ([T-ish-futex-subms-timeout]).
+    // futex sub-ms bug fixed in kernel/futex.c ([T-shellix-futex-subms-timeout]).
     // 50us..1ms now sleep for real through the interruptible helper below.
     if (req_ts.sec == 0 && req_ts.nsec <= 50000) {
         sched_yield();
@@ -364,7 +364,7 @@ dword_t sys_nanosleep(addr_t req_addr, addr_t rem_addr) {
     struct timespec req;
     req.tv_sec = req_ts.sec;
     req.tv_nsec = req_ts.nsec;
-    // [T-ish-nanosleep-uninterruptible] interruptible; see the helper above.
+    // [T-shellix-nanosleep-uninterruptible] interruptible; see the helper above.
     return nanosleep_interruptible(&req, rem_addr);
 }
 
@@ -398,7 +398,7 @@ dword_t sys_clock_nanosleep(dword_t clock, dword_t flags, addr_t req_addr, addr_
             return 0; // Already past the target time
     }
 
-    // [T-ish-nanosleep-uninterruptible] interruptible; see the helper above.
+    // [T-shellix-nanosleep-uninterruptible] interruptible; see the helper above.
     // POSIX: with TIMER_ABSTIME the remainder is NOT written back (the caller
     // already knows the absolute deadline), so pass 0 to suppress it.
     return nanosleep_interruptible(&req, (flags & TIMER_ABSTIME_) ? 0 : rem_addr);
@@ -473,7 +473,7 @@ int_t sys_timer_create(dword_t clock, addr_t sigevent_addr, addr_t timer_addr) {
         // NULL sigevent: POSIX/Linux default is SIGEV_SIGNAL delivering SIGALRM
         // to the process, with sival_int = timer id. musl's timer_create passes
         // NULL for the common `timer_create(clock, NULL, &id)` form (e.g.
-        // coreutils `timeout`). iSH used to user_get(NULL) → EFAULT here, so
+        // coreutils `timeout`). Shellix used to user_get(NULL) → EFAULT here, so
         // every such call failed spuriously.
         sigev = (struct sigevent_){0};
         sigev.method = SIGEV_SIGNAL_;

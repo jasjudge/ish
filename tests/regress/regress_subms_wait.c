@@ -1,4 +1,4 @@
-// [T-ish-futex-subms-timeout] Sub-millisecond waits must actually wait.
+// [T-shellix-futex-subms-timeout] Sub-millisecond waits must actually wait.
 //
 // Mimics what the Go runtime does when idle: futex-wait for "nanoseconds until
 // the next timer" (usually sub-ms), check the clock, poll, sleep again. Before
@@ -8,7 +8,7 @@
 // every sleep <= 1 ms was turned into a yield.
 //
 // Build: aarch64-linux-musl-gcc -static -O0 -o subms regress_subms_wait.c
-// Run:   ish -f <rootfs> /bin/sh -c 'cat >/tmp/subms; chmod +x /tmp/subms; /tmp/subms' < subms
+// Run:   shellix -f <rootfs> /bin/sh -c 'cat >/tmp/subms; chmod +x /tmp/subms; /tmp/subms' < subms
 // Exit 0 when every case passes.
 #define _GNU_SOURCE
 #include <errno.h>

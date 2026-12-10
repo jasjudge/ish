@@ -30,7 +30,7 @@
 // environ table and is called from hot paths (every sys_write, every
 // INT_GPF diagnostic, etc.), so cache the result at first use. The env
 // var is only read once at host startup — if the user needs to change
-// it they restart ish.
+// it they restart shellix.
 #ifndef __KERNEL__
 #include <stdlib.h>
 static inline bool shellix_exec_trace(void) {

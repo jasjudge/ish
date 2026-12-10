@@ -1,5 +1,5 @@
 #!/bin/bash
-# Build and run the fs/wait syscall regression tests inside iSH.
+# Build and run the fs/wait syscall regression tests inside Shellix.
 #
 # These pin the behaviour of five fixes so a regression fails here rather than
 # in a user's shell:
@@ -14,7 +14,7 @@
 #
 #   -i  Shellix binary to test. Default: the first of build-arm64-release/shellix,
 #       build/shellix that exists.
-#   -r  rootfs to run against, passed to iSH as -r. Default alpine-arm64-321.
+#   -r  rootfs to run against, passed to Shellix as -r. Default alpine-arm64-321.
 #   -f  a file under a fakefs mount point (e.g. /var/minis/shared/doc.txt) to
 #       additionally check stat/fstat agreement on. Only meaningful when the
 #       rootfs is mounted with -f and a path-translate hook is installed, so it
@@ -27,14 +27,14 @@
 set -u
 cd "$(dirname "$0")/../.."
 
-ISH=""
+SHELLIX=""
 ROOTFS="alpine-arm64-321"
 FAKEFS_PATH=""
 MOUNT_FLAG="-r"
 
 while getopts "i:r:f:m:h" opt; do
     case $opt in
-        i) ISH="$OPTARG" ;;
+        i) SHELLIX="$OPTARG" ;;
         r) ROOTFS="$OPTARG" ;;
         f) FAKEFS_PATH="$OPTARG" ;;
         m) MOUNT_FLAG="$OPTARG" ;;
@@ -43,13 +43,13 @@ while getopts "i:r:f:m:h" opt; do
     esac
 done
 
-if [ -z "$ISH" ]; then
+if [ -z "$SHELLIX" ]; then
     for cand in build-arm64-release/shellix build/shellix; do
-        if [ -x "$cand" ]; then ISH="$cand"; break; fi
+        if [ -x "$cand" ]; then SHELLIX="$cand"; break; fi
     done
 fi
-if [ -z "$ISH" ] || [ ! -x "$ISH" ]; then
-    echo "no iSH binary found; build one or pass -i <path>" >&2
+if [ -z "$SHELLIX" ] || [ ! -x "$SHELLIX" ]; then
+    echo "no Shellix binary found; build one or pass -i <path>" >&2
     exit 2
 fi
 if [ ! -d "$ROOTFS" ]; then
@@ -89,7 +89,7 @@ if [ "$MOUNT_FLAG" = "-f" ]; then
     rm -f "$BIN"
     b64_sh=$(base64 < tests/regress/regress_cp.sh | tr -d '\n')
     rm -f "$GUEST_ROOT/tmp/regress_cp.sh"
-    if ! "$ISH" "$MOUNT_FLAG" "$ROOTFS" /bin/sh -c \
+    if ! "$SHELLIX" "$MOUNT_FLAG" "$ROOTFS" /bin/sh -c \
         "printf %s '$b64_sh' | base64 -d > /tmp/regress_cp.sh"; then
         echo "failed to stage regress_cp.sh into the fakefs" >&2
         exit 1
@@ -105,14 +105,14 @@ if [ "$MOUNT_FLAG" = "-f" ]; then
     echo "        run these with -r <rootfs> (assertions are mount-independent)."
 else
     echo
-    echo "########## syscall regressions ($ISH $MOUNT_FLAG $ROOTFS) ##########"
-    "$ISH" "$MOUNT_FLAG" "$ROOTFS" /tmp/regress_syscall ${FAKEFS_PATH:+"$FAKEFS_PATH"} || status=1
+    echo "########## syscall regressions ($SHELLIX $MOUNT_FLAG $ROOTFS) ##########"
+    "$SHELLIX" "$MOUNT_FLAG" "$ROOTFS" /tmp/regress_syscall ${FAKEFS_PATH:+"$FAKEFS_PATH"} || status=1
 
     echo
     echo "########## FMOV immediate decode ##########"
     if "$CC_GUEST" -static -O0 -Wall -o "$GUEST_ROOT/tmp/regress_fmov_imm" \
             tests/regress/regress_fmov_imm.c tests/regress/regress_fmov_imm.S; then
-        "$ISH" "$MOUNT_FLAG" "$ROOTFS" /tmp/regress_fmov_imm || status=1
+        "$SHELLIX" "$MOUNT_FLAG" "$ROOTFS" /tmp/regress_fmov_imm || status=1
         rm -f "$GUEST_ROOT/tmp/regress_fmov_imm"
     else
         echo "failed to build regress_fmov_imm" >&2
@@ -126,10 +126,10 @@ else
     echo "########## netlink stub ##########"
     if "$CC_GUEST" -static -O0 -Wall -o "$GUEST_ROOT/tmp/regress_netlink_stub" \
             tests/regress/regress_netlink_stub.c; then
-        out=$("$ISH" "$MOUNT_FLAG" "$ROOTFS" /tmp/regress_netlink_stub 2>/dev/null)
+        out=$("$SHELLIX" "$MOUNT_FLAG" "$ROOTFS" /tmp/regress_netlink_stub 2>/dev/null)
         echo "$out"
         echo "$out" | grep -Eq '^[0-9]+ passed, 0 failed$|^SKIP' || status=1
-        out=$(SHELLIX_NETLINK_ROUTE=empty "$ISH" "$MOUNT_FLAG" "$ROOTFS" /tmp/regress_netlink_stub route-empty "(d)" 2>/dev/null)
+        out=$(SHELLIX_NETLINK_ROUTE=empty "$SHELLIX" "$MOUNT_FLAG" "$ROOTFS" /tmp/regress_netlink_stub route-empty "(d)" 2>/dev/null)
         echo "$out"
         echo "$out" | grep -Eq '^[0-9]+ passed, 0 failed$|^SKIP' || status=1
         rm -f "$GUEST_ROOT/tmp/regress_netlink_stub"
@@ -146,7 +146,7 @@ else
     echo "########## leaked thread exit ##########"
     if "$CC_GUEST" -static -O0 -Wall -pthread -o "$GUEST_ROOT/tmp/regress_leaked_thread_exit" \
             tests/regress/regress_leaked_thread_exit.c; then
-        out=$(timeout 300 "$ISH" "$MOUNT_FLAG" "$ROOTFS" /tmp/regress_leaked_thread_exit 10 8 16 2>/dev/null | tail -1)
+        out=$(timeout 300 "$SHELLIX" "$MOUNT_FLAG" "$ROOTFS" /tmp/regress_leaked_thread_exit 10 8 16 2>/dev/null | tail -1)
         echo "$out"
         echo "$out" | grep -q '^PASS' || status=1
         rm -f "$GUEST_ROOT/tmp/regress_leaked_thread_exit"
@@ -158,7 +158,7 @@ fi
 
 echo
 echo "########## cp regressions ##########"
-"$ISH" "$MOUNT_FLAG" "$ROOTFS" /bin/sh /tmp/regress_cp.sh ${FAKEFS_PATH:+"$FAKEFS_PATH"} || status=1
+"$SHELLIX" "$MOUNT_FLAG" "$ROOTFS" /bin/sh /tmp/regress_cp.sh ${FAKEFS_PATH:+"$FAKEFS_PATH"} || status=1
 
 rm -f "$BIN" "$GUEST_ROOT/tmp/regress_cp.sh"
 

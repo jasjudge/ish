@@ -1,10 +1,10 @@
 #!/bin/sh
-# [T-ish-pathcache-global] The process-wide path_normalize cache must never
+# [T-shellix-pathcache-global] The process-wide path_normalize cache must never
 # hand out a resolution that a namespace mutation has since changed. Every
 # case below would pass with NO cache and must still pass with one: each
 # mutation is followed immediately by a lookup that the old (TTL-only)
 # cache would have answered from the stale entry for up to 100ms.
-# Run inside the guest: ish -f <rootfs> /bin/sh < this_file
+# Run inside the guest: shellix -f <rootfs> /bin/sh < this_file
 set -u
 pass=0; fail=0
 check() { if [ "$1" = "$2" ]; then pass=$((pass+1)); else fail=$((fail+1)); echo "FAIL: $3 (got '$1', want '$2')"; fi; }

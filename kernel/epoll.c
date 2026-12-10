@@ -39,7 +39,7 @@ static int epoll_ctl_held(struct fd *epoll, int_t op, struct fd *fd, fd_t f, add
 
 int_t sys_epoll_ctl(fd_t epoll_f, int_t op, fd_t f, addr_t event_addr) {
     STRACE("epoll_ctl(%d, %d, %d, %#x)", epoll_f, op, f, event_addr);
-    // [T-ish-poll-member-race] Both fds are held for the whole call: a
+    // [T-shellix-poll-member-race] Both fds are held for the whole call: a
     // concurrent close() of either number used to free the epoll set (or the
     // member) while this call was adding to it.
     struct fd *epoll = f_get_retained(epoll_f);
@@ -62,7 +62,7 @@ int_t sys_epoll_ctl(fd_t epoll_f, int_t op, fd_t f, addr_t event_addr) {
 
 static int epoll_ctl_held(struct fd *epoll, int_t op, struct fd *fd, fd_t f, addr_t event_addr) {
     // Regular files (and directories) are not pollable: they are always
-    // "ready", so Linux rejects adding them to an epoll set with EPERM. iSH
+    // "ready", so Linux rejects adding them to an epoll set with EPERM. Shellix
     // used to accept them, which makes bun's fs.WriteStream take its polling
     // path (instead of the EPERM fallback) and then throw EEXIST on the second
     // registration of the same fd. Match Linux and reject with EPERM.
@@ -104,7 +104,7 @@ static int epoll_wait_held(struct fd *epoll, addr_t events_addr, int_t max_event
 
 // Waits forever if timeout is NULL
 static int_t do_epoll_wait(fd_t epoll_f, addr_t events_addr, int_t max_events, struct timespec *timeout) {
-    // [T-ish-poll-member-race] Held across the wait: poll_wait() drops
+    // [T-shellix-poll-member-race] Held across the wait: poll_wait() drops
     // poll->lock while it sleeps, and a close(epfd) from another thread then
     // freed the set under the sleeper, which woke up writing into it.
     struct fd *epoll = f_get_retained(epoll_f);

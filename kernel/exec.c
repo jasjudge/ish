@@ -597,7 +597,7 @@ int __do_execve(const char *file, struct exec_args argv, struct exec_args envp) 
     if (IS_ERR(fd))
         return PTR_ERR(fd);
 
-    // [T-ish-exec-fewer-meta-txns] generic_open just stat'ed this fd for its
+    // [T-shellix-exec-fewer-meta-txns] generic_open just stat'ed this fd for its
     // own access check; reuse that instead of a second fstat, which on fakefs
     // is a further meta.db transaction under the one global fs->lock (the
     // only queue left in a 40-way fork+exec storm, ~16 of 40 workers parked
@@ -799,19 +799,19 @@ static dword_t execve_path(const char *filename, addr_t argv_addr, addr_t envp_a
                 // has no JIT to do, but V8 still creates the threads and
                 // they spend ~3s/startup blocked on futex/epoll waiting for
                 // the (slow, emulated) main thread. Disabling them cuts
-                // `node -e 0` from 2.3s → 0.35s on iSH ARM64. Validated
+                // `node -e 0` from 2.3s → 0.35s on Shellix ARM64. Validated
                 // 2026-05-05 via syscall profile.
                 "--no-concurrent-marking",
                 "--no-concurrent-recompilation",
                 "--no-lazy-compile-dispatcher",
                 "--predictable",
-                // [T-ish-node-cage-commit] Skip the young generation. The
+                // [T-shellix-node-cage-commit] Skip the young generation. The
                 // comment block above always described this flag but the
                 // array never carried it. Measured 2026-08-27 on iPhone 11:
                 // V8 startup commits ~5 x 128MB cage chunks (~640MB); with
                 // --single-generation the commit drops by ~190MB
                 // (164k -> 113k guest pages) because the semi-space chunks
-                // are never created. Pure memory win for iSH's interpreted
+                // are never created. Pure memory win for Shellix's interpreted
                 // workloads; the young-gen GC it disables exists to serve
                 // allocation-heavy JIT throughput we don't have.
                 "--single-generation",

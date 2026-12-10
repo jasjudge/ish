@@ -1,6 +1,6 @@
 //
 //  AccessibilityFixes.m
-//  iSH
+//  Shellix
 //
 //  Created by Saagar Jha on 12/31/22.
 //

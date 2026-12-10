@@ -1,7 +1,7 @@
 #!/bin/sh
 # Guest-side regression tests for the cp failures behind #30 and #31.
 #
-# These run inside iSH and need GNU coreutils cp, not busybox cp: only GNU cp
+# These run inside Shellix and need GNU coreutils cp, not busybox cp: only GNU cp
 # probes its destination with open(dst, O_PATH|O_DIRECTORY) and compares
 # (st_dev, st_ino) across stat/fstat, which is what both bugs broke. If GNU
 # coreutils is not installed the cp cases are skipped rather than failed.

@@ -16213,7 +16213,7 @@ make_widening_accum umlsl, umlsl
 // AdvSIMD vector floating-point lane narrow/widen conversions.
 //
 // FCVTN/FCVTN2, FCVTL/FCVTL2, FCVTXN/FCVTXN2 are mandatory ARMv8.0-A Advanced
-// SIMD instructions and iSH advertises `asimd`, but they had no gadget, so any
+// SIMD instructions and Shellix advertises `asimd`, but they had no gadget, so any
 // guest executing one was killed (numpy's float64<->float32 .astype() hits
 // them). The host is AArch64 and has these instructions natively, so each
 // gadget is the host instruction plus the lane placement the encoding asks for.

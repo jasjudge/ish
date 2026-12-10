@@ -1,4 +1,4 @@
-// [T-ish-freeze-watch] Pins the iSH freeze detector (kernel/freeze_watch.h).
+// [T-shellix-freeze-watch] Pins the Shellix freeze detector (kernel/freeze_watch.h).
 //
 // Field case 2026-10-13 (Minis 1.16 (1), iPhone18,2): from 18:32 the guest
 // made no fork and no syscall for 30 minutes while shell commands waited for

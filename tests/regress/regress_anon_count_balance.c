@@ -1,4 +1,4 @@
-// [T-ish-anon-count-negative] Charge/uncharge balance for anon_page_count.
+// [T-shellix-anon-count-negative] Charge/uncharge balance for anon_page_count.
 //
 // Device evidence 2026-08-25 (iPhone18,1): the cap logged
 //   "in use -86998 pages (-1359 MB host)"
@@ -136,7 +136,7 @@ static void pt_set_flags_commit(long start, long pages, unsigned flags) {
     }
 }
 
-/// [T-ish-anon-count-mprotect] The flag-CHANGE half of pt_set_flags, on pages
+/// [T-shellix-anon-count-mprotect] The flag-CHANGE half of pt_set_flags, on pages
 /// that are already present. Rewriting flags moves the very predicate the
 /// charge/uncharge pair keys on, so the count must follow the transition.
 static void pt_set_flags_change(long start, long pages, unsigned flags) {
@@ -154,7 +154,7 @@ static void pt_set_flags_change(long start, long pages, unsigned flags) {
     anon_count_check(atomic_load(&anon_page_count));
 }
 
-/// [T-ish-anon-count-cow-predicate] fork(): the child gets its own set of
+/// [T-shellix-anon-count-cow-predicate] fork(): the child gets its own set of
 /// anonymous pages. The counting predicate MUST match pt_unmap's decrement
 /// predicate, or the child is charged for pages that are never given back.
 static long pt_copy_on_write(long start, long pages, int child_owner) {
@@ -350,7 +350,7 @@ int main(void) {
         check("guard observed the negative count", negative_observations == 1);
     }
 
-    // [T-ish-anon-count-mprotect] The pairing breaks in BOTH directions when
+    // [T-shellix-anon-count-mprotect] The pairing breaks in BOTH directions when
     // mprotect rewrites flags without adjusting the count. Each case below
     // FAILED before the fix: [11] leaked, [12] went negative.
     printf("\n[11] mprotect RW -> PROT_NONE -> munmap must not leak\n");

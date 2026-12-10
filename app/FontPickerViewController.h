@@ -1,6 +1,6 @@
 //
 //  FontPickerViewController.h
-//  iSH
+//  Shellix
 //
 //  Created by Theodore Dubois on 10/26/19.
 //

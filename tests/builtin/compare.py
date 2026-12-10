@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Compares the commands in kernel/builtin.c with the ones in busybox.
 
-Run this inside iSH: compare.py [number of tests] [seed]
+Run this inside Shellix: compare.py [number of tests] [seed]
 """
 import os
 import random

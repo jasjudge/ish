@@ -1,6 +1,6 @@
 //
 //  iOSFS.h
-//  iSH
+//  Shellix
 //
 //  Created by Noah Peeters on 26.10.19.
 //

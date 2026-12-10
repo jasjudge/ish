@@ -5,7 +5,7 @@ asbestos/guest-arm64/aot.h: 32-bit self-relative pointers instead of 64-bit abso
 (Ltrans, Lg, Ls), and keys without the words that are always 0 in an image (per unit the
 high dpc word and the two gadget words). The native code is left byte for byte as it is.
 
-usage: compact.py <in.S> <out.S> --abi <hex abi of the ish that loads it>
+usage: compact.py <in.S> <out.S> --abi <hex abi of the Shellix build that loads it>
 """
 import argparse, re, sys
 

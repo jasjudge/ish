@@ -60,7 +60,7 @@ static struct task *construct_task(struct task *parent) {
 
     struct tgroup *group = malloc(sizeof(struct tgroup));
     *group = (struct tgroup) {};
-    atomic_fetch_add_explicit(&shellix_live_guest_procs, 1, memory_order_relaxed);   // [T-ish-freeze-watch]
+    atomic_fetch_add_explicit(&shellix_live_guest_procs, 1, memory_order_relaxed);   // [T-shellix-freeze-watch]
     list_init(&group->threads);
     lock_init(&group->lock);
     cond_init(&group->child_exit);

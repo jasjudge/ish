@@ -18,7 +18,7 @@
 //
 // Build: aarch64-linux-musl-gcc -static -O0 -o regress_fmov_imm
 //            regress_fmov_imm.c regress_fmov_imm.S
-// Run:   ish -r <rootfs> /tmp/regress_fmov_imm
+// Run:   shellix -r <rootfs> /tmp/regress_fmov_imm
 
 #include <stdio.h>
 #include <stdint.h>

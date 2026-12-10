@@ -1,11 +1,11 @@
-// [T-ish-openat-inode-early-ref] A successful open() must yield a working fd
+// [T-shellix-openat-inode-early-ref] A successful open() must yield a working fd
 // even when another process is unlinking and recreating that very path
 // concurrently: fstat() on it must succeed (Linux keeps the inode alive; fakefs
 // must keep its metadata row until the last close). This is the interleaving
 // the 2019 inodes_lock fix (d57b6d26) guards, re-run at high rate.
 //
 // Build for the guest (static): aarch64-linux-musl-gcc -static -O0 -o race regress_open_unlink_race.c
-// Run inside iSH:              ish -f <rootfs> /bin/sh -c 'cat >/tmp/race; chmod +x /tmp/race; /tmp/race' < race
+// Run inside Shellix:              shellix -f <rootfs> /bin/sh -c 'cat >/tmp/race; chmod +x /tmp/race; /tmp/race' < race
 // Exit 0 when every worker saw only clean opens; 1 otherwise.
 #define _GNU_SOURCE
 #include <errno.h>

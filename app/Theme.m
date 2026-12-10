@@ -1,6 +1,6 @@
 //
 //  Theme.m
-//  iSH
+//  Shellix
 //
 //  Created by Saagar Jha on 2/25/22.
 //
@@ -15,7 +15,7 @@ char *get_documents_directory_impl(void) {
 
 #define THEME_VERSION 1
 
-@implementation UIColor (iSH)
+@implementation UIColor (Shellix)
 - (nullable instancetype)shellix_initWithHexString:(NSString *)string {
     if (![string hasPrefix:@"#"]) {
         return nil;

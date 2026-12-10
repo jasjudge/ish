@@ -3,7 +3,7 @@
 
 The columns are different on purpose. Everything else should be the same.
 
-Run this inside iSH: ls.py [number of tests] [seed]
+Run this inside Shellix: ls.py [number of tests] [seed]
 """
 import fcntl
 import os

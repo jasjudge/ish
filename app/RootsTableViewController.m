@@ -1,6 +1,6 @@
 //
 //  RootsTableViewController.m
-//  iSH
+//  Shellix
 //
 //  Created by Theodore Dubois on 6/7/20.
 //

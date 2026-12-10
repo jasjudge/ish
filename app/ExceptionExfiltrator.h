@@ -1,6 +1,6 @@
 //
 //  ExceptionExfiltrator.h
-//  iSH
+//  Shellix
 //
 //  Created by Saagar Jha on 5/5/23.
 //

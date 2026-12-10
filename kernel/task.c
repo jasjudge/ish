@@ -174,7 +174,7 @@ void task_destroy(struct task *task) {
 static void task_run_tlb_cleanup(void *arg) {
     tlb_detach((struct tlb *) arg);   // exited while running guest code
     tlb_free((struct tlb *)arg);
-    // [T-ish-mm-leak-refcount-handoff] If the do_exit_group safety valve
+    // [T-shellix-mm-leak-refcount-handoff] If the do_exit_group safety valve
     // orphaned this thread (stuck in an uninterruptible host syscall) it
     // deferred the mm_release to here — this runs only when the host pthread
     // actually terminates, i.e. AFTER the thread has left the read_wrlock
@@ -184,7 +184,7 @@ static void task_run_tlb_cleanup(void *arg) {
     struct task *self = current;
     if (self != NULL && self->mm_release_deferred && self->mm != NULL) {
         self->mm_release_deferred = false;
-        // [T-ish-exit-mm-general-lock] Same handoff as do_exit: unpublish the
+        // [T-shellix-exit-mm-general-lock] Same handoff as do_exit: unpublish the
         // mm under general_lock so a procfs reader cannot lock it after we
         // destroy it, then release outside the lock.
         lock(&self->general_lock);
@@ -192,10 +192,10 @@ static void task_run_tlb_cleanup(void *arg) {
         self->mm = NULL;
         self->mem = NULL;
         unlock(&self->general_lock);
-        // [T-ish-mm-diag] The other half of the SAFETY-VALVE line: when the
+        // [T-shellix-mm-diag] The other half of the SAFETY-VALVE line: when the
         // leaked thread finally unwinds and releases, and what refcount it
         // finds — a value other than 1 here means a second holder.
-        printk("[iSH][DEFERRED-RELEASE] pid=%d mm_release from cleanup handler, mm=%p refcount_before=%u\n",
+        printk("[Shellix][DEFERRED-RELEASE] pid=%d mm_release from cleanup handler, mm=%p refcount_before=%u\n",
                self->pid, (void *) mm, (unsigned) mm->refcount);
         mm_release_from(mm, "cleanup_handler");
     }
@@ -266,7 +266,7 @@ int task_start(struct task *task) {
     // "< 0" test never fired and a failure fell through to a task whose
     // thread was never started. Under thread-stack exhaustion (EAGAIN) that
     // has to become a guest-visible clone() failure, not a dead task or a
-    // die(). [T-ish-jit-oom-abort]
+    // die(). [T-shellix-jit-oom-abort]
     int err = pthread_create(&task->thread, &task_thread_attr, task_thread, task);
     if (err != 0)
         return err == EAGAIN ? _EAGAIN : _ENOMEM;

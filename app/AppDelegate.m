@@ -1,6 +1,6 @@
 //
 //  AppDelegate.m
-//  iSH
+//  Shellix
 //
 //  Created by Theodore Dubois on 10/17/17.
 //
@@ -129,7 +129,7 @@ static void shellix_install_anon_cap(void) {
     size_t avail = os_proc_available_memory();
     size_t hostPage = (size_t) getpagesize();
     if (avail == 0 || hostPage == 0) {
-        NSLog(@"iSH: os_proc_available_memory unavailable -- keeping default anon cap");
+        NSLog(@"Shellix: os_proc_available_memory unavailable -- keeping default anon cap");
         return;
     }
     static const double kGuestMemoryShare = 0.8;
@@ -138,7 +138,7 @@ static void shellix_install_anon_cap(void) {
     extern _Atomic long anon_page_limit;
     long effective = atomic_load(&anon_page_limit);
     double capMB = (double) effective * (double) hostPage / (1024 * 1024);
-    NSLog(@"iSH: guest anon cap = %.0f MB host (%ld guest pages, host page %zuKB, "
+    NSLog(@"Shellix: guest anon cap = %.0f MB host (%ld guest pages, host page %zuKB, "
           @"share %.0f%%, available %.0f MB)",
           capMB, effective, hostPage / 1024, kGuestMemoryShare * 100.0,
           (double) avail / (1024 * 1024));

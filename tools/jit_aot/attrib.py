@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""Attribute the CPU time of one ish process to guest modules.
+"""Attribute the CPU time of one shellix process to guest modules.
 
-Input: a macOS `sample <pid> <seconds> 1 -file <sample.txt>` of an ish run with
-SHELLIX_JIT_MAP=<map.txt> (the map is written when ish exits). Native code samples are looked up in
+Input: a macOS `sample <pid> <seconds> 1 -file <sample.txt>` of a Shellix build run with
+SHELLIX_JIT_MAP=<map.txt> (the map is written when shellix exits). Native code samples are looked up in
 the map's segments (S lines) and counted for their module (M lines); the rest is split into
-gadgets, ish's translation work, the ish kernel/runtime and host libraries. Threads that wait
+gadgets, shellix's translation work, the shellix kernel/runtime and host libraries. Threads that wait
 (condition variables, sleeps, kevent/poll, blocking reads) are counted apart and left out of the
 percentages. Without a map (a pure-AOT build), AOT code shows as "native (unmapped)".
 
-usage: attrib.py <sample.txt> [map.txt] [--min 0.3] [--top-ish 12]
+usage: attrib.py <sample.txt> [map.txt] [--min 0.3] [--top-shellix 12]
 """
 import argparse
 import bisect
@@ -65,7 +65,7 @@ def main():
     ap.add_argument('sample')
     ap.add_argument('map', nargs='?')
     ap.add_argument('--min', type=float, default=0.3, help='hide categories below this share (%%)')
-    ap.add_argument('--top-ish', type=int, default=0, help='also list the N hottest ish functions')
+    ap.add_argument('--top-shellix', type=int, default=0, help='also list the N hottest shellix functions')
     args = ap.parse_args()
 
     mods, segs = load_map(args.map) if args.map else ({}, [])
@@ -88,7 +88,7 @@ def main():
         if sym.startswith('???') and addr:
             cat['JIT/AOT ' + (module_of(int(addr, 16)) or 'native (unmapped)')] += own
             continue
-        if '(in ish)' not in sym:
+        if '(in shellix)' not in sym:
             cat['host: ' + re.sub(r'.*\(in ([^)]*)\).*', r'\1', sym)] += own
             continue
         name = sym.split(' ')[0]
@@ -96,9 +96,9 @@ def main():
         if name.startswith(('gadget_', 'fiber_ret', 'fiber_exit')):
             cat['gadgets'] += own
         elif TRANSLATE.match(name):
-            cat['ish: translation / image lookup'] += own
+            cat['shellix: translation / image lookup'] += own
         else:
-            cat['ish: kernel, syscalls, runtime'] += own
+            cat['shellix: kernel, syscalls, runtime'] += own
 
     busy = sum(cat.values())
     if not busy:
@@ -108,8 +108,8 @@ def main():
     for k, v in cat.most_common():
         if 100 * v / busy >= args.min:
             print(f'  {100 * v / busy:5.1f}%  {v:7d}  {k}')
-    if args.top_ish:
-        print('  hottest ish functions:', ', '.join(f'{k} {v}' for k, v in shellix_syms.most_common(args.top_ish)))
+    if args.top_shellix:
+        print('  hottest shellix functions:', ', '.join(f'{k} {v}' for k, v in shellix_syms.most_common(args.top_shellix)))
 
 
 if __name__ == '__main__':

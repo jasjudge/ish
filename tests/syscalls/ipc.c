@@ -1,4 +1,4 @@
-// Tests for System V IPC and shared futexes. Compile and run this inside iSH:
+// Tests for System V IPC and shared futexes. Compile and run this inside Shellix:
 // gcc -o ipc ipc.c -lpthread && ./ipc
 #define _GNU_SOURCE
 #include <errno.h>

@@ -22,38 +22,38 @@ void (*proc_shellix_keepalive_describe)(char *buf, size_t size);
 
 static int proc_shellix_show_colors(struct proc_entry *UNUSED(entry), struct proc_data *buf) {
     proc_printf(buf,
-                "\x1B[30m" "iSH" "\x1B[39m "
-                "\x1B[31m" "iSH" "\x1B[39m "
-                "\x1B[32m" "iSH" "\x1B[39m "
-                "\x1B[33m" "iSH" "\x1B[39m "
-                "\x1B[34m" "iSH" "\x1B[39m "
-                "\x1B[35m" "iSH" "\x1B[39m "
-                "\x1B[36m" "iSH" "\x1B[39m "
-                "\x1B[37m" "iSH" "\x1B[39m" "\n\x1B[7m"
-                "\x1B[40m" "iSH" "\x1B[39m "
-                "\x1B[41m" "iSH" "\x1B[39m "
-                "\x1B[42m" "iSH" "\x1B[39m "
-                "\x1B[43m" "iSH" "\x1B[39m "
-                "\x1B[44m" "iSH" "\x1B[39m "
-                "\x1B[45m" "iSH" "\x1B[39m "
-                "\x1B[46m" "iSH" "\x1B[39m "
-                "\x1B[47m" "iSH" "\x1B[39m" "\x1B[0m\x1B[1m\n"
-                "\x1B[90m" "iSH" "\x1B[39m "
-                "\x1B[91m" "iSH" "\x1B[39m "
-                "\x1B[92m" "iSH" "\x1B[39m "
-                "\x1B[93m" "iSH" "\x1B[39m "
-                "\x1B[94m" "iSH" "\x1B[39m "
-                "\x1B[95m" "iSH" "\x1B[39m "
-                "\x1B[96m" "iSH" "\x1B[39m "
-                "\x1B[97m" "iSH" "\x1B[39m" "\n\x1B[7m"
-                "\x1B[100m" "iSH" "\x1B[39m "
-                "\x1B[101m" "iSH" "\x1B[39m "
-                "\x1B[102m" "iSH" "\x1B[39m "
-                "\x1B[103m" "iSH" "\x1B[39m "
-                "\x1B[104m" "iSH" "\x1B[39m "
-                "\x1B[105m" "iSH" "\x1B[39m "
-                "\x1B[106m" "iSH" "\x1B[39m "
-                "\x1B[107m" "iSH" "\x1B[39m" "\x1B[0m\n"
+                "\x1B[30m" "gYw" "\x1B[39m "
+                "\x1B[31m" "gYw" "\x1B[39m "
+                "\x1B[32m" "gYw" "\x1B[39m "
+                "\x1B[33m" "gYw" "\x1B[39m "
+                "\x1B[34m" "gYw" "\x1B[39m "
+                "\x1B[35m" "gYw" "\x1B[39m "
+                "\x1B[36m" "gYw" "\x1B[39m "
+                "\x1B[37m" "gYw" "\x1B[39m" "\n\x1B[7m"
+                "\x1B[40m" "gYw" "\x1B[39m "
+                "\x1B[41m" "gYw" "\x1B[39m "
+                "\x1B[42m" "gYw" "\x1B[39m "
+                "\x1B[43m" "gYw" "\x1B[39m "
+                "\x1B[44m" "gYw" "\x1B[39m "
+                "\x1B[45m" "gYw" "\x1B[39m "
+                "\x1B[46m" "gYw" "\x1B[39m "
+                "\x1B[47m" "gYw" "\x1B[39m" "\x1B[0m\x1B[1m\n"
+                "\x1B[90m" "gYw" "\x1B[39m "
+                "\x1B[91m" "gYw" "\x1B[39m "
+                "\x1B[92m" "gYw" "\x1B[39m "
+                "\x1B[93m" "gYw" "\x1B[39m "
+                "\x1B[94m" "gYw" "\x1B[39m "
+                "\x1B[95m" "gYw" "\x1B[39m "
+                "\x1B[96m" "gYw" "\x1B[39m "
+                "\x1B[97m" "gYw" "\x1B[39m" "\n\x1B[7m"
+                "\x1B[100m" "gYw" "\x1B[39m "
+                "\x1B[101m" "gYw" "\x1B[39m "
+                "\x1B[102m" "gYw" "\x1B[39m "
+                "\x1B[103m" "gYw" "\x1B[39m "
+                "\x1B[104m" "gYw" "\x1B[39m "
+                "\x1B[105m" "gYw" "\x1B[39m "
+                "\x1B[106m" "gYw" "\x1B[39m "
+                "\x1B[107m" "gYw" "\x1B[39m" "\x1B[0m\n"
                 );
     return 0;
 }
@@ -183,7 +183,7 @@ static ssize_t proc_shellix_write_jit(struct proc_entry *UNUSED(entry), struct p
 }
 #endif
 
-// [T-ish-poll-spin-guard] Poll wakeup counters and guard switches (fs/poll.c).
+// [T-shellix-poll-spin-guard] Poll wakeup counters and guard switches (fs/poll.c).
 static int proc_shellix_show_poll_spin(struct proc_entry *UNUSED(entry), struct proc_data *buf) {
     char text[512];
     poll_spin_describe(text, sizeof(text));

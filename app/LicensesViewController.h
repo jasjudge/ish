@@ -1,6 +1,6 @@
 //
 //  LicensesViewController.h
-//  iSH
+//  Shellix
 //
 
 #import <UIKit/UIKit.h>

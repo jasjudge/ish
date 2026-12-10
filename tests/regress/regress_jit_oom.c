@@ -1,4 +1,4 @@
-// [T-ish-jit-oom-abort] Pins the JIT gadget-buffer out-of-memory path.
+// [T-shellix-jit-oom-abort] Pins the JIT gadget-buffer out-of-memory path.
 //
 // Before this fix, gen() called abort() when realloc() could not grow the
 // gadget buffer. One guest process (a python3 thread pool spawning ~30 workers

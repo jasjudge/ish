@@ -106,7 +106,7 @@ void poll_destroy(struct poll *poll);
 // for fd_close
 void poll_cleanup_fd(struct fd *fd);
 
-// [T-ish-poll-spin-guard] /proc/ish/poll_spin: counters of host wakeups that
+// [T-shellix-poll-spin-guard] /proc/ish/poll_spin: counters of host wakeups that
 // found nothing ready, plus switches for the four guards (regfile, hupedge, deadline,
 // backoff) so their effect can be measured A/B on a device without a rebuild.
 // describe writes a text report; control takes "<name> <0|1>" or

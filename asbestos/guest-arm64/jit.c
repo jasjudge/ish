@@ -2332,7 +2332,7 @@ void shellix_aot_register(const struct aot_module *m) {
 
 // Everything the emitted code bakes in besides the gadgets it names: the
 // conventions, the struct layouts it loads from and the TLB / block cache
-// hashing. An image made by an ish that differs in any of these would run
+// hashing. An image made by a Shellix build that differs in any of these would run
 // with stale offsets, so it is rejected (never 0: images from before this
 // check carry 0 there).
 static uint32_t jit_abi(void) {
@@ -2365,8 +2365,8 @@ static void aot_init(void) {
         const struct aot_module *m = aot_registered[i];
         if (m->abi != abi || m->prologue_words != prologue_words || (uintptr_t) m->entry_off != entry_off() ||
             m->n_pinned != n_pinned) {
-            fprintf(stderr, "⚠️  AOT image of %s was made by an ish with other conventions or layouts "
-                    "(abi %08x, this ish %08x), not used\n", m->path, m->abi, abi);
+            fprintf(stderr, "⚠️  AOT image of %s was made by a Shellix build with other conventions or layouts "
+                    "(abi %08x, this build %08x), not used\n", m->path, m->abi, abi);
             if (aot_nrejected < 64)
                 aot_rejected[aot_nrejected++] = m;
             continue;
@@ -2756,7 +2756,7 @@ static bool in_aot_text(uintptr_t pc, const struct aot_module **img) {
 }
 
 // What aot_find_family() found for a key, kept for the next block with the same
-// key (in any process of this ish): another version's module only costs its
+// key (in any process of this shellix): another version's module only costs its
 // search once. Keyed by the key's two independent hashes; a translation that
 // no image has is remembered too (that is the costly search).
 struct aot_memo {
@@ -3439,7 +3439,7 @@ size_t jit_describe(char *buf, size_t size) {
         OUT("  ok        %s (%u translations, family %s)\n", aot_images[i]->path, aot_images[i]->ntrans,
             aot_images[i]->family ? aot_images[i]->family : "-");
     for (unsigned i = 0; i < aot_nrejected; i++)
-        OUT("  rejected  %s (made by an ish with other conventions or layouts)\n", aot_rejected[i]->path);
+        OUT("  rejected  %s (made by a Shellix build with other conventions or layouts)\n", aot_rejected[i]->path);
     // Modules that have an image: hits tell whether the module file is the
     // one the image was recorded from (no hits at all: a different version).
     pthread_mutex_lock(&reg_lock);

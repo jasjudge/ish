@@ -10,7 +10,7 @@
 
 // === Path Normalize Cache ===
 //
-// [T-ish-pathcache-global] One process-wide cache of path_normalize results.
+// [T-shellix-pathcache-global] One process-wide cache of path_normalize results.
 //
 // It used to be `__thread`: 64 entries x ~8 KB, memset on first use in every
 // host thread. Every guest process is its own host thread (task_thread), so
@@ -55,7 +55,7 @@ static struct path_cache_entry path_cache[PATH_CACHE_SIZE];
 static lock_t path_cache_lock = LOCK_INITIALIZER;
 static _Atomic uint64_t path_cache_gen = 1;
 
-// [T-ish-cpu-top] Counters for the host's [CPUTop] line. Misses are split by
+// [T-shellix-cpu-top] Counters for the host's [CPUTop] line. Misses are split by
 // reason so a log line can say WHY the cache is not helping: `slot` = the
 // path was never cached or its slot holds another path (capacity/collision),
 // `gen` = a namespace mutation invalidated it, `ttl` = older than 100 ms,
@@ -152,7 +152,7 @@ static int __path_normalize(const char *at_path, const char *path, char *out, in
         return _ENOENT;
 
     if (at_path != NULL && strcmp(at_path, "/") != 0) {
-        // [T-ish-pathnorm-overflow] The base path must leave room for at least
+        // [T-shellix-pathnorm-overflow] The base path must leave room for at least
         // "/x" plus the terminator, or the component loop below writes past
         // `out`. `n` is signed and every later check is `n == 0`, so a base
         // that overruns the buffer used to drive `n` NEGATIVE, skipping the
@@ -195,7 +195,7 @@ static int __path_normalize(const char *at_path, const char *path, char *out, in
             }
         }
 
-        // [T-ish-pathnorm-overflow] Bail BEFORE writing the separator when
+        // [T-shellix-pathnorm-overflow] Bail BEFORE writing the separator when
         // there is no room for it plus at least one name byte and the NUL.
         // Previously the slash was written unconditionally and only an exact
         // `n == 0` was caught afterwards, so an already-exhausted buffer both

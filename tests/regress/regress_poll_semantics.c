@@ -1,4 +1,4 @@
-// [T-ish-poll-spin-guard review] poll / select / epoll semantics that the poll
+// [T-shellix-poll-spin-guard review] poll / select / epoll semantics that the poll
 // spin guards (fs/poll.c: regfile, hupedge, deadline, backoff) must not break.
 //
 // regress_poll_spurious.c pins the spin itself; this file pins everything
@@ -13,7 +13,7 @@
 // between the guards on and off (echo <guard> 0 > /proc/ish/poll_spin).
 //
 // Build: aarch64-linux-musl-gcc -static -O0 -o pollsem regress_poll_semantics.c -lpthread
-// Run:   ish -f <rootfs> /bin/sh -c 'cat >/tmp/pollsem; chmod +x /tmp/pollsem; /tmp/pollsem' < pollsem
+// Run:   shellix -f <rootfs> /bin/sh -c 'cat >/tmp/pollsem; chmod +x /tmp/pollsem; /tmp/pollsem' < pollsem
 #define _GNU_SOURCE
 #include <errno.h>
 #include <fcntl.h>

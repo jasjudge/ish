@@ -28,7 +28,7 @@
 // total execution time). The signal handler writes crash info directly
 // to cpu_state via the _cpu pointer (x1) from ucontext.
 __thread volatile sig_atomic_t in_jit;
-// [T-ish-jit-recovery-frame-check] The frame fiber_enter() runs on while
+// [T-shellix-jit-recovery-frame-check] The frame fiber_enter() runs on while
 // in_jit is set. Gadgets keep it in x1 (_cpu), but the C helpers they call
 // (tlb_handle_miss, mem_ptr, malloc below them) reuse x1 for arguments: a
 // host fault there must not be "recovered" by writing through x1. The app's
@@ -242,8 +242,8 @@ void dump_block_prof(void) {
     fprintf(stderr, "[block_prof] wrote %llu blocks to %s\n", (unsigned long long)n, path);
 }
 
-// Marker set to 1 on iSH execution threads so the signal handler can distinguish
-// iSH threads from app threads (Swift async, networking, UI).
+// Marker set to 1 on Shellix execution threads so the signal handler can distinguish
+// Shellix threads from app threads (Swift async, networking, UI).
 __thread int shellix_thread_marker;
 
 // Architecture-specific instruction pointer access
@@ -420,7 +420,7 @@ static inline void page_set_had_code(struct asbestos *asbestos, page_t page) {
 }
 
 void asbestos_invalidate_range(struct asbestos *absestos, page_t start, page_t end) {
-    // [T-ish-mm-double-destroy-crash] Under CLONE_VM exit_group races the
+    // [T-shellix-mm-double-destroy-crash] Under CLONE_VM exit_group races the
     // second cleanup path may run pt_unmap_always after asbestos has already
     // been freed and nulled (see mem_destroy). Treat as no-op — the freed
     // asbestos had already been invalidated by the winning cleanup.
@@ -480,7 +480,7 @@ void asbestos_invalidate_range(struct asbestos *absestos, page_t start, page_t e
 }
 
 void asbestos_invalidate_page(struct asbestos *asbestos, page_t page) {
-    // [T-ish-mm-double-destroy-crash] See asbestos_invalidate_range —
+    // [T-shellix-mm-double-destroy-crash] See asbestos_invalidate_range —
     // a racing exit_group cleanup can reach this after asbestos was freed.
     if (asbestos == NULL) return;
     if (!page_had_code(asbestos, page))
@@ -500,7 +500,7 @@ slow_path:
     asbestos_invalidate_range(asbestos, page, page + 1);
 }
 void asbestos_invalidate_all(struct asbestos *asbestos) {
-    // [T-ish-mm-double-destroy-crash] Safe no-op after cleanup race.
+    // [T-shellix-mm-double-destroy-crash] Safe no-op after cleanup race.
     if (asbestos == NULL) return;
     lock(&asbestos->lock);
     bool did_invalidate = false;
@@ -609,7 +609,7 @@ static struct fiber_block *fiber_block_compile(addr_t ip, struct tlb *tlb) {
     }
     // The gadget buffer could not grow: the emitted stream is truncated and must
     // never run. Discard it and report failure -- the caller raises INT_GPF,
-    // which kills this guest process only. [T-ish-jit-oom-abort]
+    // which kills this guest process only. [T-shellix-jit-oom-abort]
     //
     // Checked BEFORE gen_end(): that function writes through jump_ip[] and
     // block_patch_ip, which are offsets recorded on the assumption the buffer
@@ -630,7 +630,7 @@ static struct fiber_block *fiber_block_compile(addr_t ip, struct tlb *tlb) {
     return state.block;
 }
 
-// [T-ish-precise-fault-pc] cpu->pc only follows block boundaries: a gadget
+// [T-shellix-precise-fault-pc] cpu->pc only follows block boundaries: a gadget
 // that faults leaves it at the start of the current block. A signal handler
 // then saw the wrong pc (Go could not turn a nil dereference into a panic),
 // and resuming -- after the handler, or after the kernel demand-maps a
@@ -855,7 +855,7 @@ static int cpu_step_to_interrupt(struct cpu_state *cpu, struct tlb *tlb) {
         }
         // Guard: null guest PC means corrupted state (e.g., RET with LR=0
         // after a BL return-address got clobbered, or BR to NULL). Native
-        // Linux would deliver SIGSEGV and terminate. In iSH the fault
+        // Linux would deliver SIGSEGV and terminate. In Shellix the fault
         // address resolves to the guard-page zeros we map at 0x0-0x1MB,
         // so no SIGSEGV fires from the JIT; instead handle_interrupt
         // re-enters the loop forever. Force-exit with 139 (128+SIGSEGV) so

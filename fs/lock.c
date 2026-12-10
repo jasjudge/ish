@@ -193,7 +193,7 @@ static int flock_from_file_lock(struct file_lock *lock, struct flock_ *flock) {
     return 0;
 }
 
-// Descriptors ish makes without a filesystem inode -- the terminal of a
+// Descriptors shellix makes without a filesystem inode -- the terminal of a
 // session, pipes, sockets -- have fd->inode == NULL. Nothing else can hold a
 // record lock on them through an inode, so a lock is always granted and
 // F_GETLK always finds none. (Dereferencing the NULL inode crashed the whole

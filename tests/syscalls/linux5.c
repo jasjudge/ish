@@ -1,4 +1,4 @@
-// Tests for system calls from Linux 4.20 and 5.x. Compile and run this inside iSH:
+// Tests for system calls from Linux 4.20 and 5.x. Compile and run this inside Shellix:
 // gcc -o linux5 linux5.c && ./linux5
 #define _GNU_SOURCE
 #include <errno.h>

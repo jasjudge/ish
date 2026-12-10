@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Makes the precompiled code that's built into the app.
 
-usage: precompile.py <ish> <filesystem> <work directory> <megabytes> [profile] [record] [generate]
+usage: precompile.py <shellix> <filesystem> <work directory> <megabytes> [profile] [record] [generate]
 
-ish has to be built with -Djit=true, and the filesystem has to have the packages listed in
+shellix has to be built with -Djit=true, and the filesystem has to have the packages listed in
 train.sh. The steps are:
 
 profile: runs each part of train.sh, to count how many times each block of code runs
@@ -32,13 +32,13 @@ MAX_IMAGES = 64
 
 def run(args, env, log):
     with open(log, 'w') as f:
-        subprocess.run([ish, '-f', fs, '/bin/sh', '/root/train/train.sh', *args], stdin=subprocess.DEVNULL, stdout=f, stderr=f, env={**os.environ, **env})
+        subprocess.run([shellix, '-f', fs, '/bin/sh', '/root/train/train.sh', *args], stdin=subprocess.DEVNULL, stdout=f, stderr=f, env={**os.environ, **env})
     errors = [l for l in open(log, errors='replace') if re.search(r'not found|Traceback|Segmentation fault|illegal instruction|Error:', l)]
     print(' '.join(args) or 'everything', f'finished, {len(errors)} errors', *errors[:3], flush=True)
 
 def install():
     for f in ['train.sh', 'train.py', 'train.js', 'nano.py']:
-        subprocess.run([ish, '-f', fs, '/bin/sh', '-c', f'mkdir -p /root/train; cat > /root/train/{f}'], stdin=open(f'{HERE}/{f}'), check=True)
+        subprocess.run([shellix, '-f', fs, '/bin/sh', '-c', f'mkdir -p /root/train; cat > /root/train/{f}'], stdin=open(f'{HERE}/{f}'), check=True)
 
 def profile():
     with concurrent.futures.ThreadPoolExecutor(5) as pool:
@@ -103,7 +103,7 @@ def generate():
             f.write(header)
             for t in translations:
                 f.write(json.dumps(t) + '\n')
-        r = subprocess.run([sys.executable, f'{HERE}/../jit_aot/gen.py', path, ish, f'{fs}/data', f'{sources}/{name}.S', '--name', name], capture_output=True, text=True)
+        r = subprocess.run([sys.executable, f'{HERE}/../jit_aot/gen.py', path, shellix, f'{fs}/data', f'{sources}/{name}.S', '--name', name], capture_output=True, text=True)
         if r.returncode != 0:
             print(module, 'failed:', (r.stdout + r.stderr)[-300:])
             if os.path.exists(f'{sources}/{name}.S'):
@@ -118,7 +118,7 @@ def generate():
             tar.add(f'{sources}/{name}', name, filter=reproducible)
     print(len(os.listdir(sources)), 'programs and libraries,', os.path.getsize(OUTPUT) // 1000000, 'MB')
 
-ish, fs, work, megabytes = os.path.abspath(sys.argv[1]), os.path.abspath(sys.argv[2]), os.path.abspath(sys.argv[3]), float(sys.argv[4])
+shellix, fs, work, megabytes = os.path.abspath(sys.argv[1]), os.path.abspath(sys.argv[2]), os.path.abspath(sys.argv[3]), float(sys.argv[4])
 os.makedirs(work, exist_ok=True)
 for step in sys.argv[5:] or ['profile', 'record', 'generate']:
     if step != 'generate':

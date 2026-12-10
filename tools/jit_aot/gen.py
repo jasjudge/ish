@@ -3,7 +3,7 @@
 
 The recording holds the position-independent (SHELLIX_JIT_PIC=1) translations of
 one module, with every host address the code depends on named. This script
-lays them out as assembly that links into ish:
+lays them out as assembly that links into shellix:
 
 - code in __TEXT,__shellix_aot: each host symbol (movz + 3 movk in the recording)
   becomes adrp/add + 2 nops, each branch to one of the JIT's shared stubs (the
@@ -16,11 +16,11 @@ lays them out as assembly that links into ish:
   self-loop register maps;
 - a constructor that hands the image to shellix_aot_register() at load time.
 
-An image is not part of ish: a target links it in as an extra object (the
+An image is not part of shellix: a target links it in as an extra object (the
 macOS CLI with meson -Dcli_aot=aot_<name>.S, the iOS app from its own
-target), and ish must be built with -Djit=true.
+target), and shellix must be built with -Djit=true.
 
-usage: gen.py <recording> <ish binary> <rootfs> aot_<name>.S [--name <name>]
+usage: gen.py <recording> <shellix binary> <rootfs> aot_<name>.S [--name <name>]
 """
 import argparse
 import hashlib
@@ -41,7 +41,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from compact import compact_lines   # noqa: E402
 
 # Recorders from before the compact table layout: their images need compact.py and the
-# abi of the ish that loads them, not the one in the recording.
+# abi of the Shellix build that loads them, not the one in the recording.
 PRE_COMPACT_ABIS = {0xdaf8fcc7}
 
 NO_LINKS = False     # --no-links: every block end takes the generic path (successor native or not)
@@ -60,7 +60,7 @@ def load_recording(path):
                 continue
             trans.append(obj)
     if header is None:
-        sys.exit(f"❌ {path}: no header line (record with the current ish)")
+        sys.exit(f"❌ {path}: no header line (record with the current Shellix build)")
     return header, trans
 
 
@@ -237,7 +237,7 @@ ANCHOR_EVERY = 32
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('recording')
-    ap.add_argument('ish')
+    ap.add_argument('shellix')
     ap.add_argument('rootfs')
     ap.add_argument('out')
     ap.add_argument('--name', default='musl')
@@ -246,7 +246,7 @@ def main():
     ap.add_argument('--family', help='fnmatch() pattern of the file names this image also serves (other '
                     'versions of the module, matched block by block); default from the file name, '
                     '"" for none')
-    ap.add_argument('--abi', help='abi of the ish that recorded, for a recording made before the header had it '
+    ap.add_argument('--abi', help='abi of the Shellix build that recorded, for a recording made before the header had it '
                     '(the "abi" of /proc/ish/jit in that same build)')
     ap.add_argument('--no-links', action='store_true', help='no static links between translations: a block '
                     'end enters its successor through the generic path, so it chains to any successor')
@@ -257,10 +257,10 @@ def main():
     header, trans = load_recording(args.recording)
     abi = header.get('abi') or (int(args.abi, 16) if args.abi else None)
     if not abi:
-        sys.exit(f"❌ {args.recording}: no abi in the header; re-record, or pass --abi of the ish that made it")
+        sys.exit(f"❌ {args.recording}: no abi in the header; re-record, or pass --abi of the Shellix build that made it")
     if abi in PRE_COMPACT_ABIS:
-        sys.exit(f"❌ {args.recording}: recorded by an ish with the 64-bit table layout (abi {abi:08x}); record "
-                 "with a current ish (an image in the compact layout needs its abi)")
+        sys.exit(f"❌ {args.recording}: recorded by a Shellix build with the 64-bit table layout (abi {abi:08x}); record "
+                 "with a current Shellix build (an image in the compact layout needs its abi)")
     if header.get('region_full'):
         sys.exit(f"❌ {args.recording}: the JIT code region filled up while recording, so the translations of "
                  "what ran after that are missing; record a smaller workload")
@@ -271,7 +271,7 @@ def main():
     mod_file = os.path.join(args.rootfs, mod.lstrip('/'))
     if not os.path.isfile(mod_file):
         sys.exit(f"❌ {mod_file}: module not found in the rootfs")
-    syms = host_symbols(args.ish)
+    syms = host_symbols(args.shellix)
     print(f"📼 {len(trans)} translations of {mod}, prologue {header['prologue_words']} words")
 
     kept = range(len(trans))

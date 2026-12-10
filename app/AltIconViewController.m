@@ -1,6 +1,6 @@
 //
 //  IconViewController.m
-//  iSH
+//  Shellix
 //
 //  Created by Theodore Dubois on 12/13/19.
 //

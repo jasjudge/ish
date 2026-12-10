@@ -301,7 +301,7 @@ static fd_t netlink_stub_socket(dword_t type, dword_t protocol) {
     setsockopt(sv[0], SOL_SOCKET, SO_RCVBUF, &space, sizeof(space));
     setsockopt(sv[1], SOL_SOCKET, SO_SNDBUF, &space, sizeof(space));
     TRACE("NETLINK_STUB socket(AF_NETLINK, %d, %d) -> stub fd\n", type, protocol);
-    // [T-ish-host-fd-double-close] A failed f_install() has closed fd, and
+    // [T-shellix-host-fd-double-close] A failed f_install() has closed fd, and
     // sock_close() with it both sv[0] (real_fd) and sv[1] (netlink_peer_fd).
     return f_install(fd, type & ~SOCKET_TYPE_MASK);
 }
@@ -313,7 +313,7 @@ static bool fd_is_netlink_stub(struct fd *fd) {
 
 static lock_t peer_lock = LOCK_INITIALIZER;
 
-// [T-ish-host-fd-double-close] Owns sock_fd from here on: on any failure it is
+// [T-shellix-host-fd-double-close] Owns sock_fd from here on: on any failure it is
 // already closed (f_install() closes the fd it could not install, and with it
 // real_fd). Callers used to close() it again, which closes whatever the app
 // opened under that number in between.
@@ -768,7 +768,7 @@ int_t sys_accept(fd_t sock_fd, addr_t sockaddr_addr, addr_t sockaddr_len_addr) {
         return errno_map();
 
     if (sockaddr_addr != 0) {
-        // [T-ish-host-fd-double-close] Neither failure may leak the accepted
+        // [T-shellix-host-fd-double-close] Neither failure may leak the accepted
         // host socket, and the first used to hand the HOST fd number to the
         // guest as if it were the result.
         int err = sockaddr_write(sockaddr_addr, sockaddr, sizeof(sockaddr), &sockaddr_len);
@@ -782,7 +782,7 @@ int_t sys_accept(fd_t sock_fd, addr_t sockaddr_addr, addr_t sockaddr_len_addr) {
 
     fd_t client_f = sock_fd_create(client,
             sock->socket.domain, sock->socket.type, sock->socket.protocol);
-    // [T-ish-host-fd-double-close] client is closed already; going on used to
+    // [T-shellix-host-fd-double-close] client is closed already; going on used to
     // f_get() the negative number below and write through the NULL fd.
     if (client_f < 0)
         return client_f;
@@ -927,10 +927,10 @@ int_t sys_socketpair(dword_t domain, dword_t type, dword_t protocol, addr_t sock
     if (err < 0)
         return errno_map();
 
-    // [T-ish-host-fd-double-close] Each host end is closed exactly once: by
+    // [T-shellix-host-fd-double-close] Each host end is closed exactly once: by
     // sock_fd_create() when it fails, by sys_close() once it is installed,
     // and here only while it has no guest fd yet.
-    // [T-ish-socketpair-emfile-deadlock] peer_lock is taken only to link the
+    // [T-shellix-socketpair-emfile-deadlock] peer_lock is taken only to link the
     // two ends. It used to be held across sock_fd_create(), whose failure
     // path (f_install() -> fd_close() -> sock_close()) takes peer_lock again:
     // a socketpair() at RLIMIT_NOFILE hung its thread forever on a
@@ -1137,7 +1137,7 @@ int_t sys_recvfrom(fd_t sock_fd, addr_t buffer_addr, dword_t len, dword_t flags,
     // on the kernel returning EAGAIN immediately on empty buffer to
     // terminate its "drain all pending responses" loop. If we wait when
     // the fd itself is nonblock, musl loops forever and DNS resolution
-    // appears to hang. We check both the iSH-level fd flags and the host
+    // appears to hang. We check both the Shellix-level fd flags and the host
     // fd's real flags, in case they diverge (e.g. set via fcntl only).
     int host_flags = fcntl(sock->real_fd, F_GETFL, 0);
     bool host_nonblock = (host_flags >= 0) && (host_flags & O_NONBLOCK);
@@ -1260,7 +1260,7 @@ int_t sys_setsockopt(fd_t sock_fd, dword_t level, dword_t option, addr_t value_a
     if (level == IPPROTO_IP && option == IP_MTU_DISCOVER_)
         return 0;
     // [STAGE-0 PROBE] SO_BINDTODEVICE: bind this socket to a named interface.
-    // iSH has no interface model at all (/proc/net/dev is hardcoded dummy
+    // Shellix has no interface model at all (/proc/net/dev is hardcoded dummy
     // data), and Darwin's nearest equivalent is IP_BOUND_IF, which takes an
     // ifindex rather than a name. Go's netns code sets this on every outbound
     // dial, so rejecting it makes ALL dials fail with EINVAL. Accept and
@@ -1846,7 +1846,7 @@ static void sock_translate_err(struct fd *fd, int *err) {
 // surface EINTR back to the guest instead of blindly retrying.
 //
 // The original realfs_read/realfs_write does `while (errno == EINTR) retry`,
-// which swallows the SIGUSR1 wake iSH uses to deliver guest signals into
+// which swallows the SIGUSR1 wake Shellix uses to deliver guest signals into
 // blocked host syscalls. Combined with iOS occasionally deferring signal
 // delivery (thread suspension on backgrounding), this causes indefinite
 // hangs on any blocking socket read/write (git HTTPS, nc, telnet, etc.).

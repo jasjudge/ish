@@ -15,7 +15,7 @@
 #if ANON_MMAP_LIMIT_PAGES > 0
 _Atomic long anon_page_count;
 
-// [T-ish-anon-cap-dynamic] Effective limit, host-tunable at boot. Defaults to
+// [T-shellix-anon-cap-dynamic] Effective limit, host-tunable at boot. Defaults to
 // the compile-time ceiling so builds that never call the setter keep the old
 // fixed-cap behaviour.
 _Atomic long anon_page_limit = ANON_MMAP_LIMIT_PAGES;
@@ -30,7 +30,7 @@ void shellix_set_anon_page_limit(long pages) {
     atomic_store(&anon_page_limit, pages);
 }
 
-// [T-ish-footprint-brake] Live memory status. stamp==0 means the host never
+// [T-shellix-footprint-brake] Live memory status. stamp==0 means the host never
 // fed us — legacy ledger mode. See the design note in mm.h.
 static _Atomic int shellix_mem_state_v = SHELLIX_MEM_OK;
 static _Atomic uint64_t shellix_mem_limit_v;
@@ -108,7 +108,7 @@ bool shellix_mem_commit_ok(uint64_t bytes) {
 // limit entirely, which is how the 2026-08-25 jsonnet compile grew a 2GB+
 // footprint with the cap nominally in place.
 //
-// [T-ish-footprint-brake] Two admission regimes share this single choke
+// [T-shellix-footprint-brake] Two admission regimes share this single choke
 // point. In footprint mode the decision comes from shellix_mem_commit_ok()
 // (live jetsam headroom) and the counter is accounting only — a plain add,
 // no limit comparison, because the whole point of the redesign is that
@@ -140,7 +140,7 @@ void anon_pages_unreserve(long pages) {
     atomic_fetch_sub(&anon_page_count, pages);
 }
 
-// [T-ish-anon-count-negative] Handoff between "reserved by a caller enforcing
+// [T-shellix-anon-count-negative] Handoff between "reserved by a caller enforcing
 // the cap" and "charged because pages were actually mapped".
 //
 // pt_map_nothing charges every page it maps. Callers that reserve FIRST (to
@@ -187,14 +187,14 @@ static void anon_count_check(long count) {
     atomic_compare_exchange_strong(&anon_page_count, &expected_count, 0);
 }
 
-// [T-ish-anon-cap-above-jetsam] Announce the moment the cap actually bites.
+// [T-shellix-anon-cap-above-jetsam] Announce the moment the cap actually bites.
 //
 // Without this the guest just sees ENOMEM and the app log says nothing, so a
 // runaway allocation is indistinguishable from a bug in the user's script —
 // which is exactly how the 2026-08-24 report was first misread. Rate-limited
 // because a process hitting the ceiling typically retries in a tight loop.
 static void anon_limit_report(const char *where, long requested_pages) {
-    // [T-ish-footprint-brake] In footprint mode the refusal has nothing to do
+    // [T-shellix-footprint-brake] In footprint mode the refusal has nothing to do
     // with the ledger, so the "cap/ceiling" line below would be misinformation
     // — report the actual reason (brake / stale feed / oversized ask), rate
     // limited by time since the counter no longer tracks the trigger.
@@ -226,7 +226,7 @@ static void anon_limit_report(const char *where, long requested_pages) {
         return;
     atomic_store(&last_report_pages, count);
     long limit = atomic_load(&anon_page_limit);
-    // [T-ish-anon-cap-page-units] Report HOST megabytes: each counted guest
+    // [T-shellix-anon-cap-page-units] Report HOST megabytes: each counted guest
     // page occupies a full host page, so `pages / 256` (pages x 4KB) understates
     // the real footprint by 4x on a 16KB-page device and made the previous log
     // line agree with a cap that was itself wrong.
@@ -242,7 +242,7 @@ static void anon_limit_report(const char *where, long requested_pages) {
 }
 #endif
 
-// [T-ish-mm-diag] Source of `struct mm` identities. Starts at 1 so that 0 is
+// [T-shellix-mm-diag] Source of `struct mm` identities. Starts at 1 so that 0 is
 // never a live seq — a log line with seq=0 means the object was already
 // released (mm_release_from zeroes it) or never initialised.
 static _Atomic uint64_t g_mm_seq = 1;
@@ -267,7 +267,7 @@ struct mm *mm_copy(struct mm *mm) {
     // Fix wrlock_init failing because it thinks it's reinitializing the same lock
     memset(&new_mm->mem.lock, 0, sizeof(new_mm->mem.lock));
     new_mm->refcount = 1;
-    // [T-ish-mm-diag] A COW clone is its own object: it must NOT inherit the
+    // [T-shellix-mm-diag] A COW clone is its own object: it must NOT inherit the
     // parent's seq, or a fork would make two live mms share one identity and
     // the "same seq twice" rule would fire on every fork+exit pair.
     new_mm->seq = atomic_fetch_add(&g_mm_seq, 1);
@@ -283,11 +283,11 @@ void mm_retain(struct mm *mm) {
     mm->refcount++;
 }
 
-// [T-ish-mm-diag] Same as mm_release, but names the release path so the
+// [T-shellix-mm-diag] Same as mm_release, but names the release path so the
 // log can tell do_exit / exec / cleanup_handler apart when two of them race
 // on one mm (the mem_destroy brk #1 investigation, analysis §10).
 void mm_release_from(struct mm *mm, const char *caller) {
-    // [T-ish-mm-diag] Unconditional entry line, BEFORE the decrement, so a
+    // [T-shellix-mm-diag] Unconditional entry line, BEFORE the decrement, so a
     // second release on an already-freed object is visible without waiting
     // for a crash: it shows up as the same seq twice, the second with
     // refcount_before=0 (or a wrapped UINT_MAX after the unsigned decrement).
@@ -298,13 +298,13 @@ void mm_release_from(struct mm *mm, const char *caller) {
     // showed up as a mutex waiter); the rare SAFETY-VALVE/DEFERRED-RELEASE
     // lines stay unconditional.
     if (shellix_verbose_trace_enabled)
-    printk("[iSH][MM-RELEASE-ENTER] pid=%d mm=%p seq=%llu refcount_before=%u, caller=%s\n",
+    printk("[Shellix][MM-RELEASE-ENTER] pid=%d mm=%p seq=%llu refcount_before=%u, caller=%s\n",
            current ? current->pid : -1, (void *) mm,
            (unsigned long long) seq, before, caller);
     unsigned left = --mm->refcount;
     if (left == 0) {
         if (shellix_verbose_trace_enabled)
-        printk("[iSH][MM-RELEASE] pid=%d mm=%p seq=%llu refcount→0, caller=%s\n",
+        printk("[Shellix][MM-RELEASE] pid=%d mm=%p seq=%llu refcount→0, caller=%s\n",
                current ? current->pid : -1, (void *) mm,
                (unsigned long long) seq, caller);
         if (mm->exefile != NULL)
@@ -827,7 +827,7 @@ int_t sys_msync(addr_t UNUSED(addr), dword_t UNUSED(len), int_t UNUSED(flags)) {
 // thread can publish a half-decoded UnlinkedCodeBlock that the main thread
 // then reads as zeros — the Bun numCalleeLocals=0 crash.
 //
-// In iSH every guest thread is a native host thread over shared native
+// In Shellix every guest thread is a native host thread over shared native
 // memory, so a real host barrier here plus the ordering already present on
 // the OTHER threads' next memory op gives the required guarantee. The
 // EXPEDITED variants are synchronous: the caller must observe all other

@@ -1,6 +1,6 @@
 //
 //  ThemeViewController.m
-//  iSH
+//  Shellix
 //
 //  Created by Charlie Melbye on 11/12/18.
 //

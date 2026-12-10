@@ -173,7 +173,7 @@ static struct fd *openat_path(struct fd *at, const char *path_raw, int flags, in
 
     struct statbuf stat;
     if (fd->inode != NULL) {
-        // [T-ish-openat-inode-early-ref] The filesystem already took the
+        // [T-shellix-openat-inode-early-ref] The filesystem already took the
         // inode reference inside open() (fakefs does), so no concurrent
         // path removal can orphan the row under us and fstat needs no lock.
         // This is the hot path of a fork+exec storm: holding inodes_lock
@@ -201,7 +201,7 @@ static struct fd *openat_path(struct fd *at, const char *path_raw, int flags, in
         }
         unlock(&inodes_lock);
     }
-    // [T-ish-exec-fewer-meta-txns] Whatever the fs did with its open-time
+    // [T-shellix-exec-fewer-meta-txns] Whatever the fs did with its open-time
     // stat cache, it must not outlive this open: a later fstat has to see
     // current metadata. Keep the stat itself for exec.
     fd->fake_open_stat.valid = false;

@@ -1,6 +1,6 @@
 #!/bin/sh
 # Uses programs in lots of different ways, so that there's precompiled code for them.
-# This runs in iSH, see precompile.py. With an argument, it only does that step. Needs these packages:
+# This runs in Shellix, see precompile.py. With an argument, it only does that step. Needs these packages:
 # bash git perl gcc musl-dev ffmpeg openssh curl nano nodejs npm python3 py3-pip openssl sqlite ripgrep jq vim coreutils gawk xz zstd bzip2 file less rsync make linux-headers
 export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin HOME=/root
 T=/root/train

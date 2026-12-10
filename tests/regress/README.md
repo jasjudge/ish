@@ -50,13 +50,13 @@ optional — the `stat`/`fstat` assertions still run against the rootfs without 
 
 ## Verifying the tests actually catch the bugs
 
-Run the built binary against an iSH built from a commit before these fixes; it
+Run the built binary against an Shellix built from a commit before these fixes; it
 should report 16 failures across all five areas:
 
 ```sh
 aarch64-linux-musl-gcc -static -O0 -o <rootfs>/tmp/regress_syscall \
     tests/regress/regress_syscall.c
-<old-ish> -r <rootfs> /tmp/regress_syscall
+<old-shellix> -r <rootfs> /tmp/regress_syscall
 ```
 
 ## fs hot path / exit race (2026-09-19)
@@ -66,7 +66,7 @@ aarch64-linux-musl-gcc -static -O0 -o <rootfs>/tmp/regress_syscall \
 | process-wide path cache (e78c6980) | `__thread` cache was empty for every forked process; fork storms spent 85% CPU re-resolving the same paths through SQLite and host fstatat | `regress_path_cache.sh` |
 | orphan cleanup on demand (43b7c59b) | every last close ran a SQLite write transaction under `inodes_lock`; rename-over-a-closed-file leaked its `stats` row | `regress_inode_orphan.sh` + host-side orphan count |
 | inode ref taken in open() (608530ba) | `generic_openat` held `inodes_lock` across a SQLite read; the naive "fstat outside the lock" reorder reintroduces the d57b6d26 open-vs-unlink race | `regress_open_unlink_race.c` |
-| mm unpublished under general_lock in do_exit | `/proc/<pid>/{cmdline,stat,statm,maps,mem}` readers took `mem->lock` on an mm that `do_exit` was destroying without `general_lock`: `mem_destroy` trapped on `pthread_rwlock_destroy`=EBUSY or the reader hit freed memory. Killed iSH in <1s with a fork storm plus `ps`/`/proc` readers | `regress_proc_exit_race.sh` |
+| mm unpublished under general_lock in do_exit | `/proc/<pid>/{cmdline,stat,statm,maps,mem}` readers took `mem->lock` on an mm that `do_exit` was destroying without `general_lock`: `mem_destroy` trapped on `pthread_rwlock_destroy`=EBUSY or the reader hit freed memory. Killed Shellix in <1s with a fork storm plus `ps`/`/proc` readers | `regress_proc_exit_race.sh` |
 
 All four run from `tests/regress/run_fs_perf.sh -i build-native/ish -r <fakefs rootfs> [-b]`,
 which works on a COPY of the rootfs so the meta.db orphan check is reproducible.
@@ -75,7 +75,7 @@ which works on a COPY of the rootfs so the meta.db orphan check is reproducible.
 
 | Fix | What broke before it | Covered by |
 | --- | --- | --- |
-| poll spin guards (T-ish-poll-spin-guard) | A guest poll that wants only hangups (`events=0`, as the Rust runtime probes fds 0-2 before `main()`) registered the fd with kqueue `EVFILT_READ` + `NOTE_LOWAT=INT_MAX`. xnu ignores that low-water mark for regular files and clamps it to the buffer size for pipes, so a full pipe or a file with unread bytes fired forever while the guest check found nothing. With timeout 0 `poll_wait` never returned; otherwise it spun at 100% of a host core. `head -n 7604 big.py \| rg ...` hung (rg never read, head stayed blocked) and, backgrounded, got the app killed for its CPU budget. | `regress_poll_spurious.c` |
+| poll spin guards (T-shellix-poll-spin-guard) | A guest poll that wants only hangups (`events=0`, as the Rust runtime probes fds 0-2 before `main()`) registered the fd with kqueue `EVFILT_READ` + `NOTE_LOWAT=INT_MAX`. xnu ignores that low-water mark for regular files and clamps it to the buffer size for pipes, so a full pipe or a file with unread bytes fired forever while the guest check found nothing. With timeout 0 `poll_wait` never returned; otherwise it spun at 100% of a host core. `head -n 7604 big.py \| rg ...` hung (rg never read, head stayed blocked) and, backgrounded, got the app killed for its CPU budget. | `regress_poll_spurious.c` |
 
 `regress_poll_spurious.c` runs each case in a child under a 3 s watchdog and
 also checks CPU time inside timed waits. `/proc/ish/poll_spin` switches the four

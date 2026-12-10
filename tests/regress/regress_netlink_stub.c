@@ -12,8 +12,8 @@
 // not a stuck test run.
 //
 // Build: aarch64-linux-musl-gcc -static -O0 -o nlstub regress_netlink_stub.c
-// Run:   ish -r <rootfs> /tmp/nlstub        (tests/regress/run.sh does both)
-//        SHELLIX_NETLINK_ROUTE=empty ish -r <rootfs> /tmp/nlstub route-empty
+// Run:   shellix -r <rootfs> /tmp/nlstub        (tests/regress/run.sh does both)
+//        SHELLIX_NETLINK_ROUTE=empty shellix -r <rootfs> /tmp/nlstub route-empty
 #define _GNU_SOURCE
 #include <errno.h>
 #include <fcntl.h>

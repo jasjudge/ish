@@ -1,9 +1,9 @@
-// [T-ish-poll-spin-guard] poll()/ppoll() must not hang or spin when the host
+// [T-shellix-poll-spin-guard] poll()/ppoll() must not hang or spin when the host
 // keeps waking it for an event the guest did not ask for.
 //
-// iSH backs a guest poll with a host kqueue. A regular file registered for
+// Shellix backs a guest poll with a host kqueue. A regular file registered for
 // EVFILT_READ fires whenever its offset is short of its size - even with
-// NOTE_LOWAT=INT_MAX, which iSH uses to mean "only wake me on hangup" - while
+// NOTE_LOWAT=INT_MAX, which Shellix uses to mean "only wake me on hangup" - while
 // the guest-side check says nothing the caller asked for is ready. Before the
 // fix every such wakeup was followed by another wait, all inside one syscall:
 //   - with timeout 0 the loop never ended (the timeout only counted as
@@ -23,7 +23,7 @@
 // until its timeout) fails as well.
 //
 // Build: aarch64-linux-musl-gcc -static -O0 -o pollsp regress_poll_spurious.c
-// Run:   ish -f <rootfs> /bin/sh -c 'cat >/tmp/pollsp; chmod +x /tmp/pollsp; /tmp/pollsp' < pollsp
+// Run:   shellix -f <rootfs> /bin/sh -c 'cat >/tmp/pollsp; chmod +x /tmp/pollsp; /tmp/pollsp' < pollsp
 // Exit 0 when every case passes.
 #define _GNU_SOURCE
 #include <signal.h>

@@ -9,7 +9,7 @@
 // POLLIN once the process has terminated (become a zombie / been reaped).
 // bun uses pidfd to reap the helper processes it spawns (e.g. the `git` it
 // runs at startup); with the old ENOSYS stub it fell back to a path that
-// deadlocked its worker pool under iSH.
+// deadlocked its worker pool under Shellix.
 
 static struct fd_ops pidfd_ops;
 
@@ -19,7 +19,7 @@ static lock_t pidfd_lock = LOCK_INITIALIZER;
 
 int_t sys_pidfd_open(pid_t_ pid, uint_t flags) {
     STRACE("pidfd_open(%d, %#x)", pid, flags);
-    // Only PIDFD_NONBLOCK (== O_NONBLOCK) is defined; iSH pidfds never block on
+    // Only PIDFD_NONBLOCK (== O_NONBLOCK) is defined; Shellix pidfds never block on
     // read anyway, so accept it and ignore.
     if (flags & ~(O_NONBLOCK_))
         return _EINVAL;

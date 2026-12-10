@@ -15,4 +15,4 @@ option('jit_emit', type: 'boolean', value: true,
 option('precompiled_gpl3', type: 'boolean', value: false,
        description: 'Include code made from GPLv3 programs in libprecompiled.a. Do not use this for the App Store.')
 option('cli_aot', type: 'array', value: [],
-       description: 'AOT images (aot_<name>.S from tools/jit_aot/gen.py) to link into the ish CLI executable only; needs jit.')
+       description: 'AOT images (aot_<name>.S from tools/jit_aot/gen.py) to link into the shellix CLI executable only; needs jit.')

@@ -13,7 +13,7 @@
 // Go runtime alone needs ~1.1GB for page summary reservations (PROT_NONE),
 // which do NOT count here — the mmap path exempts PROT_NONE explicitly.
 //
-// [T-ish-anon-cap-page-units] BUDGET THE HOST, COUNT THE GUEST. This counter
+// [T-shellix-anon-cap-page-units] BUDGET THE HOST, COUNT THE GUEST. This counter
 // is in 4KB guest pages, but what jetsam kills us over is HOST bytes, and on
 // arm64 iOS the host page is 16KB. Because every committed guest page takes a
 // whole host page (see the per-page pt_map_nothing paths), 1 counted page
@@ -31,7 +31,7 @@
 // Anything converting bytes→pages for this counter must divide by the HOST
 // page size (getpagesize()), never by PAGE_SIZE.
 //
-// [T-ish-anon-cap-above-jetsam] Keep this BELOW the iOS jetsam threshold, or
+// [T-shellix-anon-cap-above-jetsam] Keep this BELOW the iOS jetsam threshold, or
 // the whole mechanism is decorative. 5d8e1e1a raised it 2GB → 4GB for Node,
 // which put it above the point where iOS kills the app: a runaway guest
 // allocation now reached jetsam before ever reaching the cap, so the guest
@@ -46,7 +46,7 @@
 // 2GB of host memory leaves headroom under jetsam on the smallest supported
 // device while staying far above any legitimate workload.
 //
-// [T-ish-anon-cap-dynamic] This constant is now the CEILING, not the limit.
+// [T-shellix-anon-cap-dynamic] This constant is now the CEILING, not the limit.
 // A fixed number cannot sit on the right side of jetsam on every device: the
 // threshold scales with RAM (iPhone 8 ≈ 1.4GB foreground vs iPhone 17 Pro
 // 6GB+), and 2GB is decorative on the former while over-conservative on the
@@ -70,7 +70,7 @@ void shellix_set_anon_page_limit(long pages);
 bool anon_pages_reserve(long pages);
 void anon_pages_unreserve(long pages);
 
-// [T-ish-anon-count-negative] Charge/uncharge must stay symmetric or the
+// [T-shellix-anon-count-negative] Charge/uncharge must stay symmetric or the
 // counter drifts negative and the cap silently grants free headroom.
 //
 // The single source of truth for "does this mapping count": PROT_NONE
@@ -88,7 +88,7 @@ void anon_pages_precharged(long pages);
 // Read the parked reservation without consuming it (retry paths).
 long anon_pages_precharge_peek(void);
 
-// [T-ish-footprint-brake] Footprint-based memory governor, stage 1.
+// [T-shellix-footprint-brake] Footprint-based memory governor, stage 1.
 //
 // Once the host starts feeding live memory status through
 // shellix_set_memory_status(), the ledger above STOPS being the admission
@@ -144,7 +144,7 @@ struct mm {
     atomic_uint refcount;
     struct mem mem;
 
-    // [T-ish-mm-diag] Monotonic identity for the diagnostic log. malloc
+    // [T-shellix-mm-diag] Monotonic identity for the diagnostic log. malloc
     // recycles `struct mm` addresses aggressively (measured: 802 releases
     // over 10 distinct addresses, one reused 394 times), so `mm=%p` alone
     // cannot tell a double-free from a new object at a recycled address —
@@ -173,7 +173,7 @@ struct mm {
     addr_t exe_entry;
 };
 
-// [T-ish-mm-diag] Recover the owning mm from its embedded mem. In kernel
+// [T-shellix-mm-diag] Recover the owning mm from its embedded mem. In kernel
 // code a `struct mem` only ever exists as `mm->mem` (mm_new / mm_copy are
 // the sole mem_init callers), so this is exact — it lets mem_destroy log the
 // same seq as the MM-RELEASE line that called it.
@@ -187,7 +187,7 @@ struct mm *mm_copy(struct mm *mm);
 void mm_retain(struct mm *mem);
 // Decrement the refcount, destroy everything in the space if 0
 void mm_release(struct mm *mem);
-// [T-ish-mm-diag] Tagged variant used by the three known release paths.
+// [T-shellix-mm-diag] Tagged variant used by the three known release paths.
 void mm_release_from(struct mm *mem, const char *caller);
 
 #endif

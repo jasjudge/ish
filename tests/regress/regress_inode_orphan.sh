@@ -1,10 +1,10 @@
 #!/bin/sh
-# [T-ish-inode-orphan-pending] Metadata rows (meta.db `stats`) of files that
+# [T-shellix-inode-orphan-pending] Metadata rows (meta.db `stats`) of files that
 # lose their last path while an fd is open must still be cleaned at last
 # close, and rename-over-existing must not leak the replaced inode's row.
 # The guest half only performs the operations; the host runner then counts
 # `stats` rows with no `paths` reference, which must be 0 (as it was before).
-# Run inside the guest: ish -f <rootfs> /bin/sh < this_file
+# Run inside the guest: shellix -f <rootfs> /bin/sh < this_file
 set -u
 D=/tmp/io_$$; mkdir -p $D
 # unlink while open, then close -> row cleaned at last close

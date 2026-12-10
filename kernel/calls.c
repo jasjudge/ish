@@ -55,7 +55,7 @@ void shellix_set_timer_tick_hook(shellix_timer_tick_hook_t hook) {
     atomic_store_explicit(&g_timer_tick_hook, hook, memory_order_release);
 }
 
-// [T-ish-precise-fault-pc] Deliver / resume a data fault at the faulting
+// [T-shellix-precise-fault-pc] Deliver / resume a data fault at the faulting
 // instruction instead of the start of its block.
 static void gpf_use_precise_pc(struct cpu_state *cpu) {
     if (cpu->segfault_precise_pc != 0 && cpu->pc == cpu->segfault_block_pc)
@@ -212,7 +212,7 @@ void handle_interrupt(int interrupt) {
         }
         if (ptrace_syscall)
             ptrace_syscall_exit();
-        // [T-ish-group-null-post-syscall-crash] The syscall we just ran may have
+        // [T-shellix-group-null-post-syscall-crash] The syscall we just ran may have
         // left this thread orphaned: a blocking syscall (futex/poll/wait) can
         // return right as another thread's do_exit_group() safety valve
         // force-releases us — it sets our `exiting` flag — and, once the group
@@ -245,7 +245,7 @@ void handle_interrupt(int interrupt) {
         }
         // Update deadlock detection state.
         atomic_fetch_add(&current->group->syscall_count, 1);
-        // [T-ish-freeze-watch] Process-wide, readable without pids_lock.
+        // [T-shellix-freeze-watch] Process-wide, readable without pids_lock.
         atomic_fetch_add_explicit(&shellix_guest_syscalls, 1, memory_order_relaxed);
         // Update last_unblocked_ns for non-blocking syscalls only.
         // Blocking calls (futex, epoll, ppoll, waitid, nanosleep) that

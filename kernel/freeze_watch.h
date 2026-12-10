@@ -1,6 +1,6 @@
 #ifndef KERNEL_FREEZE_WATCH_H
 #define KERNEL_FREEZE_WATCH_H
-// [T-ish-freeze-watch] Detects a guest that has stopped making progress.
+// [T-shellix-freeze-watch] Detects a guest that has stopped making progress.
 //
 // Field case 2026-10-13 (Minis 1.16 (1), iPhone18,2): from 18:32 the guest
 // made no fork and no syscall for 30 minutes. Shell commands waited for a

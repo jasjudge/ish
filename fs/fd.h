@@ -129,13 +129,13 @@ struct fd {
     // The bind mount this was opened through, if any, so its path can be shown
     struct mount *bind;
     int real_fd; // seeks on this fd require the lock TODO think about making a special lock just for that
-    // [T-ish-flock-proxy] host fd + 1 of this open file's flock proxy (see
+    // [T-shellix-flock-proxy] host fd + 1 of this open file's flock proxy (see
     // realfs_flock), 0 if it never took a flock
     _Atomic int flock_proxy;
     DIR *dir;
     struct inode_data *inode;
     ino_t fake_inode;
-    // [T-ish-exec-fewer-meta-txns] fakefs_open reads the stat row inside the
+    // [T-shellix-exec-fewer-meta-txns] fakefs_open reads the stat row inside the
     // transaction it already holds for the path lookup and parks it here; the
     // first fstat after open (generic_openat's own) consumes it instead of
     // opening a second meta.db transaction. One-shot, so any later fstat sees

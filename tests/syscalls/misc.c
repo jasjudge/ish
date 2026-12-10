@@ -1,4 +1,4 @@
-// Tests for the rest of the system calls that musl uses. Compile and run this inside iSH:
+// Tests for the rest of the system calls that musl uses. Compile and run this inside Shellix:
 // gcc -o misc misc.c -lpthread && ./misc
 #define _GNU_SOURCE
 #include <errno.h>

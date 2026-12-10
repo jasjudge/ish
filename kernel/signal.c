@@ -362,7 +362,7 @@ static void receive_signal(struct sighand *sighand, struct siginfo_ *info) {
     current->cpu.pc = sighand->action[info->sig].handler;
     addr_t sp = current->cpu.sp;  // Use addr_t (64-bit) for ARM64
     // Only switch to the alternate signal stack when the handler was
-    // registered with SA_ONSTACK. iSH previously switched whenever an altstack
+    // registered with SA_ONSTACK. Shellix previously switched whenever an altstack
     // existed at all, ignoring the flag — that put EVERY handler on the
     // altstack. JSC's GC installs an altstack (for SIGSEGV) but registers its
     // SIGPWR thread-suspend handler WITHOUT SA_ONSTACK: that handler compares

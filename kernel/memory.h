@@ -155,7 +155,7 @@ int pt_unmap(struct mem *mem, page_t start, pages_t pages);
 // like pt_unmap but doesn't care if part of the range isn't mapped
 int pt_unmap_always(struct mem *mem, page_t start, pages_t pages);
 
-// [T-ish-cluster-commit] Commit the faulting page as part of an aligned,
+// [T-shellix-cluster-commit] Commit the faulting page as part of an aligned,
 // host-page-sized cluster so a 4KB guest page doesn't consume a whole 16KB
 // host page. Degrades to a single-page commit whenever the cluster's other
 // pages are already mapped or `same_flags` rejects them; on a 4KB-page host
@@ -166,7 +166,7 @@ int pt_map_cluster(struct mem *mem, page_t page, unsigned flags,
                    bool (*same_flags)(struct mem *mem, page_t page, void *ctx),
                    void *ctx, pages_t *committed_out);
 
-// [T-ish-cluster-hitrate] Diagnostics: how often the cluster actually fires,
+// [T-shellix-cluster-hitrate] Diagnostics: how often the cluster actually fires,
 // and when it does not, why. Any out-param may be NULL.
 void shellix_cluster_stats(uint64_t *calls, uint64_t *full, uint64_t *single,
                        uint64_t *why_mapped, uint64_t *why_flags,

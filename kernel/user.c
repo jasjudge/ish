@@ -1,7 +1,7 @@
 #include <string.h>
 #include "kernel/calls.h"
 
-// [T-ish-mem-uaf-user-write] Snapshot task->mem once, under an acquire load,
+// [T-shellix-mem-uaf-user-write] Snapshot task->mem once, under an acquire load,
 // and bail if it's NULL. The do_exit_group safety valve can concurrently
 // force-release a stuck sibling's mm and set task->mem = NULL (exit.c). Reading
 // task->mem twice (once for the NULL check, once for the lock) or dereferencing
@@ -9,7 +9,7 @@
 // address 0x38 (= offsetof(struct mem, lock)) from read_wrlock(&NULL->lock) or
 // a freed mem.
 //
-// [T-ish-exit-mm-general-lock] The snapshot alone is NOT a lifetime guarantee:
+// [T-shellix-exit-mm-general-lock] The snapshot alone is NOT a lifetime guarantee:
 // the target can be mid-do_exit and destroy the mm right after we read the
 // pointer. The contract is that every CROSS-task caller holds
 // task->general_lock for the whole call (procfs does); do_exit and the
@@ -22,7 +22,7 @@
     _m; \
 })
 
-// [T-ish-mem-uaf-user-write] These take an explicit `mem` snapshot (never read
+// [T-shellix-mem-uaf-user-write] These take an explicit `mem` snapshot (never read
 // task->mem again inside) so the whole copy runs against one validated mem.
 static int __user_read_mem(struct mem *mem, addr_t addr, void *buf, size_t count) {
     char *cbuf = (char *) buf;

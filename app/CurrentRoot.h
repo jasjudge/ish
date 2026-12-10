@@ -1,6 +1,6 @@
 //
 //  CurrentRoot.h
-//  iSH
+//  Shellix
 //
 //  Created by Theodore Dubois on 11/4/21.
 //

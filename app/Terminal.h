@@ -1,6 +1,6 @@
 //
 //  Terminal.h
-//  iSH
+//  Shellix
 //
 //  Created by Theodore Dubois on 10/18/17.
 //

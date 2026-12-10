@@ -31,10 +31,10 @@ static struct fd *fakefs_open(struct mount *mount, const char *path, int flags, 
     struct fd *fd = realfs.open(mount, path, flags, 0666);
     if (IS_ERR(fd))
         return fd;
-    // [T-ish-open-read-txn] A deferred (read) transaction does not take the
+    // [T-shellix-open-read-txn] A deferred (read) transaction does not take the
     // WAL writer lock, so plain opens stop serializing against every other
     // meta.db write.
-    // [T-ish-exec-fewer-meta-txns] Two things happen in that one transaction:
+    // [T-shellix-exec-fewer-meta-txns] Two things happen in that one transaction:
     //  - O_CREAT opens look the path up here too. Shell redirections
     //    (`>/dev/null`, `>>log`) overwhelmingly hit existing files, and
     //    BEGIN IMMEDIATE for them took the writer lock for nothing (14% of
@@ -75,7 +75,7 @@ static struct fd *fakefs_open(struct mount *mount, const char *path, int flags, 
         return ERR_PTR(_ENOENT);
     }
     fd->ops = &fakefs_fdops;
-    // [T-ish-openat-inode-early-ref] Take the inode reference NOW, before
+    // [T-shellix-openat-inode-early-ref] Take the inode reference NOW, before
     // generic_openat's fstat. With it held, an unlink racing this open finds
     // the inode live in inode_check_orphaned and defers the metadata
     // cleanup to our last close instead of deleting the row from under us —
@@ -136,7 +136,7 @@ static int fakefs_rmdir(struct mount *mount, const char *path) {
 static int fakefs_rename(struct mount *mount, const char *src, const char *dst) {
     struct fakefs_db *fs = &mount->fakefs;
     db_begin_write(fs);
-    // [T-ish-inode-orphan-pending] `update or replace` overwrites dst's
+    // [T-shellix-inode-orphan-pending] `update or replace` overwrites dst's
     // paths row, so the inode dst pointed at loses its last path. Give it
     // the treatment unlink gives — cleanup now if closed, at last close if
     // open — instead of relying on the (now removed) unconditional cleanup
@@ -244,7 +244,7 @@ static int fakefs_fstat(struct fd *fd, struct statbuf *fake_stat) {
     int err = realfs.fstat(fd, fake_stat);
     if (err < 0)
         return err;
-    // [T-ish-exec-fewer-meta-txns] The row fakefs_open read a moment ago,
+    // [T-shellix-exec-fewer-meta-txns] The row fakefs_open read a moment ago,
     // consumed once (see struct fd).
     if (fd->fake_open_stat.valid) {
         fd->fake_open_stat.valid = false;

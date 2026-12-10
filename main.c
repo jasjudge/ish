@@ -8,9 +8,9 @@
 #include <unistd.h>
 #include <mach/mach.h>
 #include <pthread.h>
-#include <sys/sysctl.h>   // [T-ish-cli-memory-governor] hw.memsize
+#include <sys/sysctl.h>   // [T-shellix-cli-memory-governor] hw.memsize
 #include "kernel/calls.h"
-#include "kernel/mm.h"    // [T-ish-cli-memory-governor] shellix_set_memory_status
+#include "kernel/mm.h"    // [T-shellix-cli-memory-governor] shellix_set_memory_status
 #include "fs/videoenc.h"
 #include "kernel/init.h"
 #include "kernel/task.h"
@@ -318,7 +318,7 @@ void *poll_fn(void *arg) {
     return NULL;
 }
 
-// [T-ish-cli-memory-governor] Host memory feed for the CLI.
+// [T-shellix-cli-memory-governor] Host memory feed for the CLI.
 //
 // Mirrors ShellixKernel.m's shellix_memory_governor_tick: report the process's physical
 // footprint and the remaining allowance, and let the kernel's state machine own
@@ -422,7 +422,7 @@ int main(int argc, char *const argv[]) {
 
     // Microbench helper: on SIGTERM/SIGINT, dump stats then _exit. This
     // bypasses the normal halt_system path which doesn't trigger when
-    // ish is killed externally during an infinite-loop guest workload.
+    // shellix is killed externally during an infinite-loop guest workload.
     if (getenv("SHELLIX_DUMP_ON_SIGTERM")) {
         struct sigaction sa = { .sa_handler = microbench_signal_dump };
         sigemptyset(&sa.sa_mask);
@@ -462,7 +462,7 @@ int main(int argc, char *const argv[]) {
     }
     p += snprintf(envp + p, sizeof(envp) - p, "HOME=/root") + 1;
     p += snprintf(envp + p, sizeof(envp) - p, "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin") + 1;
-    // [T-ish-cli-memory-governor] Put the CLI on the same memory governor the
+    // [T-shellix-cli-memory-governor] Put the CLI on the same memory governor the
     // iOS app uses, instead of leaving it on the legacy compile-time ledger.
     //
     // mm.h's contract: "Builds whose host never calls the setter (tests, Linux

@@ -1,4 +1,4 @@
-// [T-ish-footprint-brake] Pins the footprint-governor admission logic:
+// [T-shellix-footprint-brake] Pins the footprint-governor admission logic:
 // mode switching, hysteresis, staleness fail-closed, the sanity gate, and
 // the two paths that must keep working under BRAKE (growsdown fault page)
 // or start being gated (pt_set_flags' reservation commit — the old

@@ -76,10 +76,10 @@ static void pt_node_free(void *node, int level) {
 }
 
 void mem_destroy(struct mem *mem) {
-    // [T-ish-mm-diag] Entry state of the lock we are about to take, unlock
+    // [T-shellix-mm-diag] Entry state of the lock we are about to take, unlock
     // and destroy; val != 0 here means someone still holds it (see §10).
     if (shellix_verbose_trace_enabled)
-    printk("[iSH][MEM-DESTROY] pid=%d mem=%p seq=%llu rwlock_val=%d holder_pid=%d\n",
+    printk("[Shellix][MEM-DESTROY] pid=%d mem=%p seq=%llu rwlock_val=%d holder_pid=%d\n",
            current ? current->pid : -1, (void *) mem,
            (unsigned long long) MM_OF_MEM(mem)->seq, mem->lock.val, mem->lock.pid);
     write_wrlock(&mem->lock);
@@ -89,7 +89,7 @@ void mem_destroy(struct mem *mem) {
         mem->reservations = r->next;
         free(r);
     }
-    // [T-ish-mm-double-destroy-crash] Null out after free so a racing
+    // [T-shellix-mm-double-destroy-crash] Null out after free so a racing
     // second cleanup path can't dereference a stale pointer.
     asbestos_free(mem->mmu.asbestos);
     mem->mmu.asbestos = NULL;
@@ -305,7 +305,7 @@ static page_t pt_find_hole_high(struct mem *mem, pages_t size) {
 //    used for large V8 heap-cage reservations (PROT_NONE chunks ≥32MB)
 //    so their contents cannot be confused with legitimate low-address
 //    guest pointers. Node V8 without pointer compression stores full
-//    64-bit tagged pointers into heap slots: when iSH places the heap
+//    64-bit tagged pointers into heap slots: when Shellix places the heap
 //    in 0xc0000000..0xd0000000 (low 4GB), a slot containing garbage
 //    24-bit value 0x00c39b1b looks indistinguishable from a real heap
 //    pointer and V8's later deref lands on an unmapped page. Placing
@@ -513,7 +513,7 @@ int pt_unmap_always(struct mem *mem, page_t start, pages_t pages) {
         // partial unmaps (munmap of subset of original mmap region) where the
         // data object's refcount doesn't reach 0 but the guest page is gone.
         //
-        // [T-ish-anon-count-negative] Must mirror pt_map_nothing's charge
+        // [T-shellix-anon-count-negative] Must mirror pt_map_nothing's charge
         // condition EXACTLY. It skips PROT_NONE mappings (a reservation costs
         // no physical memory), so unmapping one must not decrement either —
         // otherwise every PROT_NONE region the guest maps and frees walks the
@@ -537,7 +537,7 @@ int pt_unmap_always(struct mem *mem, page_t start, pages_t pages) {
     return 0;
 }
 
-// [T-ish-cluster-hitrate] Every anonymous host allocation, and the guest pages
+// [T-shellix-cluster-hitrate] Every anonymous host allocation, and the guest pages
 // it backs, regardless of which path asked for it. Without this the cluster
 // hit rate is unanchored: a high hit rate means nothing if most memory is
 // actually arriving through mmap/brk instead.
@@ -565,7 +565,7 @@ int pt_map_nothing(struct mem *mem, page_t start, pages_t pages, unsigned flags)
     }
     int err = pt_map(mem, start, pages, memory, 0, flags | P_ANONYMOUS);
 #if ANON_MMAP_LIMIT_PAGES > 0
-    // [T-ish-anon-count-negative] Charge HERE, not at the call sites.
+    // [T-shellix-anon-count-negative] Charge HERE, not at the call sites.
     //
     // pt_unmap decrements once for EVERY P_ANONYMOUS page it removes, so every
     // page mapped here must be charged exactly once or the counter drifts
@@ -592,7 +592,7 @@ int pt_map_nothing(struct mem *mem, page_t start, pages_t pages, unsigned flags)
     return err;
 }
 
-// [T-ish-cluster-commit] Commit a single faulting guest page as part of a
+// [T-shellix-cluster-commit] Commit a single faulting guest page as part of a
 // host-page-sized CLUSTER, to stop 4KB guest pages each burning a whole 16KB
 // host page.
 //
@@ -626,7 +626,7 @@ int pt_map_nothing(struct mem *mem, page_t start, pages_t pages, unsigned flags)
 // replaces. Anonymous-page accounting deliberately stays in GUEST pages: the
 // cap must stay correct in the worst case where every commit degrades to a
 // single page, so it is charged per guest page here just as before.
-// [T-ish-cluster-hitrate] Diagnostic counters. A workload whose real benefit
+// [T-shellix-cluster-hitrate] Diagnostic counters. A workload whose real benefit
 // is far below the 4x the design predicts must be measurable, not guessed at:
 // these separate "did the cluster fire" from the specific reason it did not,
 // because a mapped neighbour (the guest is filling a region we already backed
@@ -671,7 +671,7 @@ int pt_map_cluster(struct mem *mem, page_t page, unsigned flags,
     page_t start = whole_cluster ? base : page;
     pages_t count = whole_cluster ? cluster_pages : 1;
 #if ANON_MMAP_LIMIT_PAGES > 0
-    // [T-ish-anon-count-negative] The caller may have parked a precharge for
+    // [T-shellix-anon-count-negative] The caller may have parked a precharge for
     // this commit. pt_map_nothing consumes it, so on the retry below we must
     // re-park what is still owed — otherwise the failed attempt eats the
     // credit and the retry charges the same page a second time.
@@ -776,7 +776,7 @@ int pt_set_flags(struct mem *mem, page_t start, pages_t pages, int flags) {
                     run_len++;
                 }
 #if ANON_MMAP_LIMIT_PAGES > 0
-                // [T-ish-footprint-brake] This commit path used to be the ONE
+                // [T-shellix-footprint-brake] This commit path used to be the ONE
                 // admission bypass: it charged the counter but never checked
                 // any limit, which is how V8's cage commits pushed the count
                 // to 160% of the cap and got every later tiny malloc refused
@@ -801,7 +801,7 @@ int pt_set_flags(struct mem *mem, page_t start, pages_t pages, int flags) {
         int old_flags = entry->flags;
         entry->flags = flags | (old_flags & P_META_FLAGS);
 #if ANON_MMAP_LIMIT_PAGES > 0
-        // [T-ish-anon-count-mprotect] mprotect can flip the very predicate the
+        // [T-shellix-anon-count-mprotect] mprotect can flip the very predicate the
         // charge/uncharge pair is keyed on, so the count has to follow it.
         //
         // pt_map_nothing charges only when anon_page_is_charged(flags), and
@@ -814,7 +814,7 @@ int pt_set_flags(struct mem *mem, page_t start, pages_t pages, int flags) {
         // regress_anon_count_balance.c.
         //
         // That second direction is a plausible contributor to the -1359 MB
-        // count [T-ish-anon-count-negative] added its clamp for — an
+        // count [T-shellix-anon-count-negative] added its clamp for — an
         // unaccounted mprotect is one way to reach a negative count — but this
         // was not traced back to that incident, so treat the connection as a
         // hypothesis rather than the established cause. Either way the clamp
@@ -868,7 +868,7 @@ int pt_copy_on_write(struct mem *src, struct mem *dst, page_t start, page_t page
         // page yet; it re-marks on its own first compile.
         dst_entry->flags = entry->flags & ~P_CODE;
 #if ANON_MMAP_LIMIT_PAGES > 0
-        // [T-ish-anon-count-cow-predicate] Must mirror pt_unmap's decrement
+        // [T-shellix-anon-count-cow-predicate] Must mirror pt_unmap's decrement
         // condition EXACTLY, which is `P_ANONYMOUS && anon_page_is_charged`.
         // Counting on P_ANONYMOUS alone charged the child for PROT_NONE pages
         // that pt_unmap then refuses to give back — so every fork of a
@@ -1054,13 +1054,13 @@ void *mem_ptr(struct mem *mem, addr_t addr, int type) {
                 grow_end = grow_start + max_grow; // keep fault page, cap upward
             pages_t grow_count = grow_end - grow_start;
 #if ANON_MMAP_LIMIT_PAGES > 0
-            // [T-ish-anon-cap-dynamic] Respect the runtime cap for the
+            // [T-shellix-anon-cap-dynamic] Respect the runtime cap for the
             // 1MB pre-map window, but NEVER refuse the fault page itself —
             // the block comment above explains that an unmapped fault page
             // silently corrupts the frame. When the window doesn't fit,
             // shrink to just the fault page and count it unconditionally:
             // a 4KB overrun of the cap is noise, a corrupted stack is not.
-            // [T-ish-anon-count-negative] Reserve only to decide the size;
+            // [T-shellix-anon-count-negative] Reserve only to decide the size;
             // pt_map_nothing does the charging (consuming this reservation).
             // The fault page itself is never refused, so when the window does
             // not fit we shrink to 1 page and let pt_map_nothing charge it
@@ -1069,7 +1069,7 @@ void *mem_ptr(struct mem *mem, addr_t addr, int type) {
             if (!anon_pages_reserve((long)grow_count))
                 grow_count = 1;
 #endif
-            // [T-ish-cluster-commit] A multi-page window is already one host
+            // [T-shellix-cluster-commit] A multi-page window is already one host
             // allocation shared by refcount, so it needs no clustering. Only
             // the degraded single-page case (cap-shrunk, or a fault adjacent
             // to mapped stack) would burn a whole host page for 4KB — route
@@ -1107,7 +1107,7 @@ check_reservation: ;
         write_wrlock(&mem->lock);
         entry = mem_pt(mem, page);
         if (entry == NULL) {
-            // [T-ish-anon-cap-dynamic] This lazy commit-on-fault is the path
+            // [T-shellix-anon-cap-dynamic] This lazy commit-on-fault is the path
             // large NORESERVE reservations actually materialize through, one
             // page per TLB miss — during the 2026-08-25 jsonnet compile it
             // committed >116k pages while the old code only ever *counted*
@@ -1117,7 +1117,7 @@ check_reservation: ;
             // the same thing Linux does when overcommitted memory can't be
             // backed. Roll the reservation back if the host mmap itself
             // fails, so a transient failure doesn't leak count forever.
-            // [T-ish-cluster-commit] Commit the whole host page at once when
+            // [T-shellix-cluster-commit] Commit the whole host page at once when
             // the neighbours are free and belong to this same reservation.
             // This is the path that produced the 116k single-page regions.
             unsigned commit_flags = res->flags & ~P_GROWSDOWN;
@@ -1141,7 +1141,7 @@ check_reservation: ;
                            "(page %#x, %ld denials so far) — guest gets SIGSEGV\n",
                            current != NULL ? current->pid : -1, page, prev + 1);
             } else {
-                // [T-ish-anon-count-negative] The reservation above is handed
+                // [T-shellix-anon-count-negative] The reservation above is handed
                 // to pt_map_nothing (via the thread-local precharge) and
                 // consumed by whatever it maps; it charges the remainder
                 // itself. Only the UNUSED part of the reservation has to come

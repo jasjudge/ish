@@ -5,7 +5,7 @@
 #include "fs/real.h"
 #include "debug.h"
 
-// [T-ish-host-fd-double-close] Owns pipe_fd from here on: on any failure it
+// [T-shellix-host-fd-double-close] Owns pipe_fd from here on: on any failure it
 // is already closed (f_install() closes the fd it could not install, and with
 // it real_fd), so a caller must never close() it again - by then the number
 // may belong to another thread of the app (CFNetwork, boringssl, AVAudio).
@@ -39,7 +39,7 @@ int_t sys_pipe2(addr_t pipe_addr, int_t flags) {
     static _Atomic ino_t next_inode = 1;
     ino_t inode = next_inode++;
 
-    // [T-ish-host-fd-double-close] Each host end is closed exactly once:
+    // [T-shellix-host-fd-double-close] Each host end is closed exactly once:
     // by pipe_f_create() when it fails, by f_close() once it is installed,
     // and here only while it has no guest fd yet.
     int fp[2];

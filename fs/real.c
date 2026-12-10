@@ -570,11 +570,11 @@ int realfs_mkdir(struct mount *mount, const char *path, mode_t_ mode) {
     return 0;
 }
 
-// [T-ish-flock-proxy] A guest flock() must not lock the real file: on iOS
+// [T-shellix-flock-proxy] A guest flock() must not lock the real file: on iOS
 // the rootfs lives in the App Group container, and runningboard kills a
 // suspended app that still holds a lock outside its own data container
 // (0xdead10cc "locked files not in allowed directories"). codex holds a flock
-// on ~/.codex/tmp/arg0/*/.lock for its whole run, so iSH died every time it
+// on ~/.codex/tmp/arg0/*/.lock for its whole run, so Shellix died every time it
 // went to the background during `codex login`. Lock a stand-in file in the
 // app's private temp directory instead, one per real (dev, inode), opened once
 // per open file description: host flock() semantics between descriptions,

@@ -15,7 +15,7 @@
 
 // Extended attributes. They're stored as extended attributes of the file on the host, with
 // this in front of the name, so that they don't get mixed up with the ones from the system.
-#define PREFIX "app.ish."
+#define PREFIX "app.shellix."
 
 #define XATTR_NAME_MAX 255
 #define XATTR_SIZE_MAX 65536

@@ -227,7 +227,7 @@ static int futex_wait(addr_t uaddr, dword_t val, struct timespec *timeout, dword
                 int64_t now_ns = (int64_t)now.tv_sec * 1000000000LL + now.tv_nsec;
                 int64_t remain_ns = deadline_ns - now_ns;
                 if (remain_ns <= 0) { err = _ETIMEDOUT; break; }
-                // [T-ish-futex-subms-timeout] This used to be
+                // [T-shellix-futex-subms-timeout] This used to be
                 // `remain_ms = remain / 1e6; if (remain_ms <= 0) ETIMEDOUT`:
                 // integer truncation made every sub-millisecond timeout — and
                 // the final <1 ms of every longer one — return ETIMEDOUT
@@ -315,7 +315,7 @@ static int futex_wait(addr_t uaddr, dword_t val, struct timespec *timeout, dword
                     unlock(&pids_lock);
                 }
             }
-            // [T-ish-futex-valve-removal] This used to be a "safety valve"
+            // [T-shellix-futex-valve-removal] This used to be a "safety valve"
             // that exit_group(0)'d the whole process once any one thread had
             // sat in an untimed futex_wait for 180s (5d8e1e1a, added for
             // Node/npm exit hangs). It judged "stuck" from a single thread,
@@ -331,7 +331,7 @@ static int futex_wait(addr_t uaddr, dword_t val, struct timespec *timeout, dword
             // FUTEX_WAKE_OP returning ENOSYS (a820b16a, 20 min after the
             // valve). With the re-check in place, a wait still stalled here
             // means no thread ever changed the word: either the guest is
-            // idle or deadlocked the way it would be on Linux, or iSH lost a
+            // idle or deadlocked the way it would be on Linux, or Shellix lost a
             // wake somewhere else. Neither is the kernel's to kill, and
             // killing destroys the evidence of the second. So only say so,
             // once per wait, without needing SHELLIX_EXEC_TRACE; a stuck command

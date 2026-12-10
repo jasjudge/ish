@@ -120,16 +120,16 @@ struct task {
     dword_t exit_code;
     bool zombie;
     bool exiting;
-    // [T-ish-mm-leak-refcount-handoff] Set by the do_exit_group safety valve
+    // [T-shellix-mm-leak-refcount-handoff] Set by the do_exit_group safety valve
     // when it orphans a thread stuck in an uninterruptible host syscall: the
     // valve can't mm_release() now (the thread may still hold mem->lock inside
-    // user_write → UAF, see T-ish-mem-uaf-user-write), so it hands the release
+    // user_write → UAF, see T-shellix-mem-uaf-user-write), so it hands the release
     // off to this thread's own pthread cleanup handler, which runs only after
     // the thread has left the read_wrlock critical section. Prevents the mm
     // (whole guest address space) from leaking forever when the thread never
     // re-enters do_exit(). Cleared once released so it never double-frees.
     bool mm_release_deferred;
-    // [T-ish-exit-valve-progress] Set by the thread itself on entering
+    // [T-shellix-exit-valve-progress] Set by the thread itself on entering
     // do_exit, before it queues for pids_lock. do_exit_group's safety valve
     // reads it to tell a thread that is already exiting (merely waiting its
     // turn for the lock) from one stuck elsewhere.
@@ -147,7 +147,7 @@ struct task {
     // specifically: comm, mm
     lock_t general_lock;
 
-    // [T-ish-fork-rate] How hard THIS task has been forking lately: an
+    // [T-shellix-fork-rate] How hard THIS task has been forking lately: an
     // exponentially weighted forks-per-second with a 1 s time constant, only
     // ever touched by the task itself inside sys_clone. A fresh shell doing a
     // handful of forks (a tool call) stays "light" and bypasses the global
@@ -249,7 +249,7 @@ static inline bool task_is_leader(struct task *task) {
     return task->group->leader == task;
 }
 
-// [T-ish-leaked-thread-poll] True once do_exit_group's safety valve has given
+// [T-shellix-leaked-thread-poll] True once do_exit_group's safety valve has given
 // up on this thread (it sets `exiting` and unlinks it from the group), or once
 // task_destroy has zeroed the struct under it (group == NULL). Such a thread's
 // group, sighand and files are gone or about to be freed, so a wait loop that
@@ -276,17 +276,17 @@ struct task *pid_get_task_zombie(dword_t id); // don't return null if the task e
 
 #define MAX_PID (1 << 15) // oughta be enough
 
-// [T-ish-cpu-top] Successful fork/clone count (kernel/fork.c), for host diagnostics.
+// [T-shellix-cpu-top] Successful fork/clone count (kernel/fork.c), for host diagnostics.
 extern _Atomic uint64_t shellix_guest_forks;
 
-// [T-ish-freeze-watch] Lock-free progress counters for the host's freeze
+// [T-shellix-freeze-watch] Lock-free progress counters for the host's freeze
 // detector (kernel/freeze_watch.h): every completed syscall, and guest
 // processes (thread groups) created and not yet reaped. Relaxed atomics only;
 // readers must never need a kernel lock to see them.
 extern _Atomic uint64_t shellix_guest_syscalls;
 extern _Atomic int64_t shellix_live_guest_procs;
 
-// [T-ish-fork-rate] Global fork-rate governor: a token bucket that every
+// [T-shellix-fork-rate] Global fork-rate governor: a token bucket that every
 // non-thread clone() draws from. When it is empty, heavy forkers sleep until
 // their token arrives (never denied, only delayed); light forkers (see
 // task->fork_rate_ewma) go through. per_sec == 0 turns it off. The host sets

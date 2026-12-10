@@ -44,7 +44,7 @@ static int real_poll_update(struct real_poll *real, int fd, int types, void *dat
 
 /// Safe close that skips fds 0-2 (stdin/stdout/stderr).
 /// iOS guards these descriptors — closing them triggers EXC_GUARD and kills the app.
-/// The iSH kernel operates on host fds that should never be 0/1/2, but race
+/// The Shellix kernel operates on host fds that should never be 0/1/2, but race
 /// conditions during fd reuse can occasionally produce them.
 static inline void safe_close(int fd) {
     if (fd > 2)
@@ -84,7 +84,7 @@ static struct poll_fd *poll_find_fd(struct poll *poll, struct fd *fd, int fd_no)
     return NULL;
 }
 
-// [T-ish-poll-spin-guard] Switches (see /proc/ish/poll_spin) and counters.
+// [T-shellix-poll-spin-guard] Switches (see /proc/ish/poll_spin) and counters.
 static _Atomic bool poll_guard_regfile = true;
 static _Atomic bool poll_guard_hupedge = true;
 static _Atomic bool poll_guard_deadline = true;
@@ -147,7 +147,7 @@ static void poll_fd_free(struct poll_fd *poll_fd) {
 }
 
 bool poll_has_fd(struct poll *poll, struct fd *fd, int fd_no) {
-    // [T-ish-poll-has-fd-lock] The member list belongs to poll->lock, as in
+    // [T-shellix-poll-has-fd-lock] The member list belongs to poll->lock, as in
     // poll_del_fd/poll_mod_fd. Walked unlocked (epoll_ctl's EEXIST check), a
     // concurrent close() of another member - poll_cleanup_fd unlinks and frees
     // it under poll->lock - left this walk on freed memory (SIGSEGV at
@@ -276,7 +276,7 @@ void poll_cleanup_fd(struct fd *fd) {
             real_poll_update(&poll_fd->poll->real, fd->real_fd, 0, poll_fd);
         list_remove(&poll_fd->polls);
         list_remove(&poll_fd->fds);
-        // [T-ish-poll-member-race] poll_fd_free() links it onto the poll's
+        // [T-shellix-poll-member-race] poll_fd_free() links it onto the poll's
         // freelist: that list belongs to poll->lock like every other one.
         // Freed after the unlock, two member fds closing at once (or a
         // concurrent poll_add_fd taking from the freelist) rewrote the same
@@ -322,7 +322,7 @@ void poll_wakeup(struct fd *fd, int events) {
     unlock(&fd->poll_lock);
 }
 
-// [T-ish-poll-spin-guard] A wait that keeps waking without anything becoming
+// [T-shellix-poll-spin-guard] A wait that keeps waking without anything becoming
 // ready must not turn into a host busy loop. The host poll can report an
 // fd as ready while the guest fd's own poll() reports nothing the caller
 // asked for (a level-triggered EOF/HUP on a pipe or socket is the usual
@@ -406,7 +406,7 @@ int poll_wait(struct poll *poll_, poll_callback_t callback, void *context, struc
 
     // TODO this is pretty broken with regards to timeouts
     int res = 0;
-    // [T-ish-poll-spin-guard] Consecutive host wakeups that left nothing ready.
+    // [T-shellix-poll-spin-guard] Consecutive host wakeups that left nothing ready.
     unsigned spurious = 0;
     // A finite wait ends when its time is up. The loop below only treats a
     // host wait that returned NO events as a timeout, so a host that keeps
@@ -480,7 +480,7 @@ int poll_wait(struct poll *poll_, poll_callback_t callback, void *context, struc
             break;
         }
 
-        // [T-ish-poll-spin-guard] The last wakeup produced nothing ready.
+        // [T-shellix-poll-spin-guard] The last wakeup produced nothing ready.
         if (woke) {
             woke = false;
             poll_stat_spurious++;
@@ -530,7 +530,7 @@ int poll_wait(struct poll *poll_, poll_callback_t callback, void *context, struc
             saved_errno = errno;  // save immediately before anything clobbers it
         } while (saved_errno == EINTR && sockrestart_should_restart_listen_wait());
         current->blocking = false;
-        // [T-ish-leaked-thread-poll] If do_exit_group's safety valve leaked
+        // [T-shellix-leaked-thread-poll] If do_exit_group's safety valve leaked
         // this thread while it slept, its group is torn down (NULL, or freed
         // memory): every branch below dereferences current->group, and the
         // idle check does so holding pids_lock. A fault there parks the thread
@@ -713,7 +713,7 @@ int poll_spin_control(const char *cmd, size_t len) {
 }
 
 void poll_destroy(struct poll *poll) {
-    // [T-ish-poll-member-race] A member fd's last close can run at the same
+    // [T-shellix-poll-member-race] A member fd's last close can run at the same
     // time: poll_cleanup_fd() holds fd->poll_lock, takes poll->lock, unlinks
     // its poll_fd and moves it to the freelist. Walking the members without
     // poll->lock raced it - both sides unlinked the same poll_fd (one of them
@@ -807,7 +807,7 @@ static int real_poll_update(struct real_poll *real, int fd, int types, void *dat
         // Set the low water mark really high so we'll only get woken up on a hangup
         e[0].fflags = NOTE_LOWAT;
         e[0].data = INT_MAX;
-        // [T-ish-poll-spin-guard] xnu clamps the low water mark of a pipe to
+        // [T-shellix-poll-spin-guard] xnu clamps the low water mark of a pipe to
         // its buffer size, so a FULL pipe fires EVFILT_READ anyway, level-
         // triggered, while the guest check (rightly) reports no hangup. A
         // reader that probes before reading - the Rust runtime polls fds 0-2

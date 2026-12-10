@@ -1,4 +1,4 @@
-# compare.py <ish> <fakefs with gcc> <set>: run in the guest (restarting after crashes) and compare
+# compare.py <shellix> <fakefs with gcc> <set>: run in the guest (restarting after crashes) and compare
 import subprocess,os,sys,collections
 B,FS,S=sys.argv[1:4]; G=[B,'-f',FS]
 def g(c,inp=None,t=600): return subprocess.run(G+['/bin/sh','-c','export PATH=/usr/bin:/bin; '+c],input=inp,capture_output=True,timeout=t)

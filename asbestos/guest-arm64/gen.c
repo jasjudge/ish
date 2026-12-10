@@ -895,7 +895,7 @@ static void gen(struct gen_state *state, unsigned long thing) {
             // the Swift UI side -- because one guest process asked for more
             // memory than was available. Record the failure instead and let the
             // compile fail; the run loop raises INT_GPF, which kills only the
-            // guest process that could not be compiled. [T-ish-jit-oom-abort]
+            // guest process that could not be compiled. [T-shellix-jit-oom-abort]
             state->oom = true;
             return;
         }
@@ -2073,7 +2073,7 @@ static int gen_branch(struct gen_state *state, uint32_t insn) {
         // IC IVAU (Invalidate icache by VA to PoU): d50b752x
         // This is the architectural signal that the guest modified code at
         // the given address (self-modifying code: JIT repatching, inline
-        // cache updates, lazy stub linking). It must NOT be a NOP: iSH only
+        // cache updates, lazy stub linking). It must NOT be a NOP: Shellix only
         // invalidates translated blocks on a write-TLB-miss, so a store
         // through an already-writable TLB entry to a page with compiled
         // blocks leaves them stale. JSC/bun repatches JIT code in place and

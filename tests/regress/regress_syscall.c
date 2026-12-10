@@ -6,8 +6,8 @@
 //
 // Build for the guest (static, so no rootfs libc is required):
 //   aarch64-linux-musl-gcc -static -O0 -o regress_syscall regress_syscall.c
-// Run inside iSH:
-//   ish -r <rootfs> /tmp/regress_syscall
+// Run inside Shellix:
+//   shellix -r <rootfs> /tmp/regress_syscall
 //
 // Exit status is 0 when every case passes, 1 otherwise. See tests/regress/run.sh.
 

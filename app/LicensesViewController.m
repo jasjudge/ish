@@ -1,6 +1,6 @@
 //
 //  LicensesViewController.m
-//  iSH
+//  Shellix
 //
 
 #import "LicensesViewController.h"

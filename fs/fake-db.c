@@ -377,7 +377,7 @@ int fake_db_init(struct fakefs_db *fs, const char *db_path, int root_fd) {
     }
     sqlite3_finalize(statement);
 
-    // [T-ish-fakefs-mount-orphans] Delete orphaned stats. Only inodes that lost
+    // [T-shellix-fakefs-mount-orphans] Delete orphaned stats. Only inodes that lost
     // a path and whose cleanup never ran (the process died while the file was
     // still open) can be orphans, and those are listed in `orphans` -- the
     // full-table `not exists` sweep this replaces cost ~0.3 s per mount on a

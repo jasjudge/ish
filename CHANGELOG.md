@@ -4,7 +4,7 @@ Changes made in this fork by [jasjudge](https://github.com/jasjudge), compared t
 
 ## Unreleased: ARM64
 
-- The app's program is named `Shellix` instead of `iSH`, and the Files extension `ShellixFileProvider` instead of `iSHFileProvider`. This is the name crash reports show. The bundle ID stays the same, so nothing is lost when updating. The color preview in the appearance settings shows `gYw` instead of `iSH`.
+- Renamed everything named iSH or ish to Shellix, except where iSH is credited and the paths that programs use. The app's program is `Shellix` and the Files extension is `ShellixFileProvider`, which is the name crash reports show. The project is `Shellix.xcodeproj` with the `Shellix` scheme, the Mac program is `build/shellix`, the settings are `SHELLIX_LOG`, `SHELLIX_PRECOMPILED_GPL3` and the other `SHELLIX_` names, and built-in commands are turned off with `SHELLIX_BUILTINS=0`. The names inside the code and the precompiled code changed too. `/proc/ish`, `/ish` and the `app.ish.` prefix of stored extended attributes stay the same, so filesystems and programs keep working. The bundle ID stays the same, so nothing is lost when updating. The color samples in the appearance settings and in `/proc/ish/colors` show `gYw`.
 - The version is now 1.0.
 - Added `shellix-test` (`tests/device`), a test anyone can run on their device that writes the results to `test.out`, and a "Test results" form for sending them on GitHub. The package is in shellix-repo.
 - Removed "native offload" from OpenMinis, which could run a Mac program in place of a Linux one, or native code in place of some functions. The app never turned it on, it can't start other programs on iOS anyway, and the Mac command-line option for it (`-n`) is gone. Programs are made faster with the precompiled code instead.
@@ -137,13 +137,23 @@ Changes made in this fork by [jasjudge](https://github.com/jasjudge), compared t
 - `.github/workflows/upload-build.yml`
 - `.gitignore`
 - `.gitmodules`
+- `app/AboutAppearanceViewController.h`
 - `app/AboutAppearanceViewController.m`
+- `app/AboutExternalKeyboardViewController.h`
+- `app/AboutExternalKeyboardViewController.m`
+- `app/AboutNavigationController.h`
+- `app/AboutNavigationController.m`
+- `app/AboutViewController.h`
 - `app/AboutViewController.m`
 - `app/AccessibilityFixes.m`
+- `app/AltIconViewController.h`
 - `app/AltIconViewController.m`
 - `app/App.xcconfig`
 - `app/AppDelegate.h`
 - `app/AppDelegate.m`
+- `app/AppGroup.h`
+- `app/AppGroup.m`
+- `app/ArrowBarButton.h`
 - `app/ArrowBarButton.m`
 - `app/Assets.xcassets/AppIcon.appiconset/Contents.json`
 - `app/Assets.xcassets/AppIcon.appiconset/Dark.png`
@@ -152,12 +162,31 @@ Changes made in this fork by [jasjudge](https://github.com/jasjudge), compared t
 - `app/Assets.xcassets/DefaultIcon.imageset/Contents.json`
 - `app/Assets.xcassets/DefaultIcon.imageset/Dark.png`
 - `app/Assets.xcassets/DefaultIcon.imageset/Light.png`
+- `app/BarButton.h`
+- `app/BarButton.m`
 - `app/Base.lproj/About.storyboard`
 - `app/Base.lproj/Terminal.storyboard`
 - `app/CurrentRoot.h`
 - `app/CurrentRoot.m`
+- `app/DelayedUITask.h`
+- `app/DelayedUITask.m`
+- `app/ExceptionExfiltrator.h`
+- `app/ExceptionExfiltrator.m`
+- `app/FileProvider/FileProviderEnumerator.h`
+- `app/FileProvider/FileProviderEnumerator.m`
+- `app/FileProvider/FileProviderExtension.h`
+- `app/FileProvider/FileProviderExtension.m`
+- `app/FileProvider/FileProviderItem.h`
+- `app/FileProvider/FileProviderItem.m`
+- `app/FileProvider/iSHFileProvider.entitlements` (renamed to `app/FileProvider/ShellixFileProvider.entitlements`)
+- `app/FileProvider/NSError+ISHErrno.h` (renamed to `app/FileProvider/NSError+ShellixErrno.h`)
+- `app/FileProvider/NSError+ISHErrno.m` (renamed to `app/FileProvider/NSError+ShellixErrno.m`)
+- `app/FontPickerViewController.h`
+- `app/FontPickerViewController.m`
 - `app/gen_apk_repositories.py`
 - `app/gen_root.py`
+- `app/hook.c`
+- `app/hook.h`
 - `app/Icons/braces.png`
 - `app/Icons/fold.png`
 - `app/Icons/Icons.plist`
@@ -169,8 +198,10 @@ Changes made in this fork by [jasjudge](https://github.com/jasjudge), compared t
 - `app/Icons/pixel.png`
 - `app/Info.plist`
 - `app/IOSCalls.m` (removed)
-- `app/iSH.entitlements`
-- `app/iSH.xcconfig`
+- `app/iOSFS.h`
+- `app/iOSFS.m`
+- `app/iSH.entitlements` (renamed to `app/Shellix.entitlements`)
+- `app/iSH.xcconfig` (renamed to `app/Shellix.xcconfig`)
 - `app/Linux.xcconfig` (removed)
 - `app/LinuxInterop.c` (removed)
 - `app/LinuxInterop.h` (removed)
@@ -179,30 +210,54 @@ Changes made in this fork by [jasjudge](https://github.com/jasjudge), compared t
 - `app/LinuxTTY.c` (removed)
 - `app/LocationDevice.h` (removed)
 - `app/LocationDevice.m` (removed)
+- `app/main.m`
 - `app/NotLinux.xcconfig` (removed)
+- `app/NSObject+SaneKVO.h`
+- `app/NSObject+SaneKVO.m`
+- `app/PassthroughView.h`
+- `app/PassthroughView.m`
 - `app/PasteboardDeviceLinux.c` (removed)
+- `app/ProgressReportViewController.h`
+- `app/ProgressReportViewController.m`
 - `app/Project.xcconfig`
 - `app/ProjectDebug.xcconfig`
 - `app/ProjectDebugLinux.xcconfig` (removed)
 - `app/ProjectRelease.xcconfig`
 - `app/ProjectReleaseLinux.xcconfig` (removed)
+- `app/Roots.h`
 - `app/Roots.m`
+- `app/RootsTableViewController.h`
 - `app/RootsTableViewController.m`
+- `app/SceneDelegate.h`
 - `app/SceneDelegate.m`
+- `app/ScrollbarView.h`
+- `app/ScrollbarView.m`
 - `app/StaticLibLinux.xcconfig` (removed)
 - `app/StaticLibLinuxUser.xcconfig` (removed)
 - `app/Terminal.h`
 - `app/Terminal.m`
 - `app/terminal/term.js`
+- `app/TerminalView.h`
 - `app/TerminalView.m`
 - `app/TerminalViewController.h`
 - `app/TerminalViewController.m`
+- `app/Theme.h`
 - `app/Theme.m`
+- `app/ThemesViewController.h`
+- `app/ThemesViewController.m`
+- `app/ThemeViewController.h`
+- `app/ThemeViewController.m`
+- `app/UIApplication+OpenURL.h`
+- `app/UIApplication+OpenURL.m`
+- `app/UITests/Screenshots.m`
+- `app/UITests/Screenshots.xctestplan`
 - `app/UIViewController+Extras.h`
 - `app/UIViewController+Extras.m`
+- `app/UpgradeRootViewController.h`
 - `app/UpgradeRootViewController.m`
 - `app/UserPreferences.h`
 - `app/UserPreferences.m`
+- `app/ViewController.h`
 - `app/xcode-meson.sh`
 - `asbestos/asbestos.c`
 - `asbestos/asbestos.h`
@@ -210,6 +265,7 @@ Changes made in this fork by [jasjudge](https://github.com/jasjudge), compared t
 - `asbestos/gen.h`
 - `asbestos/helpers.c`
 - `asbestos/offsets.c`
+- `debug.h`
 - `deps/aports` (removed)
 - `deps/clone-linux.sh` (removed)
 - `deps/kconfig-fragment.sh` (removed)
@@ -224,8 +280,11 @@ Changes made in this fork by [jasjudge](https://github.com/jasjudge), compared t
 - `emu/mmu.h`
 - `emu/tlb.c`
 - `emu/tlb.h`
+- `fastlane/Appfile`
+- `fastlane/Deliverfile`
 - `fastlane/Fastfile`
 - `fastlane/footer.txt`
+- `fastlane/Matchfile`
 - `fs/adhoc.c`
 - `fs/devices.h`
 - `fs/dir.c`
@@ -248,8 +307,9 @@ Changes made in this fork by [jasjudge](https://github.com/jasjudge), compared t
 - `fs/poll.c`
 - `fs/poll.h`
 - `fs/proc.c`
-- `fs/proc/ish.c`
-- `fs/proc/ish.h`
+- `fs/proc.h`
+- `fs/proc/ish.c` (renamed to `fs/proc/shellix.c`)
+- `fs/proc/ish.h` (renamed to `fs/proc/shellix.h`)
 - `fs/proc/pid.c`
 - `fs/proc/root.c`
 - `fs/real.c`
@@ -262,6 +322,9 @@ Changes made in this fork by [jasjudge](https://github.com/jasjudge), compared t
 - `fs/tty.c`
 - `fs/videoenc.c`
 - `fs/videoenc.h`
+- `ish-gdb.gdb` (renamed to `shellix-gdb.gdb`)
+- `ish-lldb.lldb` (renamed to `shellix-lldb.lldb`)
+- `iSH.xcodeproj` (renamed to `Shellix.xcodeproj`)
 - `iSH.xcodeproj/project.pbxproj`
 - `iSH.xcodeproj/xcshareddata/xcschemes/iSH+Linux.xcscheme` (removed)
 - `kernel/calls.c`
@@ -280,6 +343,7 @@ Changes made in this fork by [jasjudge](https://github.com/jasjudge), compared t
 - `kernel/getset.c`
 - `kernel/init.c`
 - `kernel/ipc.c`
+- `kernel/log.c`
 - `kernel/memory.c`
 - `kernel/memory.h`
 - `kernel/misc.c`
@@ -319,6 +383,7 @@ Changes made in this fork by [jasjudge](https://github.com/jasjudge), compared t
 - `tests/e2e` (removed)
 - `tests/manual` (removed)
 - `tools/fakefs.c`
+- `tools/fakefsify.c`
 - `tools/meson.build`
 - `tools/ptraceomatic-config.h` (removed)
 - `tools/ptraceomatic-gdb.gdb` (removed)

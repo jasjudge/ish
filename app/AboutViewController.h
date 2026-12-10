@@ -1,6 +1,6 @@
 //
 //  AboutViewController.h
-//  iSH
+//  Shellix
 //
 //  Created by Theodore Dubois on 9/23/18.
 //

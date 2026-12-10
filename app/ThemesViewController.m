@@ -1,6 +1,6 @@
 //
 //  ThemesViewController.m
-//  iSH
+//  Shellix
 //
 //  Created by Saagar Jha on 2/25/22.
 //

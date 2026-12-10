@@ -21,13 +21,13 @@ void shellix_set_fork_guard(shellix_fork_guard_t guard) {
     atomic_store_explicit(&g_fork_guard, guard, memory_order_release);
 }
 
-// [T-ish-cpu-top] Successful clone()/fork() count, read by the host [CPUTop] sampler.
+// [T-shellix-cpu-top] Successful clone()/fork() count, read by the host [CPUTop] sampler.
 _Atomic uint64_t shellix_guest_forks;
-// [T-ish-freeze-watch] See kernel/task.h.
+// [T-shellix-freeze-watch] See kernel/task.h.
 _Atomic uint64_t shellix_guest_syscalls;
 _Atomic int64_t shellix_live_guest_procs;
 
-// [T-ish-fork-rate] Fork-rate governor.
+// [T-shellix-fork-rate] Fork-rate governor.
 //
 // Why: a 40-way `while :; do /bin/true; done` storm forks ~1200 times/s on an
 // iPhone at ~4.2 ms CPU each (JIT recompilation dominates), i.e. it eats every
@@ -66,7 +66,7 @@ void shellix_set_fork_rate_limit(unsigned per_sec, unsigned burst) {
     fork_rate_last_ns = fork_rate_now_ns();
     pthread_mutex_unlock(&fork_rate_lock);
     atomic_store(&fork_rate_env_checked, 1);
-    printk("[iSH][ForkRate] limit=%u/s burst=%u\n", per_sec, burst);
+    printk("[Shellix][ForkRate] limit=%u/s burst=%u\n", per_sec, burst);
 }
 
 void shellix_fork_rate_stats(uint64_t *throttled, uint64_t *bypassed, uint64_t *sleep_ns) {
@@ -164,7 +164,7 @@ static void fork_rate_wait(struct task *task) {
 static struct tgroup *tgroup_copy(struct tgroup *old_group) {
     struct tgroup *group = malloc(sizeof(struct tgroup));
     *group = *old_group;
-    atomic_fetch_add_explicit(&shellix_live_guest_procs, 1, memory_order_relaxed);   // [T-ish-freeze-watch]
+    atomic_fetch_add_explicit(&shellix_live_guest_procs, 1, memory_order_relaxed);   // [T-shellix-freeze-watch]
     list_init(&group->threads);
     list_add(&old_group->pgroup, &group->pgroup);
     list_add(&old_group->session, &group->session);
@@ -304,7 +304,7 @@ static dword_t do_clone(dword_t flags, addr_t stack, addr_t ptid, addr_t tls, ad
             if (err < 0)
                 return (dword_t) err;
         }
-        fork_rate_wait(current);   // [T-ish-fork-rate]
+        fork_rate_wait(current);   // [T-shellix-fork-rate]
     }
 
     struct task *task = task_create_(current);
@@ -346,10 +346,10 @@ static dword_t do_clone(dword_t flags, addr_t stack, addr_t ptid, addr_t tls, ad
     // (each guest thread costs a host thread plus its stack). Report it to the
     // guest as clone() failing -- the alternative is a task that exists but
     // never runs, and a vfork parent that waits on it forever.
-    // [T-ish-jit-oom-abort]
+    // [T-shellix-jit-oom-abort]
     int start_err = task_start(task);
     if (start_err >= 0)
-        atomic_fetch_add(&shellix_guest_forks, 1);   // [T-ish-cpu-top]
+        atomic_fetch_add(&shellix_guest_forks, 1);   // [T-shellix-cpu-top]
     if (start_err < 0) {
         if (flags & CLONE_VFORK_) {
             lock(&task->general_lock);
@@ -408,7 +408,7 @@ dword_t sys_clone(dword_t flags, addr_t stack, addr_t ptid, addr_t tls, addr_t c
 }
 
 // Linux clone3 clone_args structure (uapi/linux/sched.h). All fields u64.
-// We read only the subset iSH's sys_clone supports.
+// We read only the subset Shellix's sys_clone supports.
 struct clone_args_ {
     uint64_t flags;         // CLONE_* flags (NOT combined with exit_signal)
     uint64_t pidfd;         // ptr: where to store pidfd

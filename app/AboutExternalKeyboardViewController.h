@@ -1,6 +1,6 @@
 //
 //  CapsLockMappingViewController.h
-//  iSH
+//  Shellix
 //
 //  Created by Theodore Dubois on 12/2/18.
 //

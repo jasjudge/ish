@@ -18,7 +18,7 @@ struct inode_data {
 
     uint32_t socket_id;
 
-    // [T-ish-inode-orphan-pending] Set by inode_check_orphaned when a path
+    // [T-shellix-inode-orphan-pending] Set by inode_check_orphaned when a path
     // was removed while this inode was still open, so inode_release knows a
     // metadata cleanup was deferred to the last close. Every other last
     // close skips fs->inode_orphaned entirely: that call is a SQLite write

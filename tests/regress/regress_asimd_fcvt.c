@@ -2,7 +2,7 @@
 // FCVTN/FCVTN2, FCVTL/FCVTL2 and FCVTXN/FCVTXN2 had no gadget in the
 // guest-arm64 Asbestos backend, so any guest executing one was killed outright
 // (numpy's float64<->float32 .astype() hits them). These are mandatory
-// ARMv8.0-A Advanced SIMD instructions and iSH advertises `asimd`.
+// ARMv8.0-A Advanced SIMD instructions and Shellix advertises `asimd`.
 //
 // Every expected value here was taken from running the same helpers natively
 // on an Apple Silicon host, so this checks the emulated result bit-for-bit
@@ -10,7 +10,7 @@
 //
 // Build:  aarch64-linux-musl-gcc -static -O0 -o regress_asimd_fcvt
 //             regress_asimd_fcvt.c regress_asimd_fcvt.S
-// Run:    ish -r <rootfs> /tmp/regress_asimd_fcvt
+// Run:    shellix -r <rootfs> /tmp/regress_asimd_fcvt
 // Exit status is 0 when every case passes.
 //
 // The instructions live in a separate .S file on purpose: with inline asm the

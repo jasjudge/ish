@@ -161,7 +161,7 @@ dword_t sys_prlimit64(pid_t_ pid, dword_t resource, addr_t new_limit_addr, addr_
     return 0;
 }
 
-// [T-ish-port-leak-probe] Mach-port accounting hooks for the embedding app.
+// [T-shellix-port-leak-probe] Mach-port accounting hooks for the embedding app.
 //
 // The real implementations live in the Minis app's Swift side
 // (ResourceDiagnostics, exported via @_cdecl) and exist only when this
@@ -189,7 +189,7 @@ struct rusage_ rusage_get_current() {
 #elif __APPLE__
     thread_basic_info_data_t info;
     mach_msg_type_number_t count = THREAD_BASIC_INFO_COUNT;
-    // [T-ish-port-leak-probe] `mach_thread_self()` returns a SEND RIGHT that
+    // [T-shellix-port-leak-probe] `mach_thread_self()` returns a SEND RIGHT that
     // the caller owns and must deallocate. This call site never did, and it is
     // reached from do_exit (exit.c:125) — i.e. exactly once per guest task
     // teardown, which is the shape the field data shows: port_count tracked

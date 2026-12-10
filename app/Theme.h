@@ -1,6 +1,6 @@
 //
 //  Theme.h
-//  iSH
+//  Shellix
 //
 //  Created by Saagar Jha on 2/25/22.
 //
@@ -46,7 +46,7 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)replaceWithUserTheme:(Theme *)theme;
 @end
 
-@interface UIColor (iSH)
+@interface UIColor (Shellix)
 - (nullable instancetype)shellix_initWithHexString:(NSString *)string;
 @end
 

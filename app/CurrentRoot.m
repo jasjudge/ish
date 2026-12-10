@@ -1,6 +1,6 @@
 //
 //  CurrentRoot.m
-//  iSH
+//  Shellix
 //
 //  Created by Theodore Dubois on 11/4/21.
 //
@@ -135,7 +135,7 @@ static void FsInstallCommands(void) {
 }
 
 void FsInitialize(void) {
-    // /ish/version is the last ish version that opened this root. Used to migrate the filesystem.
+    // /ish/version is the last shellix version that opened this root. Used to migrate the filesystem.
     char buf[1000];
     ssize_t n = read_file("/ish/version", buf, sizeof(buf));
     if (n >= 0) {

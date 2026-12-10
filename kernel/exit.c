@@ -76,7 +76,7 @@ noreturn void do_exit(int status) {
         current = NULL;
         pthread_exit(NULL);
     }
-    // [T-ish-exit-valve-progress] From here on this thread is leaving; tell
+    // [T-shellix-exit-valve-progress] From here on this thread is leaving; tell
     // do_exit_group's safety valve not to give up on it while it waits for
     // pids_lock below.
     atomic_store(&current->exit_started, true);
@@ -107,7 +107,7 @@ noreturn void do_exit(int status) {
 
     // release all our resources (may already be NULL if force-released by do_exit_group)
     //
-    // [T-ish-exit-mm-general-lock] general_lock protects task->mm/task->mem
+    // [T-shellix-exit-mm-general-lock] general_lock protects task->mm/task->mem
     // against procfs: /proc/<pid>/{cmdline,environ,stat,statm,maps,mem} take
     // general_lock, check task->mm, then read through task->mem holding only
     // mem->lock as a READER. exec already swaps the mm under general_lock for
@@ -124,7 +124,7 @@ noreturn void do_exit(int status) {
     // Publish "no memory" under general_lock FIRST, then destroy OUTSIDE it: a
     // reader that got in before us holds general_lock for its whole read, so
     // we cannot reach the destroy until it is done; a reader that comes after
-    // sees NULL and returns ESRCH-ish. Never destroy under general_lock —
+    // sees NULL and returns ESRCH-shellix. Never destroy under general_lock —
     // mem_destroy closes fds and may take other locks.
     if (current->mm != NULL) {
         lock(&current->general_lock);
@@ -133,7 +133,7 @@ noreturn void do_exit(int status) {
         current->mem = NULL;
         unlock(&current->general_lock);
         mm_release_from(mm, "do_exit");
-        // [T-ish-mm-leak-refcount-handoff] We just released it, so the pthread
+        // [T-shellix-mm-leak-refcount-handoff] We just released it, so the pthread
         // cleanup handler must NOT release again.
         current->mm_release_deferred = false;
     }
@@ -309,7 +309,7 @@ noreturn void do_exit_group(int status) {
         // Poll the thread count until only current thread remains
         int max_wait_ms = 500 + thread_count * 10;  // Scale with thread count
         if (max_wait_ms > 5000) max_wait_ms = 5000;  // Cap at 5s
-        // [T-ish-exit-valve-poll-floor] A thread waiting in poll_wait/epoll
+        // [T-shellix-exit-valve-poll-floor] A thread waiting in poll_wait/epoll
         // notices doing_group_exit at the latest on its next bounded host
         // wakeup, which is up to 1 s away (fs/poll.c bounded_timeout) when the
         // SIGUSR1 kick is missed. A budget under that orphans healthy threads:
@@ -324,7 +324,7 @@ noreturn void do_exit_group(int status) {
         int waited_ms = 0;
         int last_remaining = -1;
 
-        // [T-ish-exit-valve-progress] Threads that have already entered
+        // [T-shellix-exit-valve-progress] Threads that have already entered
         // do_exit are not stuck: they leave the group as soon as they get
         // pids_lock, which many processes exiting at once (several agent
         // shells, a Go program's dozen threads each) can keep busy for well
@@ -412,7 +412,7 @@ noreturn void do_exit_group(int status) {
             int leaked = 0;
             struct task *task_tmp;
             list_for_each_entry_safe(&group->threads, task, task_tmp, group_links) {
-                // [T-ish-exit-valve-progress] Never orphan a thread that is
+                // [T-shellix-exit-valve-progress] Never orphan a thread that is
                 // already inside do_exit unless it outlasted the cap: it is
                 // about to touch its group and sighand, which must stay alive.
                 if (task != current && !task->exiting &&
@@ -424,7 +424,7 @@ noreturn void do_exit_group(int status) {
                         sighand_release(task->sighand);
                         task->sighand = NULL;
                     }
-                    // [T-ish-mem-uaf-user-write / T-ish-mm-leak-refcount-handoff]
+                    // [T-shellix-mem-uaf-user-write / T-shellix-mm-leak-refcount-handoff]
                     // DO NOT mm_release() a stuck thread's mm HERE. This thread
                     // is, by definition, still running inside an uninterruptible
                     // host syscall (e.g. sys_read → user_write blocked on a
@@ -441,9 +441,9 @@ noreturn void do_exit_group(int status) {
                     // unblocks and re-enters do_exit(), that mm_release()s and
                     // clears the flag, so cleanup won't double-free.
                     task->mm_release_deferred = true;
-                    // [T-ish-mm-diag] Unconditional (not exec-trace gated): one
+                    // [T-shellix-mm-diag] Unconditional (not exec-trace gated): one
                     // line per leaked thread, once — the flag above is set once.
-                    printk("[iSH][SAFETY-VALVE] tid=%d (group pid=%d) marked mm_release_deferred, mm=%p refcount=%u\n",
+                    printk("[Shellix][SAFETY-VALVE] tid=%d (group pid=%d) marked mm_release_deferred, mm=%p refcount=%u\n",
                            task->pid, current->pid, (void *) task->mm,
                            task->mm ? (unsigned) task->mm->refcount : 0u);
                     if (task->files != NULL) {
@@ -459,10 +459,10 @@ noreturn void do_exit_group(int status) {
             }
             unlock(&group->lock);
             unlock(&pids_lock);
-            // [T-ish-mm-diag] Unconditional: do_exit_group runs once per
+            // [T-shellix-mm-diag] Unconditional: do_exit_group runs once per
             // process, so this is at most one line per exiting process.
             if (leaked > 0)
-                printk("[iSH][SAFETY-VALVE] pid=%d leaked %d stuck threads, mm_release deferred\n",
+                printk("[Shellix][SAFETY-VALVE] pid=%d leaked %d stuck threads, mm_release deferred\n",
                        current->pid, leaked);
         }
 
@@ -591,7 +591,7 @@ static bool reap_if_zombie(struct task *task, struct siginfo_ *info_out, struct 
     task_leave_session(task);
     list_remove(&task->group->pgroup);
     free(task->group);
-    atomic_fetch_sub_explicit(&shellix_live_guest_procs, 1, memory_order_relaxed);   // [T-ish-freeze-watch]
+    atomic_fetch_sub_explicit(&shellix_live_guest_procs, 1, memory_order_relaxed);   // [T-shellix-freeze-watch]
 
     task_destroy(task);
     return true;
@@ -642,7 +642,7 @@ int do_wait(int idtype, pid_t_ id, struct siginfo_ *info, struct rusage_ *rusage
     lock(&pids_lock);
     int err;
     bool got_signal = false;
-    // [T-ish-waitpid-backoff] Seconds to wait on the next fruitless expiry.
+    // [T-shellix-waitpid-backoff] Seconds to wait on the next fruitless expiry.
     // Local, so each waiter backs off independently.
     time_t wait_backoff_s = 1;
     static const time_t WAIT_BACKOFF_MAX_S = 4;
@@ -722,7 +722,7 @@ retry:
     // Use a bounded timeout to work around macOS condvar issues
     // (pthread_cond_wait can block forever under thread contention).
     //
-    // [T-ish-waitpid-backoff] The timeout BACKS OFF on consecutive fruitless
+    // [T-shellix-waitpid-backoff] The timeout BACKS OFF on consecutive fruitless
     // expiries: 1s, 2s, then 4s. It is a failsafe for a missed wakeup, not
     // the delivery path — a child that exits calls notify() on child_exit
     // (a pthread_cond_broadcast, exit.c), so a normal reap is immediate no
@@ -775,7 +775,7 @@ retry:
         }
     }
     current->blocking = false;
-    // [T-ish-leaked-thread-poll] Same hazard as poll_wait: a thread leaked by
+    // [T-shellix-leaked-thread-poll] Same hazard as poll_wait: a thread leaked by
     // do_exit_group's safety valve while it slept here would go on to rescan
     // current->group (freed) with pids_lock held. Bail out; `error` unlocks.
     if (task_orphaned(current)) {
@@ -812,7 +812,7 @@ error:
 //   deliver SIGNAL_KILL      do_exit_group(sig)     -> low byte is the signal
 //   deliver SIGNAL_STOP      sig << 8 | 0x7f
 //   ptrace stop              signal << 8 | 0x7f
-// Nothing in iSH sets the 0x80 core-dump bit today, so CLD_DUMPED is
+// Nothing in Shellix sets the 0x80 core-dump bit today, so CLD_DUMPED is
 // unreachable in practice; it is handled anyway so this stays correct if
 // core dumps are ever implemented.
 static void waitid_decode_status(struct siginfo_ *info) {
