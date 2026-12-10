@@ -7,6 +7,7 @@ Changes made in this fork by [jasjudge](https://github.com/jasjudge), compared t
 - The version is now 1.0.
 - On iPad with a hardware keyboard, the bar with the extra keys doesn't cover the last lines of the terminal when the app starts.
 - On iPad, the prompt stays visible after rotating the device.
+- The terminal doesn't stay empty when iOS stops its display in the background, for example to free memory. It shows the most recent output again, and programs that are running keep working.
 - Added the `keepalive` command, which keeps Shellix running in the background for a chosen time, like `keepalive 2h`. iOS shows the time that's left, and can still stop it early. This needs iOS 26 or later. See `/proc/ish/keepalive`.
 - `uname -a` includes the version of iOS.
 - Links like `shellix://type?command=apk%20update` open Shellix and type a command, for example from a web page. Shellix asks first, and the command only runs when you press Return.

@@ -20,7 +20,7 @@ typedef struct tty *tty_t;
 typedef struct linux_tty *tty_t;
 #endif
 
-@interface Terminal () <WKScriptMessageHandler> {
+@interface Terminal () <WKScriptMessageHandler, WKNavigationDelegate> {
 #if !ISH_LINUX
     lock_t _dataLock;
     cond_t _dataConsumed;
@@ -33,6 +33,9 @@ typedef struct linux_tty *tty_t;
 @property (nonatomic) NSMutableData *pendingData;
 // sending output is an asynchronous thing due to javascript, this is used to ensure it doesn't happen twice at once
 @property (nonatomic) BOOL outputInProgress;
+// The most recent output, to show it again if the web view's content process is stopped. Only used on the main thread.
+@property (nonatomic) NSMutableData *history;
+@property BOOL reloadingAfterTermination;
 
 @property DelayedUITask *refreshTask;
 @property DelayedUITask *scrollToBottomTask;
@@ -66,6 +69,10 @@ typedef struct linux_tty *tty_t;
 @synthesize webView = _webView;
 
 static const int BUF_SIZE = 1<<14;
+// How much output to keep for showing it again: when there's more than HISTORY_MAX, the oldest is dropped until
+// there's about HISTORY_KEEP left
+static const NSUInteger HISTORY_MAX = 1<<18;
+static const NSUInteger HISTORY_KEEP = 3<<16;
 
 static NSMapTable<NSNumber *, Terminal *> *terminals;
 static NSMapTable<NSUUID *, Terminal *> *terminalsByUUID;
@@ -79,6 +86,7 @@ static NSMapTable<NSUUID *, Terminal *> *terminalsByUUID;
 
         if (self = [super init]) {
             self.pendingData = [[NSMutableData alloc] initWithCapacity:BUF_SIZE];
+            self.history = [NSMutableData new];
             self.refreshTask = [[DelayedUITask alloc] initWithTarget:self action:@selector(refresh)];
             self.scrollToBottomTask = [[DelayedUITask alloc] initWithTarget:self action:@selector(scrollToBottom)];
 #if !ISH_LINUX
@@ -109,6 +117,7 @@ static NSMapTable<NSUUID *, Terminal *> *terminalsByUUID;
         if (@available(macOS 13.3, iOS 16.4, tvOS 16.4, *))
             _webView.inspectable = YES;
         _webView.scrollView.scrollEnabled = NO;
+        _webView.navigationDelegate = self;
         NSURL *xtermHtmlFile = [NSBundle.mainBundle URLForResource:@"term" withExtension:@"html"];
         [_webView loadFileURL:xtermHtmlFile allowingReadAccessToURL:xtermHtmlFile];
     }
@@ -135,10 +144,18 @@ static NSMapTable<NSUUID *, Terminal *> *terminalsByUUID;
 
 - (void)userContentController:(WKUserContentController *)userContentController didReceiveScriptMessage:(WKScriptMessage *)message {
     if ([message.name isEqualToString:@"load"]) {
-        self.loaded = YES;
-        [self.refreshTask schedule];
-        // make sure this setting works if it's set before loading
-        self.enableVoiceOverAnnounce = self.enableVoiceOverAnnounce;
+        if (self.reloadingAfterTermination) {
+            // Show the most recent output again, before anything new
+            self.reloadingAfterTermination = NO;
+            NSString *js = [NSString stringWithFormat:@"exports.replay(\"%@\")", [Terminal javaScriptString:self.history]];
+            [self.webView evaluateJavaScript:js completionHandler:^(id result, NSError *error) {
+                if (error != nil)
+                    NSLog(@"error showing earlier output again: %@", error);
+                [self finishLoading];
+            }];
+            return;
+        }
+        [self finishLoading];
     } else if ([message.name isEqualToString:@"log"]) {
         NSLog(@"%@", message.body);
     } else if ([message.name isEqualToString:@"sendInput"]) {
@@ -149,6 +166,56 @@ static NSMapTable<NSUUID *, Terminal *> *terminalsByUUID;
     } else if ([message.name isEqualToString:@"propUpdate"]) {
         [self setValue:message.body[1] forKey:message.body[0]];
     }
+}
+
+// iOS can stop the web view's content process, for example to free memory while the app is in the background. The
+// page is gone then, and the web view stays empty. Load it again, and show the most recent output again, so that the
+// screen looks like before. The programs themselves never noticed.
+- (void)webViewWebContentProcessDidTerminate:(WKWebView *)webView {
+    NSLog(@"terminal content process stopped, reloading");
+    self.loaded = NO;
+    self.reloadingAfterTermination = YES;
+#if !ISH_LINUX
+    lock(&_dataLock);
+    _outputInProgress = NO;
+    unlock(&_dataLock);
+#else
+    @synchronized (self) {
+        _outputInProgress = NO;
+    }
+#endif
+    NSURL *xtermHtmlFile = [NSBundle.mainBundle URLForResource:@"term" withExtension:@"html"];
+    [webView loadFileURL:xtermHtmlFile allowingReadAccessToURL:xtermHtmlFile];
+}
+
+- (void)addToHistory:(NSData *)data {
+    [self.history appendData:data];
+    if (self.history.length <= HISTORY_MAX)
+        return;
+    // Start after a line break, so that it doesn't start in the middle of an escape sequence
+    NSUInteger start = self.history.length - HISTORY_KEEP;
+    const char *bytes = self.history.bytes;
+    while (start < self.history.length && bytes[start - 1] != '\n')
+        start++;
+    [self.history replaceBytesInRange:NSMakeRange(0, start) withBytes:NULL length:0];
+}
+
+- (void)finishLoading {
+    self.loaded = YES;
+    [self.refreshTask schedule];
+    // make sure this setting works if it's set before loading
+    self.enableVoiceOverAnnounce = self.enableVoiceOverAnnounce;
+}
+
+// Bytes as the inside of a JavaScript string. Only the first 256 code points need escaping, because of the latin-1
+// encoding.
++ (NSString *)javaScriptString:(NSData *)data {
+    NSString *dataString = [[NSString alloc] initWithBytes:data.bytes length:data.length encoding:NSISOLatin1StringEncoding];
+    dataString = [dataString stringByReplacingOccurrencesOfString:@"\\" withString:@"\\\\"];
+    dataString = [dataString stringByReplacingOccurrencesOfString:@"\r" withString:@"\\r"];
+    dataString = [dataString stringByReplacingOccurrencesOfString:@"\n" withString:@"\\n"];
+    dataString = [dataString stringByReplacingOccurrencesOfString:@"\"" withString:@"\\\""];
+    return dataString;
 }
 
 - (void)syncWindowSize {
@@ -268,13 +335,8 @@ static NSMapTable<NSUUID *, Terminal *> *terminalsByUUID;
     }
 #endif
 
-    NSString *dataString = [[NSString alloc] initWithBytes:data.bytes length:data.length encoding:NSISOLatin1StringEncoding];
-    // escape for javascript. only have to worry about the first 256 codepoints, because of the latin-1 encoding.
-    dataString = [dataString stringByReplacingOccurrencesOfString:@"\\" withString:@"\\\\"];
-    dataString = [dataString stringByReplacingOccurrencesOfString:@"\r" withString:@"\\r"];
-    dataString = [dataString stringByReplacingOccurrencesOfString:@"\n" withString:@"\\n"];
-    dataString = [dataString stringByReplacingOccurrencesOfString:@"\"" withString:@"\\\""];
-    NSString *jsToEvaluate = [NSString stringWithFormat:@"exports.write(\"%@\")", dataString];
+    [self addToHistory:data];
+    NSString *jsToEvaluate = [NSString stringWithFormat:@"exports.write(\"%@\")", [Terminal javaScriptString:data]];
     [self.webView evaluateJavaScript:jsToEvaluate completionHandler:^(id result, NSError *error) {
 #if !ISH_LINUX
         lock(&self->_dataLock);

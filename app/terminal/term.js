@@ -67,7 +67,22 @@ exports.write = (data) => {
     term.io.writeUTF16(decoder.decode(lib.codec.stringToCodeUnitArray(data)));
     syncProp('applicationCursor', term.keyboard.applicationCursor);
 };
-term.io.sendString = term.io.onVTKeyStroke = (data) => {
+// Show earlier output again after the page was reloaded. The terminal's automatic answers to questions in it (like
+// where the cursor is) were already sent the first time, so they're not sent again.
+let replaying = false;
+exports.replay = (data) => {
+    replaying = true;
+    try {
+        exports.write(data);
+    } finally {
+        replaying = false;
+    }
+};
+term.io.sendString = (data) => {
+    if (!replaying)
+        native.sendInput(data);
+};
+term.io.onVTKeyStroke = (data) => {
     native.sendInput(data);
 };
 
