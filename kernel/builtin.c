@@ -1478,7 +1478,7 @@ void builtin_exec(const char *file, size_t argc, char *argv, char *envp) {
     if (f_get(1) == NULL)
         return;
     for (const char *e = envp; *e != '\0'; e += strlen(e) + 1)
-        if (strcmp(e, "ISH_BUILTINS=0") == 0)
+        if (strcmp(e, "SHELLIX_BUILTINS=0") == 0)
             return;
 
     struct builtin b = {.name = name, .argc = (int) argc, .envp = envp, .out_fd = 1};

@@ -15,8 +15,8 @@
             <BuildableReference
                BuildableIdentifier = "primary"
                BlueprintIdentifier = "497F6D46254E605F00C82F46"
-               BuildableName = "ish"
-               BlueprintName = "ish"
+               BuildableName = "shellix"
+               BlueprintName = "shellix"
                ReferencedContainer = "container:Shellix.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
@@ -45,8 +45,8 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "497F6D46254E605F00C82F46"
-            BuildableName = "ish"
-            BlueprintName = "ish"
+            BuildableName = "shellix"
+            BlueprintName = "shellix"
             ReferencedContainer = "container:Shellix.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
@@ -62,8 +62,8 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "497F6D46254E605F00C82F46"
-            BuildableName = "ish"
-            BlueprintName = "ish"
+            BuildableName = "shellix"
+            BlueprintName = "shellix"
             ReferencedContainer = "container:Shellix.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>

@@ -91,7 +91,7 @@ for i in range(count):
     paths += random.choice([[]] * 10 + [['missing'], ['/dev/null'], ['.']])
     columns = random.choice([20, 40, 60, 80, 88, 200])
     env = {'PATH': '/bin', 'TERM': 'xterm-256color'}
-    ours, theirs = ls(options + paths, columns, cwd, env), ls(options + paths, columns, cwd, {**env, 'ISH_BUILTINS': '0'})
+    ours, theirs = ls(options + paths, columns, cwd, env), ls(options + paths, columns, cwd, {**env, 'SHELLIX_BUILTINS': '0'})
     problem = None
     if ours != theirs:
         plain = re.sub(r'\x1b\[[\d;]*m', '', ours[1])

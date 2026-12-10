@@ -107,15 +107,15 @@
 		497F6D3C254E5EA600C82F46 /* timer.c in Sources */ = {isa = PBXBuildFile; fileRef = 497F6CCD254E5CC800C82F46 /* timer.c */; };
 		497F6D3D254E5EA600C82F46 /* main.c in Sources */ = {isa = PBXBuildFile; fileRef = BB7D93822087C2890008DA78 /* main.c */; };
 		497F6D5C254E609700C82F46 /* main.c in Sources */ = {isa = PBXBuildFile; fileRef = BB7D93822087C2890008DA78 /* main.c */; };
-		497F6D87254E62E100C82F46 /* libish.a in Frameworks */ = {isa = PBXBuildFile; fileRef = BB13F7DC200AD81D003D1C4D /* libish.a */; };
+		497F6D87254E62E100C82F46 /* libshellix.a in Frameworks */ = {isa = PBXBuildFile; fileRef = BB13F7DC200AD81D003D1C4D /* libshellix.a */; };
 		49FF844B2A06249F00850B7A /* ExceptionExfiltrator.m in Sources */ = {isa = PBXBuildFile; fileRef = 49FF844A2A06249F00850B7A /* ExceptionExfiltrator.m */; };
 		BB0F552E239F8A790032A2A1 /* Icons.plist in Resources */ = {isa = PBXBuildFile; fileRef = BB0F552D239F8A790032A2A1 /* Icons.plist */; };
 		BB10E5C9248DBAAC009C7A74 /* libarchive.a in Frameworks */ = {isa = PBXBuildFile; fileRef = BB10E5C8248DBAA1009C7A74 /* libarchive.a */; };
 		BB10E5D0248DC21D009C7A74 /* Roots.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = BB10E5CF248DC21D009C7A74 /* Roots.storyboard */; };
-		BB13F7EA200ADCED003D1C4D /* libish.a in Frameworks */ = {isa = PBXBuildFile; fileRef = BB13F7DC200AD81D003D1C4D /* libish.a */; };
+		BB13F7EA200ADCED003D1C4D /* libshellix.a in Frameworks */ = {isa = PBXBuildFile; fileRef = BB13F7DC200AD81D003D1C4D /* libshellix.a */; };
 		BB21A1702689048200BD19B4 /* libfakefs.a in Frameworks */ = {isa = PBXBuildFile; fileRef = BB21A16F2689041500BD19B4 /* libfakefs.a */; };
 		BB21A18426890C7E00BD19B4 /* libfakefs.a in Frameworks */ = {isa = PBXBuildFile; fileRef = BB21A16F2689041500BD19B4 /* libfakefs.a */; };
-		BB21A1862689500000BD19B4 /* libish_emu.a in Frameworks */ = {isa = PBXBuildFile; fileRef = BBFB2C5B2590257E00545EAB /* libish_emu.a */; };
+		BB21A1862689500000BD19B4 /* libshellix_emu.a in Frameworks */ = {isa = PBXBuildFile; fileRef = BBFB2C5B2590257E00545EAB /* libshellix_emu.a */; };
 		BB28C79226896B1F00BDC834 /* AboutAppearanceViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = 9A28E4E9219A8B670073D200 /* AboutAppearanceViewController.m */; };
 		BB28C79326896B1F00BDC834 /* AltIconViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = BB267FA523A48F1500ED7CAF /* AltIconViewController.m */; };
 		BB28C79426896B1F00BDC834 /* AboutNavigationController.m in Sources */ = {isa = PBXBuildFile; fileRef = BB1D9D92234A8FE100F364E8 /* AboutNavigationController.m */; };
@@ -177,8 +177,8 @@
 		BBD23D77258DA4BC003DCB40 /* SnapshotHelper.swift in Sources */ = {isa = PBXBuildFile; fileRef = BBD23D76258DA4BC003DCB40 /* SnapshotHelper.swift */; };
 		BBE64AC22A198FCC00589372 /* ExceptionExfiltrator.m in Sources */ = {isa = PBXBuildFile; fileRef = 49FF844A2A06249F00850B7A /* ExceptionExfiltrator.m */; };
 		BBECF3BC26913F1600DEC937 /* AppDelegate.m in Sources */ = {isa = PBXBuildFile; fileRef = BB792B541F96D90D00FFB7A4 /* AppDelegate.m */; };
-		BBFB2C7E259026C200545EAB /* libish_emu.a in Frameworks */ = {isa = PBXBuildFile; fileRef = BBFB2C5B2590257E00545EAB /* libish_emu.a */; };
-		BBFB2CEC2590296B00545EAB /* libish_emu.a in Frameworks */ = {isa = PBXBuildFile; fileRef = BBFB2C5B2590257E00545EAB /* libish_emu.a */; };
+		BBFB2C7E259026C200545EAB /* libshellix_emu.a in Frameworks */ = {isa = PBXBuildFile; fileRef = BBFB2C5B2590257E00545EAB /* libshellix_emu.a */; };
+		BBFB2CEC2590296B00545EAB /* libshellix_emu.a in Frameworks */ = {isa = PBXBuildFile; fileRef = BBFB2C5B2590257E00545EAB /* libshellix_emu.a */; };
 		BBFB55662158644C00DFE6DE /* libresolv.tbd in Frameworks */ = {isa = PBXBuildFile; fileRef = BBFB55652158644C00DFE6DE /* libresolv.tbd */; };
 /* End PBXBuildFile section */
 
@@ -204,7 +204,7 @@
 			containerPortal = BB792B461F96D8E000FFB7A4 /* Project object */;
 			proxyType = 1;
 			remoteGlobalIDString = BB13F7DB200AD81D003D1C4D;
-			remoteInfo = libish;
+			remoteInfo = libshellix;
 		};
 		BB10E5C7248DBAA1009C7A74 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
@@ -232,7 +232,7 @@
 			containerPortal = BB792B461F96D8E000FFB7A4 /* Project object */;
 			proxyType = 1;
 			remoteGlobalIDString = BB13F7DB200AD81D003D1C4D;
-			remoteInfo = libish;
+			remoteInfo = libshellix;
 		};
 		BB13F7E8200AD967003D1C4D /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
@@ -475,7 +475,7 @@
 		497F6CD2254E5CC800C82F46 /* sync.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; path = sync.c; sourceTree = "<group>"; };
 		497F6CD3254E5CC800C82F46 /* bits.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = bits.h; sourceTree = "<group>"; };
 		497F6CE4254E5E4C00C82F46 /* MakeXcodeAutoCompleteWork */ = {isa = PBXFileReference; explicitFileType = "compiled.mach-o.executable"; includeInIndex = 0; path = MakeXcodeAutoCompleteWork; sourceTree = BUILT_PRODUCTS_DIR; };
-		497F6D47254E605F00C82F46 /* ish */ = {isa = PBXFileReference; explicitFileType = "compiled.mach-o.executable"; includeInIndex = 0; path = ish; sourceTree = BUILT_PRODUCTS_DIR; };
+		497F6D47254E605F00C82F46 /* shellix */ = {isa = PBXFileReference; explicitFileType = "compiled.mach-o.executable"; includeInIndex = 0; path = shellix; sourceTree = BUILT_PRODUCTS_DIR; };
 		49FF844A2A06249F00850B7A /* ExceptionExfiltrator.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = ExceptionExfiltrator.m; sourceTree = "<group>"; };
 		49FF844C2A0624AF00850B7A /* ExceptionExfiltrator.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = ExceptionExfiltrator.h; sourceTree = "<group>"; };
 		650B337222EA235C00B4C03E /* PasteboardDevice.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = PasteboardDevice.h; sourceTree = "<group>"; };
@@ -510,7 +510,7 @@
 		BB13F4DC21C5770000343E17 /* NSError+ISHErrno.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "NSError+ISHErrno.h"; sourceTree = "<group>"; };
 		BB13F4DD21C5770000343E17 /* NSError+ISHErrno.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = "NSError+ISHErrno.m"; sourceTree = "<group>"; };
 		BB13F7C8200ACC24003D1C4D /* xcode-meson.sh */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.script.sh; name = "xcode-meson.sh"; path = "app/xcode-meson.sh"; sourceTree = "<group>"; };
-		BB13F7DC200AD81D003D1C4D /* libish.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; includeInIndex = 0; path = libish.a; sourceTree = BUILT_PRODUCTS_DIR; };
+		BB13F7DC200AD81D003D1C4D /* libshellix.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; includeInIndex = 0; path = libshellix.a; sourceTree = BUILT_PRODUCTS_DIR; };
 		BB149E7E256DC97C00F57815 /* PassthroughView.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = PassthroughView.h; sourceTree = "<group>"; };
 		BB149E7F256DC97C00F57815 /* PassthroughView.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = PassthroughView.m; sourceTree = "<group>"; };
 		BB1B9A4223A5E96900414052 /* midnight.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; name = midnight.png; path = app/Icons/midnight.png; sourceTree = SOURCE_ROOT; };
@@ -594,7 +594,7 @@
 		BBD23D95258DEF6B003DCB40 /* Screenshots.xctestplan */ = {isa = PBXFileReference; lastKnownFileType = text; path = Screenshots.xctestplan; sourceTree = "<group>"; };
 		BBEF191E26806364001225BD /* libShellixApp.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; includeInIndex = 0; path = libShellixApp.a; sourceTree = BUILT_PRODUCTS_DIR; };
 		BBEF192C26806546001225BD /* AppLib.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = AppLib.xcconfig; sourceTree = "<group>"; };
-		BBFB2C5B2590257E00545EAB /* libish_emu.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; includeInIndex = 0; path = libish_emu.a; sourceTree = BUILT_PRODUCTS_DIR; };
+		BBFB2C5B2590257E00545EAB /* libshellix_emu.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; includeInIndex = 0; path = libshellix_emu.a; sourceTree = BUILT_PRODUCTS_DIR; };
 		BBFB2CDA259028DC00545EAB /* StaticLib.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = StaticLib.xcconfig; sourceTree = "<group>"; };
 		BBFB55652158644C00DFE6DE /* libresolv.tbd */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.text-based-dylib-definition"; name = libresolv.tbd; path = usr/lib/libresolv.tbd; sourceTree = SDKROOT; };
 		BBFB556F21586C4800DFE6DE /* UIViewController+Extras.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "UIViewController+Extras.h"; sourceTree = "<group>"; };
@@ -612,8 +612,8 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				497F6D87254E62E100C82F46 /* libish.a in Frameworks */,
-				BBFB2C7E259026C200545EAB /* libish_emu.a in Frameworks */,
+				497F6D87254E62E100C82F46 /* libshellix.a in Frameworks */,
+				BBFB2C7E259026C200545EAB /* libshellix_emu.a in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -630,8 +630,8 @@
 			files = (
 				BB28C7AE26896C1D00BDC834 /* libShellixApp.a in Frameworks */,
 				BB21A18426890C7E00BD19B4 /* libfakefs.a in Frameworks */,
-				BB13F7EA200ADCED003D1C4D /* libish.a in Frameworks */,
-				BBFB2CEC2590296B00545EAB /* libish_emu.a in Frameworks */,
+				BB13F7EA200ADCED003D1C4D /* libshellix.a in Frameworks */,
+				BBFB2CEC2590296B00545EAB /* libshellix_emu.a in Frameworks */,
 				BB10E5C9248DBAAC009C7A74 /* libarchive.a in Frameworks */,
 				BBA8E2C1236FF5EA00515F76 /* SystemConfiguration.framework in Frameworks */,
 				BBAEE339249B58E80069EBB5 /* libbz2.tbd in Frameworks */,
@@ -644,7 +644,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				BB21A1862689500000BD19B4 /* libish_emu.a in Frameworks */,
+				BB21A1862689500000BD19B4 /* libshellix_emu.a in Frameworks */,
 				BB21A1702689048200BD19B4 /* libfakefs.a in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -842,10 +842,10 @@
 			children = (
 				BB792B501F96D90D00FFB7A4 /* Shellix.app */,
 				BB88F4902154760800A341FD /* ShellixFileProvider.appex */,
-				BB13F7DC200AD81D003D1C4D /* libish.a */,
-				BBFB2C5B2590257E00545EAB /* libish_emu.a */,
+				BB13F7DC200AD81D003D1C4D /* libshellix.a */,
+				BBFB2C5B2590257E00545EAB /* libshellix_emu.a */,
 				BB41591C255EF9E300E0950C /* ShellixUITests.xctest */,
-				497F6D47254E605F00C82F46 /* ish */,
+				497F6D47254E605F00C82F46 /* shellix */,
 				497F6CE4254E5E4C00C82F46 /* MakeXcodeAutoCompleteWork */,
 				BBEF191E26806364001225BD /* libShellixApp.a */,
 				BB21A16F2689041500BD19B4 /* libfakefs.a */,
@@ -1205,9 +1205,9 @@
 			productReference = 497F6CE4254E5E4C00C82F46 /* MakeXcodeAutoCompleteWork */;
 			productType = "com.apple.product-type.tool";
 		};
-		497F6D46254E605F00C82F46 /* ish */ = {
+		497F6D46254E605F00C82F46 /* shellix */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = 497F6D4B254E605F00C82F46 /* Build configuration list for PBXNativeTarget "ish" */;
+			buildConfigurationList = 497F6D4B254E605F00C82F46 /* Build configuration list for PBXNativeTarget "shellix" */;
 			buildPhases = (
 				497F6D43254E605F00C82F46 /* Sources */,
 				497F6D44254E605F00C82F46 /* Frameworks */,
@@ -1218,14 +1218,14 @@
 			dependencies = (
 				497F6D5B254E609000C82F46 /* PBXTargetDependency */,
 			);
-			name = ish;
-			productName = ish;
-			productReference = 497F6D47254E605F00C82F46 /* ish */;
+			name = shellix;
+			productName = shellix;
+			productReference = 497F6D47254E605F00C82F46 /* shellix */;
 			productType = "com.apple.product-type.tool";
 		};
-		BB13F7DB200AD81D003D1C4D /* libish */ = {
+		BB13F7DB200AD81D003D1C4D /* libshellix */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = BB13F7E2200AD81E003D1C4D /* Build configuration list for PBXNativeTarget "libish" */;
+			buildConfigurationList = BB13F7E2200AD81E003D1C4D /* Build configuration list for PBXNativeTarget "libshellix" */;
 			buildPhases = (
 				BB13F813200AEFAC003D1C4D /* ShellScript */,
 			);
@@ -1234,9 +1234,9 @@
 			dependencies = (
 				BB13F7E9200AD967003D1C4D /* PBXTargetDependency */,
 			);
-			name = libish;
-			productName = libish;
-			productReference = BB13F7DC200AD81D003D1C4D /* libish.a */;
+			name = libshellix;
+			productName = libshellix;
+			productReference = BB13F7DC200AD81D003D1C4D /* libshellix.a */;
 			productType = "com.apple.product-type.library.static";
 		};
 		BB21A1662689041500BD19B4 /* libfakefs */ = {
@@ -1251,7 +1251,7 @@
 				BB21A1672689041500BD19B4 /* PBXTargetDependency */,
 			);
 			name = libfakefs;
-			productName = libish;
+			productName = libshellix;
 			productReference = BB21A16F2689041500BD19B4 /* libfakefs.a */;
 			productType = "com.apple.product-type.library.static";
 		};
@@ -1333,9 +1333,9 @@
 			productReference = BBEF191E26806364001225BD /* libShellixApp.a */;
 			productType = "com.apple.product-type.library.static";
 		};
-		BBFB2C542590257E00545EAB /* libish_emu */ = {
+		BBFB2C542590257E00545EAB /* libshellix_emu */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = BBFB2C582590257E00545EAB /* Build configuration list for PBXNativeTarget "libish_emu" */;
+			buildConfigurationList = BBFB2C582590257E00545EAB /* Build configuration list for PBXNativeTarget "libshellix_emu" */;
 			buildPhases = (
 				BBFB2C572590257E00545EAB /* ShellScript */,
 			);
@@ -1344,9 +1344,9 @@
 			dependencies = (
 				BBFB2C552590257E00545EAB /* PBXTargetDependency */,
 			);
-			name = libish_emu;
-			productName = libish;
-			productReference = BBFB2C5B2590257E00545EAB /* libish_emu.a */;
+			name = libshellix_emu;
+			productName = libshellix;
+			productReference = BBFB2C5B2590257E00545EAB /* libshellix_emu.a */;
 			productType = "com.apple.product-type.library.static";
 		};
 /* End PBXNativeTarget section */
@@ -1435,12 +1435,12 @@
 				BB41591B255EF9E300E0950C /* ShellixUITests */,
 				BB13F7CA200ACC31003D1C4D /* Meson */,
 				BB13F7D0200ACCA2003D1C4D /* Ninja */,
-				BB13F7DB200AD81D003D1C4D /* libish */,
+				BB13F7DB200AD81D003D1C4D /* libshellix */,
 				BB21A1662689041500BD19B4 /* libfakefs */,
-				BBFB2C542590257E00545EAB /* libish_emu */,
+				BBFB2C542590257E00545EAB /* libshellix_emu */,
 				BB4A922324ED9402002F5A96 /* Shellix pre */,
 				497F6CE3254E5E4C00C82F46 /* MakeXcodeAutoCompleteWork */,
-				497F6D46254E605F00C82F46 /* ish */,
+				497F6D46254E605F00C82F46 /* shellix */,
 			);
 		};
 /* End PBXProject section */
@@ -1817,7 +1817,7 @@
 /* Begin PBXTargetDependency section */
 		497F6D5B254E609000C82F46 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
-			target = BB13F7DB200AD81D003D1C4D /* libish */;
+			target = BB13F7DB200AD81D003D1C4D /* libshellix */;
 			targetProxy = 497F6D5A254E609000C82F46 /* PBXContainerItemProxy */;
 		};
 		BB10E5CB248DBAB7009C7A74 /* PBXTargetDependency */ = {
@@ -1832,7 +1832,7 @@
 		};
 		BB13F7E7200AD874003D1C4D /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
-			target = BB13F7DB200AD81D003D1C4D /* libish */;
+			target = BB13F7DB200AD81D003D1C4D /* libshellix */;
 			targetProxy = BB13F7E6200AD874003D1C4D /* PBXContainerItemProxy */;
 		};
 		BB13F7E9200AD967003D1C4D /* PBXTargetDependency */ = {
@@ -2123,7 +2123,7 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
-		497F6D4B254E605F00C82F46 /* Build configuration list for PBXNativeTarget "ish" */ = {
+		497F6D4B254E605F00C82F46 /* Build configuration list for PBXNativeTarget "shellix" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				497F6D4C254E605F00C82F46 /* Debug-ApplePleaseFixFB19282108 */,
@@ -2150,7 +2150,7 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
-		BB13F7E2200AD81E003D1C4D /* Build configuration list for PBXNativeTarget "libish" */ = {
+		BB13F7E2200AD81E003D1C4D /* Build configuration list for PBXNativeTarget "libshellix" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				BB13F7E3200AD81E003D1C4D /* Debug-ApplePleaseFixFB19282108 */,
@@ -2222,7 +2222,7 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
-		BBFB2C582590257E00545EAB /* Build configuration list for PBXNativeTarget "libish_emu" */ = {
+		BBFB2C582590257E00545EAB /* Build configuration list for PBXNativeTarget "libshellix_emu" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				BBFB2C592590257E00545EAB /* Debug-ApplePleaseFixFB19282108 */,

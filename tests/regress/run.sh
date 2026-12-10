@@ -10,10 +10,10 @@
 #        waitid si_uid
 #
 # Usage:
-#   tests/regress/run.sh [-i <ish binary>] [-r <rootfs>] [-f <fakefs path>]
+#   tests/regress/run.sh [-i <shellix binary>] [-r <rootfs>] [-f <fakefs path>]
 #
-#   -i  iSH binary to test. Default: the first of build-arm64-release/ish,
-#       build/ish that exists.
+#   -i  Shellix binary to test. Default: the first of build-arm64-release/shellix,
+#       build/shellix that exists.
 #   -r  rootfs to run against, passed to iSH as -r. Default alpine-arm64-321.
 #   -f  a file under a fakefs mount point (e.g. /var/minis/shared/doc.txt) to
 #       additionally check stat/fstat agreement on. Only meaningful when the
@@ -44,7 +44,7 @@ while getopts "i:r:f:m:h" opt; do
 done
 
 if [ -z "$ISH" ]; then
-    for cand in build-arm64-release/ish build/ish; do
+    for cand in build-arm64-release/shellix build/shellix; do
         if [ -x "$cand" ]; then ISH="$cand"; break; fi
     done
 fi

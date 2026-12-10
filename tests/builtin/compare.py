@@ -69,7 +69,7 @@ def command():
 def run(args, cwd, builtin, stdin):
     env = {'PATH': dir + '/bin:/bin:/usr/bin', 'LANG': random_lang}
     if not builtin:
-        env['ISH_BUILTINS'] = '0'
+        env['SHELLIX_BUILTINS'] = '0'
     p = subprocess.run(args, cwd=cwd, env=env, input=stdin, capture_output=True)
     files = {}
     for name in sorted(os.listdir(cwd)):

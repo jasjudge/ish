@@ -49,13 +49,13 @@ b_sanitize=none
 if [[ -n "$ENABLE_ADDRESS_SANITIZER" ]]; then
     b_sanitize=address
 fi
-log=$ISH_LOG
-log_handler=$ISH_LOGGER
+log=$SHELLIX_LOG
+log_handler=$SHELLIX_LOGGER
 # Use precompiled code, and never make any while the app is running
 jit=true
 jit_emit=false
 precompiled_gpl3=false
-if [[ $ISH_PRECOMPILED_GPL3 == YES ]]; then
+if [[ $SHELLIX_PRECOMPILED_GPL3 == YES ]]; then
     precompiled_gpl3=true
 fi
 for var in buildtype log b_ndebug b_sanitize log_handler jit jit_emit precompiled_gpl3; do

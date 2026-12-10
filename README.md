@@ -91,7 +91,7 @@ Filesystems from iSH, or from versions of this fork that ran x86 programs, don't
 - **The interpreter** (`asbestos`) turns each block of a program's code into a list of pointers to small pieces of assembly called gadgets. Each gadget does its work and jumps to the next one. The idea, and the original x86 version, are from iSH.
 - **Precompiled code** (`app/precompiled.tar.xz`) is made on a Mac by running common programs with a JIT compiler and saving the code for the parts that run the most. It becomes part of the app, so nothing has to be compiled on the device. Programs or versions that it doesn't cover use the interpreter.
 - **The kernel** (`kernel` and `fs`) implements Linux system calls on top of iOS.
-- **Built-in commands** (`kernel/builtin.c`) take over for the versions in busybox, but only when they can do the same thing. Run `export ISH_BUILTINS=0` to turn them off.
+- **Built-in commands** (`kernel/builtin.c`) take over for the versions in busybox, but only when they can do the same thing. Run `export SHELLIX_BUILTINS=0` to turn them off.
 
 ## Building the app
 
@@ -117,7 +117,7 @@ Or build it from the command line:
 xcodebuild -project Shellix.xcodeproj -scheme Shellix -configuration Release -destination 'generic/platform=iOS' -allowProvisioningUpdates build
 ```
 
-To make Bash, GCC, and a few other programs faster, add `ISH_PRECOMPILED_GPL3=YES` to the end of that command. Don't use this for the App Store or TestFlight.
+To make Bash, GCC, and a few other programs faster, add `SHELLIX_PRECOMPILED_GPL3=YES` to the end of that command. Don't use this for the App Store or TestFlight.
 
 If Xcode complains about app groups, register `group.<your bundle identifier>` in your Apple developer account, and add it to the identifiers of both the app and its `FileProvider` extension.
 
@@ -129,7 +129,7 @@ This runs the same engine on a Mac, which is useful for testing. It has only bee
 meson setup build
 ninja -C build
 build/tools/fakefsify deps/rootfs/alpine-minirootfs-3.25.0-aarch64.tar.gz alpine
-build/ish -f alpine /bin/sh
+build/shellix -f alpine /bin/sh
 ```
 
 Use `meson setup build -Djit=true` for a version that compiles code while it's running. That's a lot faster, but it doesn't work on iOS.
@@ -147,7 +147,7 @@ Use `meson setup build -Djit=true` for a version that compiles code while it's r
 
 ### Logging
 
-To log what programs are doing, set `ISH_LOG` in `app/Shellix.xcconfig`, or run `meson configure -Dlog="<channels>"` in the build directory. The channels are separated by spaces:
+To log what programs are doing, set `SHELLIX_LOG` in `app/Shellix.xcconfig`, or run `meson configure -Dlog="<channels>"` in the build directory. The channels are separated by spaces:
 
 - `strace`: the parameters and results of almost every system call
 - `instr`: every instruction, which is very slow

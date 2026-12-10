@@ -1,4 +1,4 @@
-project('ish', 'c',
+project('shellix', 'c',
     default_options: ['default_library=static', 'c_std=gnu11', 'warning_level=2'])
 cc = meson.get_compiler('c')
 
@@ -91,7 +91,7 @@ if ish_jit
     emu_src += 'asbestos/guest-arm64/jit.c'
 endif
 
-libish_emu = library('ish_emu', emu_src, include_directories: includes)
+libshellix_emu = library('shellix_emu', emu_src, include_directories: includes)
 
 if ish_jit
     custom_target('precompiled',
@@ -195,37 +195,37 @@ src = [
     'platform/' + host_machine.system() + '.c',
 ]
 
-# only needed by the app and the command line tool, libish is a static library
+# only needed by the app and the command line tool, libshellix is a static library
 frameworks = []
 if host_machine.system() == 'darwin'
     src += ['fs/videoenc.c']
     frameworks += dependency('appleframeworks', modules: ['VideoToolbox', 'CoreMedia', 'CoreVideo', 'CoreFoundation'])
 endif
 
-libish = library('ish', src,
+libshellix = library('shellix', src,
     include_directories: includes)
-ish = declare_dependency(
-    link_with: [libish, libish_emu, libfakefs],
+shellix = declare_dependency(
+    link_with: [libshellix, libshellix_emu, libfakefs],
     # cpu-offsets.h is generated, and main.c includes it: every target
-    # using ish waits for it before compiling (else a fresh build dir can
+    # using shellix waits for it before compiling (else a fresh build dir can
     # compile main.c before the header exists or while it is written).
     sources: offsets,
     dependencies: dependencies + frameworks,
     include_directories: includes)
 
 if not meson.is_cross_build()
-    # AOT images are not part of ish: the CLI links them in only when
+    # AOT images are not part of shellix: the CLI links them in only when
     # given (-Dcli_aot=aot_<name>.S from tools/jit_aot/gen.py).
     cli_aot = get_option('cli_aot')
     if cli_aot.length() > 0 and not ish_jit
         error('-Dcli_aot needs -Djit=true (the images register with the JIT runtime)')
     endif
-    executable('ish', ['main.c'] + files(cli_aot), dependencies: ish)
+    executable('shellix', ['main.c'] + files(cli_aot), dependencies: shellix)
 endif
 
 subdir('tools')
 
-gdb_scripts = ['ish-gdb.gdb']
+gdb_scripts = ['shellix-gdb.gdb']
 foreach script : gdb_scripts
     custom_target(script,
         output: script, input: script,
