@@ -4,6 +4,8 @@ Changes made in this fork by [jasjudge](https://github.com/jasjudge), compared t
 
 ## Unreleased: ARM64
 
+- Settings → Debug Report (in TestFlight builds and builds from Xcode, not in the App Store): Send Test Results opens an email to shellix@jasjudge.com with the latest shellix-test results attached, or the share sheet when Mail isn't set up. It's greyed out until shellix-test has run. `/proc/ish/report` gives the results file name and takes the results.
+- shellix-test 0.6 names its results like `Shellix_1.0-824_iOS27.3_iPhone19,4_2026-12-10_2144.txt` instead of `test.out`, and hands them to Debug Report.
 - `ls` and `la` show folders, programs and links in color again after coreutils is installed (it replaces busybox's `ls`, which showed colors on its own). Shellix adds `/etc/profile.d/color.sh` once, with `alias ls='ls --color=auto'`; delete it to turn this off. The built-in `ls` now also takes `--color`, `--color=auto`, `--color=always` and `--color=never`.
 - Fixed a crash of the whole app when the first process (init) was stopped, for example with `kill -STOP 1`. Like on Linux, the first process now ignores signals it has no handler for, including SIGKILL and SIGSTOP.
 - Three new themes in Settings → Appearance → Theme: Aubergine (dark purple, like the Ubuntu terminal), Tango (light or dark, to match the device) and Graphite (dark gray).

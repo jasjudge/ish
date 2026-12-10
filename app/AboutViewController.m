@@ -15,6 +15,7 @@
 #import "iOSFS.h"
 #import "UIApplication+OpenURL.h"
 #import "NSObject+SaneKVO.h"
+#import "DebugReport.h"
 #include "kernel/task.h"
 
 @interface AboutViewController ()
@@ -35,6 +36,7 @@
 @property (weak, nonatomic) IBOutlet UIView *upgradeApkBadge;
 @property (weak, nonatomic) IBOutlet UITableViewCell *exportContainerCell;
 @property (weak, nonatomic) IBOutlet UITableViewCell *resetMountsCell;
+@property (weak, nonatomic) IBOutlet UITableViewCell *debugReportCell;
 
 @property (weak, nonatomic) IBOutlet UILabel *versionLabel;
 
@@ -67,6 +69,7 @@
         });
     }];
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(_updateUI:) name:FsUpdatedNotification object:nil];
+    [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(_updateUI:) name:DebugReportUpdatedNotification object:nil];
 }
 
 - (void)viewWillAppear:(BOOL)animated {
@@ -107,6 +110,19 @@
     self.upgradeApkBadge.hidden = !FsNeedsRepositoryUpdate();
     self.resetRepositoriesCell.userInteractionEnabled = FsIsManaged();
     self.resetRepositoriesCell.textLabel.enabled = FsIsManaged();
+
+    NSDate *reportDate = DebugReportDate();
+    self.debugReportCell.userInteractionEnabled = reportDate != nil;
+    self.debugReportCell.textLabel.enabled = reportDate != nil;
+    if (reportDate != nil) {
+        NSDateFormatter *formatter = [NSDateFormatter new];
+        formatter.dateStyle = NSDateFormatterMediumStyle;
+        formatter.timeStyle = NSDateFormatterShortStyle;
+        formatter.doesRelativeDateFormatting = YES;
+        self.debugReportCell.detailTextLabel.text = [NSString stringWithFormat:@"From %@", [formatter stringFromDate:reportDate]];
+    } else {
+        self.debugReportCell.detailTextLabel.text = @"No report yet";
+    }
     [self.tableView reloadData];
 }
 
@@ -132,6 +148,8 @@
                                               error:nil];
     } else if (cell == self.resetMountsCell) {
         iosfs_clear_all_bookmarks();
+    } else if (cell == self.debugReportCell) {
+        DebugReportSend(self, cell);
     }
     [tableView deselectRowAtIndexPath:indexPath animated:YES];
 }
@@ -160,7 +178,29 @@
     [self presentViewController:alert animated:YES completion:nil];
 }
 
+// Debug Report is only in TestFlight builds and builds from Xcode
+static const NSInteger DebugReportSection = 3;
+
+- (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section {
+    if (section == DebugReportSection && !DebugReportIsShown())
+        return 0;
+    return [super tableView:tableView numberOfRowsInSection:section];
+}
+
+- (NSString *)tableView:(UITableView *)tableView titleForHeaderInSection:(NSInteger)section {
+    if (section == DebugReportSection && !DebugReportIsShown())
+        return nil;
+    return [super tableView:tableView titleForHeaderInSection:section];
+}
+
 - (NSString *)tableView:(UITableView *)tableView titleForFooterInSection:(NSInteger)section {
+    if (section == DebugReportSection) {
+        if (!DebugReportIsShown())
+            return nil;
+        if (DebugReportDate() == nil)
+            return @"Run shellix-test in the terminal to make a report. Then you can send it here.";
+        return @"Opens an email to shellix@jasjudge.com with the latest shellix-test results attached. You can read it before sending. Nothing is sent unless you send it.";
+    }
     if (section == 1) { // filesystems / upgrade
         if (!FsIsManaged()) {
             return @"The current filesystem is not managed by Shellix.";

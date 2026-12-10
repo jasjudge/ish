@@ -27,6 +27,8 @@ char *(*get_documents_directory)(void);
 int (*proc_shellix_keepalive_control)(const char *data, size_t size);
 void (*proc_shellix_keepalive_describe)(char *buf, size_t size);
 int (*proc_shellix_share)(const char *host_dir);
+void (*proc_shellix_report_name)(char *buf, size_t size);
+int (*proc_shellix_report_write)(const char *data, size_t size, off_t off);
 
 static int proc_shellix_show_colors(struct proc_entry *UNUSED(entry), struct proc_data *buf) {
     proc_printf(buf,
@@ -319,6 +321,26 @@ static ssize_t proc_shellix_write_share(struct proc_entry *UNUSED(entry), struct
     return (ssize_t) data->size;
 }
 
+static int proc_shellix_show_report(struct proc_entry *UNUSED(entry), struct proc_data *buf) {
+    if (proc_shellix_report_name == NULL)
+        return _ENOTSUP;
+    char name[256] = {};
+    proc_shellix_report_name(name, sizeof(name));
+    proc_printf(buf, "%s\n", name);
+    return 0;
+}
+
+static ssize_t proc_shellix_write_report(struct proc_entry *UNUSED(entry), struct proc_data *data, off_t off) {
+    if (proc_shellix_report_write == NULL)
+        return _ENOTSUP;
+    // a report is text, and 8 MB is far more than shellix-test writes
+    if (off < 0 || off + (off_t) data->size > (8 << 20))
+        return _EFBIG;
+    if (proc_shellix_report_write(data->data, data->size, off) != 0)
+        return _EIO;
+    return (ssize_t) data->size;
+}
+
 struct proc_children proc_shellix_children = PROC_CHILDREN({
     {"colors", .show = proc_shellix_show_colors},
     {".defaults", S_IFDIR, .readdir = proc_shellix_underlying_defaults_readdir},
@@ -329,6 +351,7 @@ struct proc_children proc_shellix_children = PROC_CHILDREN({
 #endif
     {"keepalive", .show = proc_shellix_show_keepalive, .pwrite = proc_shellix_write_keepalive},
     {"poll_spin", .show = proc_shellix_show_poll_spin, .pwrite = proc_shellix_write_poll_spin},
+    {"report", .show = proc_shellix_show_report, .pwrite = proc_shellix_write_report},
     {"share", .show = proc_shellix_show_share, .pwrite = proc_shellix_write_share},
     {"version", .show = proc_shellix_show_version},
 });

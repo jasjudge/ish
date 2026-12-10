@@ -1,5 +1,6 @@
 #include <stddef.h>
 #include <stdbool.h>
+#include <sys/types.h>
 
 struct user_default_key {
     char *name;
@@ -22,3 +23,9 @@ extern void (*proc_shellix_keepalive_describe)(char *buf, size_t size);
 // files to a new folder on the host and calls this with it, to show the share sheet. Returns 0,
 // or -1 when the app isn't on screen. The app deletes the folder when the sheet closes.
 extern int (*proc_shellix_share)(const char *host_dir);
+// For /proc/ish/report, set by the app (app/DebugReport.m). Reading it gives the file name for a
+// test report, like Shellix_1.0-824_iOS27.3_iPhone19,4_2026-12-10_2144.txt. Writing a report to it
+// (the file name on the first line, then the report) hands it to the app, for Settings → Debug Report.
+// Each write comes with its position in the file. Returns 0, or -1 if it couldn't be saved.
+extern void (*proc_shellix_report_name)(char *buf, size_t size);
+extern int (*proc_shellix_report_write)(const char *data, size_t size, off_t off);

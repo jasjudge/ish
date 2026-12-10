@@ -26,6 +26,10 @@ Shellix doesn't use your location, camera, microphone, contacts, or photo librar
 
 If you use a beta version from TestFlight, Apple shares crash reports, usage information like the number of sessions, and any feedback you send with the developer. If you were invited by email, that includes your name and email address. For versions from the App Store, crash reports are only shared if you allow it in the Settings app. This information is only used to fix problems in Shellix. See [Apple's privacy policy](https://www.apple.com/legal/privacy/) for what Apple does with it.
 
+## Test reports
+
+TestFlight versions of Shellix have Settings → Debug Report, which sends the results of the `shellix-test` command by email. The app only opens an email with the file attached; it's sent only if you send it, from your own email account. The results have the Shellix and iOS versions, the model code of the device (like `iPhone19,4`), and the test results, and no personal information.
+
 ## Reporting bugs
 
 Issues on GitHub are public. Please don't include passwords, keys, or other private information.
