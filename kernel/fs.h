@@ -85,6 +85,12 @@ struct mount {
         void *data;
         struct fakefs_db fakefs;
     };
+
+    // A bind mount shows a folder (or file) from another mount here. Paths
+    // under point go to bind_target, with bind_root (the path in that mount,
+    // "" for its root) in front. bind_target can't be a bind mount itself.
+    struct mount *bind_target;
+    const char *bind_root;
 };
 extern lock_t mounts_lock;
 
@@ -96,6 +102,7 @@ void mount_release(struct mount *mount);
 // must hold mounts_lock while calling these, or traversing mounts
 int do_mount(const struct fs_ops *fs, const char *source, const char *point, const char *info, int flags);
 int do_umount(const char *point);
+int do_bind_mount(const char *source, const char *point, int flags);
 int mount_remove(struct mount *mount);
 extern struct list mounts;
 
@@ -174,6 +181,8 @@ struct fs_ops {
 };
 
 struct mount *find_mount_and_trim_path(char *path);
+// Same, and if the path was under a bind mount, *bind gets a reference to it
+struct mount *find_mount_and_trim_path_bind(char *path, struct mount **bind);
 
 // adhoc fs
 struct fd *adhoc_fd_create(const struct fd_ops *ops);

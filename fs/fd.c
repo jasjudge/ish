@@ -49,6 +49,8 @@ int fd_close(struct fd *fd) {
             inode_release(fd->inode);
         if (fd->mount)
             mount_release(fd->mount);
+        if (fd->bind)
+            mount_release(fd->bind);
         free(fd);
     }
     return err;

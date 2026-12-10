@@ -14,6 +14,7 @@
 #include <sys/fsuid.h>
 #include <sys/epoll.h>
 #include <sys/mman.h>
+#include <sys/mount.h>
 #include <sys/prctl.h>
 #include <sys/stat.h>
 #include <sys/syscall.h>
@@ -366,6 +367,70 @@ static void test_remap_file_pages(void) {
     unlink("/tmp/misc-remap");
 }
 
+static int file_is(const char *path, const char *want) {
+    char buf[100] = "";
+    int fd = open(path, O_RDONLY);
+    if (fd < 0)
+        return 0;
+    ssize_t n = read(fd, buf, sizeof(buf) - 1);
+    close(fd);
+    return n == (ssize_t) strlen(want) && strcmp(buf, want) == 0;
+}
+
+static void test_bind_mount(void) {
+    mkdir("/tmp/bind-src", 0755);
+    mkdir("/tmp/bind-src/sub", 0755);
+    mkdir("/tmp/bind-dst", 0755);
+    mkdir("/tmp/bind-dst2", 0755);
+    int fd = open("/tmp/bind-src/sub/f", O_CREAT|O_WRONLY|O_TRUNC, 0644);
+    CHECK(fd >= 0 && write(fd, "hello", 5) == 5);
+    close(fd);
+    CHECK(mount("/tmp/bind-src", "/tmp/bind-dst", NULL, MS_BIND, NULL) == 0);
+    CHECK(file_is("/tmp/bind-dst/sub/f", "hello"));
+    // changes show up in both places
+    fd = open("/tmp/bind-dst/new", O_CREAT|O_WRONLY|O_TRUNC, 0644);
+    CHECK(fd >= 0 && write(fd, "new", 3) == 3);
+    close(fd);
+    CHECK(file_is("/tmp/bind-src/new", "new"));
+    CHECK(rename("/tmp/bind-dst/new", "/tmp/bind-dst/sub/moved") == 0 && file_is("/tmp/bind-src/sub/moved", "new"));
+    CHECK(unlink("/tmp/bind-dst/sub/moved") == 0 && access("/tmp/bind-src/sub/moved", F_OK) != 0);
+    // paths are shown where they were opened
+    char cwd[256], link[256];
+    CHECK(chdir("/tmp/bind-dst/sub") == 0 && getcwd(cwd, sizeof(cwd)) && strcmp(cwd, "/tmp/bind-dst/sub") == 0);
+    CHECK(file_is("f", "hello") && file_is("../sub/f", "hello"));
+    ERR(umount("/tmp/bind-dst"), EBUSY);
+    CHECK(chdir("/") == 0);
+    fd = open("/tmp/bind-dst/sub/f", O_RDONLY);
+    char proc_path[64];
+    sprintf(proc_path, "/proc/self/fd/%d", fd);
+    ssize_t n = readlink(proc_path, link, sizeof(link) - 1);
+    CHECK(n > 0 && (link[n] = '\0', strcmp(link, "/tmp/bind-dst/sub/f") == 0));
+    close(fd);
+    // the same file in both places
+    struct stat a, b;
+    CHECK(stat("/tmp/bind-src/sub/f", &a) == 0 && stat("/tmp/bind-dst/sub/f", &b) == 0 && a.st_ino == b.st_ino);
+    // a bind mount of a bind mount, and of a file
+    CHECK(mount("/tmp/bind-dst/sub", "/tmp/bind-dst2", NULL, MS_BIND, NULL) == 0 && file_is("/tmp/bind-dst2/f", "hello"));
+    ERR(umount("/tmp/bind-src"), EINVAL);
+    CHECK(umount("/tmp/bind-dst2") == 0);
+    fd = open("/tmp/bind-file", O_CREAT|O_WRONLY|O_TRUNC, 0644);
+    close(fd);
+    CHECK(mount("/tmp/bind-src/sub/f", "/tmp/bind-file", NULL, MS_BIND, NULL) == 0 && file_is("/tmp/bind-file", "hello"));
+    CHECK(umount("/tmp/bind-file") == 0 && file_is("/tmp/bind-file", ""));
+    ERR(mount("/tmp/bind-src", "/tmp/bind-file", NULL, MS_BIND, NULL), ENOTDIR);
+    ERR(mount("/tmp/bind-missing", "/tmp/bind-dst2", NULL, MS_BIND, NULL), ENOENT);
+    // remount changes the flags
+    CHECK(mount(NULL, "/tmp/bind-dst", NULL, MS_REMOUNT|MS_BIND|MS_RDONLY, NULL) == 0);
+    ERR(mount(NULL, "/tmp/bind-dst/sub", NULL, MS_REMOUNT, NULL), EINVAL);
+    CHECK(umount("/tmp/bind-dst") == 0 && access("/tmp/bind-dst/sub", F_OK) != 0);
+    unlink("/tmp/bind-src/sub/f");
+    unlink("/tmp/bind-file");
+    rmdir("/tmp/bind-src/sub");
+    rmdir("/tmp/bind-src");
+    rmdir("/tmp/bind-dst");
+    rmdir("/tmp/bind-dst2");
+}
+
 int main(void) {
     setvbuf(stdout, NULL, _IONBF, 0);
     alarm(60);
@@ -379,6 +444,7 @@ int main(void) {
     test_kcmp();
     test_process_madvise();
     test_remap_file_pages();
+    test_bind_mount();
     printf("%d of %d failed\n", failures, tests);
     return failures != 0;
 }

@@ -281,6 +281,9 @@ dword_t sys_statx(fd_t at_f, addr_t path_addr, int_t flags, uint_t mask, addr_t 
 #define MS_NOSUID_ (1 << 1)
 #define MS_NODEV_ (1 << 2)
 #define MS_NOEXEC_ (1 << 3)
+#define MS_REMOUNT_ (1 << 5)
+#define MS_BIND_ (1 << 12)
+#define MS_REC_ (1 << 14)
 #define MS_SILENT_ (1 << 15)
 dword_t sys_mount(addr_t source_addr, addr_t target_addr, addr_t type_addr, dword_t flags, addr_t data_addr);
 dword_t sys_umount2(addr_t target_addr, dword_t flags);

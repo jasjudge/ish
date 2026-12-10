@@ -10,13 +10,39 @@
 #include "kernel/task.h"
 #include "kernel/errno.h"
 
-struct mount *find_mount_and_trim_path(char *path) {
+struct mount *find_mount_and_trim_path_bind(char *path, struct mount **bind) {
     struct mount *mount = mount_find(path);
+    *bind = NULL;
+    const char *rest = path + strlen(mount->point);
+    if (mount->bind_target != NULL) {
+        // The path in the other mount, which can be longer
+        char trimmed[MAX_PATH];
+        if (strlen(mount->bind_root) + strlen(rest) >= sizeof(trimmed)) {
+            // Too long for the other mount: a name that can't exist there
+            strcpy(trimmed, "/\x01");
+        } else {
+            strcpy(trimmed, mount->bind_root);
+            strcat(trimmed, rest);
+        }
+        strcpy(path, trimmed);
+        *bind = mount;
+        struct mount *target = mount->bind_target;
+        mount_retain(target);
+        return target;
+    }
     char *dst = path;
-    const char *src = path + strlen(mount->point);
+    const char *src = rest;
     while (*src != '\0')
         *dst++ = *src++;
     *dst = '\0';
+    return mount;
+}
+
+struct mount *find_mount_and_trim_path(char *path) {
+    struct mount *bind;
+    struct mount *mount = find_mount_and_trim_path_bind(path, &bind);
+    if (bind != NULL)
+        mount_release(bind);
     return mount;
 }
 
@@ -98,15 +124,19 @@ static struct fd *openat_path(struct fd *at, const char *path_raw, int flags, in
             (flags & O_CREAT_ ? N_PARENT_DIR_WRITE : 0));
     if (err < 0)
         return ERR_PTR(err);
-    struct mount *mount = find_mount_and_trim_path(path);
+    struct mount *bind;
+    struct mount *mount = find_mount_and_trim_path_bind(path, &bind);
     struct fd *fd = mount->fs->open(mount, path, flags, mode);
     if (IS_ERR(fd)) {
         // if an error happens after this point, fd_close will release the
         // mount, but right now we need to do it manually
         mount_release(mount);
+        if (bind != NULL)
+            mount_release(bind);
         return fd;
     }
     fd->mount = mount;
+    fd->bind = bind;
 
     struct statbuf stat;
     if (fd->inode != NULL) {
@@ -194,10 +224,19 @@ int generic_getpath(struct fd *fd, char *buf) {
     int err = fd->mount->fs->getpath(fd, buf);
     if (err < 0)
         return err;
-    if (strlen(buf) + strlen(fd->mount->point) >= MAX_PATH)
+    const char *point = fd->mount->point;
+    // Opened through a bind mount: show it under the bind mount, if it's still there
+    if (fd->bind != NULL) {
+        size_t n = strlen(fd->bind->bind_root);
+        if (strncmp(buf, fd->bind->bind_root, n) == 0 && (buf[n] == '/' || buf[n] == '\0')) {
+            memmove(buf, buf + n, strlen(buf + n) + 1);
+            point = fd->bind->point;
+        }
+    }
+    if (strlen(buf) + strlen(point) >= MAX_PATH)
         return _ENAMETOOLONG;
-    memmove(buf + strlen(fd->mount->point), buf, strlen(buf) + 1);
-    memcpy(buf, fd->mount->point, strlen(fd->mount->point));
+    memmove(buf + strlen(point), buf, strlen(buf) + 1);
+    memcpy(buf, point, strlen(point));
     if (buf[0] == '\0')
         strcpy(buf, "/");
     return 0;

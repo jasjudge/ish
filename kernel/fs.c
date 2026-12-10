@@ -988,6 +988,9 @@ dword_t sys_umask(dword_t mask) {
 }
 
 static int mount_statfs(struct mount *mount, struct statfsbuf *stat) {
+    // A bind mount is on the same filesystem as what it shows
+    if (mount->bind_target != NULL)
+        mount = mount->bind_target;
     int err = 0;
     if (mount->fs->statfs)
         err = mount->fs->statfs(mount, stat);
