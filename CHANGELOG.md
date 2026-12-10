@@ -5,6 +5,7 @@ Changes made in this fork by [jasjudge](https://github.com/jasjudge), compared t
 ## Unreleased: ARM64
 
 - The version is now 1.0.
+- Added `shellix-test` (`tests/device`), a test anyone can run on their device that writes the results to `test.out`, and a "Test results" form for sending them on GitHub. The package is in shellix-repo.
 - Removed "native offload" from OpenMinis, which could run a Mac program in place of a Linux one, or native code in place of some functions. The app never turned it on, it can't start other programs on iOS anyway, and the Mac command-line option for it (`-n`) is gone. Programs are made faster with the precompiled code instead.
 - Removed unused parts of the root filesystem code that came from OpenMinis: a second bind-mount system that nothing turned on (`mount --bind` uses its own), hooks for another app to redirect paths, change notifications that nothing listened to, and `fakefs_open_inode`. Each file operation now does less checking.
 - Removed what was left from when iSH ran x86 programs: the code for x86 programs in the kernel, the x86 testing tools in `tools` (`ptraceomatic`, `unicornomatic`, and the vDSO tools), the x86 tests in `tests/e2e` and `tests/manual`, and the old kind of signal frame that only x86 used. `sched_setscheduler` returns 0 when it works. It used to return the process ID, because its number was still treated as x86's `sigreturn`.

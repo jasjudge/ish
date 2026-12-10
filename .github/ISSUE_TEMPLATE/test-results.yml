@@ -1,0 +1,29 @@
+name: Test results
+description: Send the test.out file that shellix-test made on your device.
+title: "Test results: "
+labels: ["test results"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for testing Shellix! How to make `test.out` is in [tests/device](https://github.com/jasjudge/shellix/tree/master/tests/device#readme).
+        `test.out` has no personal information: only the Shellix and iOS versions, the test results and short pieces of their output.
+  - type: input
+    id: device
+    attributes:
+      label: Device
+      description: The model, for example iPhone 14, iPhone Duo or iPad Pro 11-inch (M4). Shellix can't see the model itself.
+    validations:
+      required: true
+  - type: textarea
+    id: results
+    attributes:
+      label: test.out
+      description: Attach test.out, or paste what's in it.
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Anything else?
+      description: Optional. For example, if Shellix closed or the device got hot during the test.
