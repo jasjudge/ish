@@ -25,13 +25,28 @@ if [ "$(id -u)" != 0 ]; then echo "shellix-test: run this as root" >&2; exit 1; 
 
 W=$(mktemp -d /tmp/shellix-test.XXXXXX) || exit 1
 MOUNTS=""
+pid=""
 cleanup() {
+    [ -n "$pid" ] && kill -KILL -$pid $pid 2>/dev/null
     for m in $MOUNTS; do umount "$m" 2>/dev/null; done
     pkill -f "sshd -p 2299" 2>/dev/null
     rm -rf "$W"
 }
+summary() {
+    log ""
+    log "summary: $PASS passed, $FAIL failed$1"
+    [ -n "$FAILED" ] && log "failed:$FAILED"
+    echo
+    echo "$PASS passed, $FAIL failed$1."
+    echo "Results: $OUT"
+}
+stopped() {
+    echo
+    summary " (stopped before the end)"
+    exit 130
+}
 trap cleanup EXIT
-trap 'exit 130' INT TERM
+trap stopped INT TERM
 
 PASS=0 FAIL=0 FAILED=""
 : > "$OUT" || { echo "shellix-test: can't write $OUT" >&2; exit 1; }
@@ -48,10 +63,22 @@ check() {
     fi
     printf '%-28s ' "$name"
     start=$(date +%s)
-    ( cd "$W" && timeout "$secs" "$@" ) < /dev/null > "$W/.out" 2>&1
+    # Run it as its own process group, so that when it runs out of time, everything it started (like a server)
+    # is stopped with it, even if a program in it ignores the first signal.
+    ( cd "$W" && exec setsid "$@" ) < /dev/null > "$W/.out" 2>&1 &
+    pid=$! late=no n=0
+    while kill -0 $pid 2>/dev/null; do
+        if [ $n -ge "$secs" ]; then
+            late=yes
+            kill -TERM -$pid $pid 2>/dev/null; sleep 2; kill -KILL -$pid $pid 2>/dev/null
+            break
+        fi
+        sleep 1; n=$((n + 1))
+    done
+    wait $pid 2>/dev/null
     rc=$?
     took=$(( $(date +%s) - start ))
-    if [ $rc = 124 ] || [ $rc = 143 ]; then
+    if [ $late = yes ]; then
         result="FAIL (no answer after ${secs}s)"
     elif grep -Eq -- "$pat" "$W/.out"; then
         result=PASS
@@ -146,10 +173,5 @@ check pipes 60 '^100000$' sh -c 'seq 1 100000 | sort -rn | head -1'
 check many-processes 120 '^200$' sh -c 'i=0; while [ $i -lt 200 ]; do /bin/true; i=$((i + 1)); done; echo $i'
 check background-jobs 60 '^done 8$' sh -c 'for i in 1 2 3 4 5 6 7 8; do (sleep 1; echo $i > j$i) & done; wait; echo "done $(cat j* | wc -l)"'
 
-log ""
-log "summary: $PASS passed, $FAIL failed"
-[ -n "$FAILED" ] && log "failed:$FAILED"
-echo
-echo "$PASS passed, $FAIL failed."
-echo "Results: $OUT"
+summary ""
 echo "Send it at https://github.com/jasjudge/shellix/issues/new?template=test-results.yml"
