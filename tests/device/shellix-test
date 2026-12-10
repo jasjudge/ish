@@ -121,7 +121,8 @@ check() {
     echo "$result"
     log "== $name: $result, ${took}s"
     # hide anything that looks like a host name or address before it goes into the file
-    tail -n 6 "$W/.out" | sed -e 's/[0-9]\{1,3\}\(\.[0-9]\{1,3\}\)\{3\}/x.x.x.x/g' | hide_host \
+    lines=6; [ "$result" = PASS ] || lines=24
+    tail -n $lines "$W/.out" | sed -e 's/[0-9]\{1,3\}\(\.[0-9]\{1,3\}\)\{3\}/x.x.x.x/g' | hide_host \
         | sed 's/^/   | /' >> "$OUT"
     [ -f "$W/.ps" ] && cat "$W/.ps" >> "$OUT"
 }
@@ -195,12 +196,19 @@ check ssh 120 '^ssh ok$' sh -c 'ssh-keygen -A >/dev/null 2>&1; mkdir -p k && ssh
     cp k/id.pub k/auth && chmod 600 k/auth || exit 1
     port=$((22000 + $$ % 1000))
     /usr/sbin/sshd -D -p $port -o ListenAddress=127.0.0.1 -o PermitRootLogin=yes -o AuthorizedKeysFile=$PWD/k/auth \
-        -o StrictModes=no -o PidFile=$PWD/sshd.pid &
+        -o StrictModes=no -o PidFile=$PWD/sshd.pid -e -o LogLevel=DEBUG1 2> sshd.log &
     server=$!
     sleep 2
+    # the client gives up after 15 seconds without an answer, so the server log below gets written
     ssh -i k/id -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o BatchMode=yes -o ConnectTimeout=20 \
-        -p $port root@127.0.0.1 "echo ssh ok"
-    rc=$?; kill $server 2>/dev/null; wait $server 2>/dev/null; exit $rc'
+        -o ServerAliveInterval=5 -o ServerAliveCountMax=3 -p $port root@127.0.0.1 "echo ssh ok"
+    rc=$?
+    if [ $rc -ne 0 ]; then
+        echo "ssh exit $rc"
+        if kill -0 $server 2>/dev/null; then echo "server still running"; else wait $server; echo "server exit $?"; fi
+        echo "--- end of the server log:"; tail -n 14 sshd.log
+    fi
+    kill $server 2>/dev/null; wait $server 2>/dev/null; exit $rc'
 
 # --- files and mounts
 mkdir -p "$W/src" "$W/bind" "$W/ro" "$W/tmpfs" && echo hi > "$W/src/f"
