@@ -754,6 +754,70 @@
     _sessionTerminal = sessionTerminal;
 }
 
+
+#pragma mark Links
+
+// Links like shellix://type?command=apk%20update type a command, for example from a web page. They never run it:
+// Shellix asks first, and then the user still has to press Return, so a web page can't run anything by itself.
+static const NSUInteger kMaxLinkCommandLength = 2000;
+
++ (NSString *)commandFromLink:(NSURL *)url {
+    NSURLComponents *components = [NSURLComponents componentsWithURL:url resolvingAgainstBaseURL:NO];
+    if (![components.scheme.lowercaseString isEqualToString:@"shellix"] || ![components.host.lowercaseString isEqualToString:@"type"])
+        return nil;
+    NSString *command = nil;
+    for (NSURLQueryItem *item in components.queryItems) {
+        if ([item.name isEqualToString:@"command"])
+            command = item.value;
+    }
+    // Leave out newlines and other control characters, which could press Return or do other things in the terminal
+    NSMutableString *clean = [NSMutableString new];
+    [command enumerateSubstringsInRange:NSMakeRange(0, command.length) options:NSStringEnumerationByComposedCharacterSequences usingBlock:^(NSString *character, NSRange range, NSRange enclosing, BOOL *stop) {
+        unichar first = [character characterAtIndex:0];
+        if (first < 0x20 || first == 0x7f || (first >= 0x80 && first < 0xa0))
+            return;
+        [clean appendString:character];
+    }];
+    NSString *trimmed = [clean stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet];
+    if (trimmed.length == 0 || trimmed.length > kMaxLinkCommandLength)
+        return nil;
+    return trimmed;
+}
+
+- (void)handleLink:(NSURL *)url {
+    [self handleLink:url attempts:0];
+}
+
+- (void)handleLink:(NSURL *)url attempts:(int)attempts {
+    // When the link opened the app, the terminal might not be ready yet
+    if ((self.sessionTerminal == nil || self.view.window == nil) && attempts < 40) {
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC / 2), dispatch_get_main_queue(), ^{
+            [self handleLink:url attempts:attempts + 1];
+        });
+        return;
+    }
+    UIViewController *top = self;
+    while (top.presentedViewController != nil)
+        top = top.presentedViewController;
+    NSString *command = [self.class commandFromLink:url];
+    UIAlertController *alert;
+    if (command == nil || self.sessionTerminal == nil) {
+        alert = [UIAlertController alertControllerWithTitle:@"Can't use this link"
+                                                    message:@"Shellix doesn't understand this link, or it has no command to type."
+                                             preferredStyle:UIAlertControllerStyleAlert];
+        [alert addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleCancel handler:nil]];
+    } else {
+        alert = [UIAlertController alertControllerWithTitle:@"Type this command?"
+                                                    message:[NSString stringWithFormat:@"A link wants to type this in Shellix. It won't run until you check it and press Return.\n\n%@", command]
+                                             preferredStyle:UIAlertControllerStyleAlert];
+        [alert addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
+        [alert addAction:[UIAlertAction actionWithTitle:@"Type It" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
+            [self.sessionTerminal sendInput:[command dataUsingEncoding:NSUTF8StringEncoding]];
+            [self.termView becomeFirstResponder];
+        }]];
+    }
+    [top presentViewController:alert animated:YES completion:nil];
+}
 @end
 
 @implementation CornerProbeView

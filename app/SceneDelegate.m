@@ -38,6 +38,17 @@ static NSString *const TerminalUUID = @"TerminalUUID";
         [vc reconnectSessionFromTerminalUUID:
          [[NSUUID alloc] initWithUUIDString:self.terminalUUID]];
     }
+    // Opened with a shellix:// link
+    for (UIOpenURLContext *context in connectionOptions.URLContexts)
+        [vc handleLink:context.URL];
+}
+
+- (void)scene:(UIScene *)scene openURLContexts:(NSSet<UIOpenURLContext *> *)URLContexts {
+    TerminalViewController *vc = (TerminalViewController *) self.window.rootViewController;
+    if (![vc isKindOfClass:TerminalViewController.class])
+        return;
+    for (UIOpenURLContext *context in URLContexts)
+        [vc handleLink:context.URL];
 }
 
 - (NSUserActivity *)stateRestorationActivityForScene:(UIScene *)scene {

@@ -46,6 +46,8 @@ Some commands are specific to Shellix:
 | `keepalive 2h` | Keeps Shellix running in the background for 2 hours, for example for a server. iOS shows the time that's left and can still stop it early. Needs iOS 26 or later. `keepalive stop` stops it. |
 | `hwencode input.mp4 output.mp4` | Converts a video with the hardware encoder. Needs ffmpeg. Run it without arguments to see the options. |
 
+Web pages can link to a command with `shellix://type?command=` followed by the command, URL-encoded. Shellix asks before typing it, and it only runs when you press Return.
+
 To move the cursor, hold the space bar and drag in any direction. You can get to your files from the Files app.
 
 ## How it's different from iSH
