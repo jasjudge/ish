@@ -5,7 +5,7 @@ This is a fork of [iSH](https://github.com/ish-app/ish) by Theodore Dubois and c
 The ARM64 engine comes from [OpenMinis/ish-arm64](https://github.com/OpenMinis/ish-arm64), commit `c5c264da9`. It's also a fork of iSH, under the same license. This includes:
 
 - `asbestos/guest-arm64`, `emu/arch/arm64`, `kernel/arch/arm64` and `vdso/arm64`
-- `kernel/native_offload*`, `kernel/pidfd.c`, `fs/netlink.c`, `util/signpost.*`, `util/verbosetrace.*`, `tools/jit_aot` and `tests/regress`
+- `kernel/pidfd.c`, `fs/netlink.c`, `util/signpost.*`, `util/verbosetrace.*`, `tools/jit_aot` and `tests/regress`
 - changes for 64-bit programs, and other fixes, in most of `asbestos`, `emu`, `fs`, `kernel` and `util`
 - the memory limits in `app/AppDelegate.m`
 

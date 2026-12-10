@@ -23,9 +23,6 @@
 
 // TODO document database
 
-// The root filesystem, for native offload
-struct mount *g_fakefs_mount = NULL;
-
 // this exists only to override readdir to fix the returned inode numbers
 static struct fd_ops fakefs_fdops;
 
@@ -439,7 +436,6 @@ static int fakefs_mount(struct mount *mount) {
     if (err < 0)
         return err;
 
-    g_fakefs_mount = mount;
 
     return 0;
 }

@@ -5,7 +5,6 @@
 #include "kernel/calls.h"
 #include "kernel/signal.h"
 #include "kernel/task.h"
-#include "kernel/native_offload.h"
 #include "kernel/vdso.h"
 #include "emu/interrupt.h"
 
@@ -113,10 +112,6 @@ void send_signal(struct task *task, int sig, struct siginfo_ info) {
                 (unsigned long long)task->cpu.sp,
                 (unsigned long long)task->cpu.regs[30],
                 (unsigned long long)task->cpu.segfault_addr);
-
-    // Native offload: forward signal to the host native process
-    if (native_offload_forward_signal(task, sig))
-        return;
 
     struct sighand *sighand = task->sighand;
     if (sighand == NULL)

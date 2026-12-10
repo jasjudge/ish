@@ -17,7 +17,6 @@
 #include "kernel/memory.h"
 #include "util/list.h"
 #include "util/signpost.h"
-#include "kernel/native_offload.h"
 
 // Thread-local recovery state for JIT crash handling.
 // When a host SIGSEGV occurs inside JIT code (due to a stale TLB pointer
@@ -581,25 +580,6 @@ static struct fiber_block *fiber_block_compile(addr_t ip, struct tlb *tlb) {
     TRACE("%d %08x --- compiling:\n", current_pid(), ip);
     if (!gen_start(ip, &state))
         return NULL;
-    // Pre-built gadget offload (ARM64 only): if a native spec_fn is registered for
-    // this function entry, emit one prebuilt gadget covering the whole function
-    // instead of the normal gadget stream. Lossless: no registration → normal
-    // compile. State stays in guest semantics (spec_fn only touches cpu/tlb).
-    if (native_offload_prebuilt_active()) {
-        prebuilt_fn spec = native_offload_prebuilt_lookup(ip);
-        if (spec != NULL) {
-            gen_prebuilt_block(&state, (void *) spec);
-            if (state.oom) {  // see the OOM note at the tail of this function
-                free(state.block);
-                ISH_SIGNPOST_SCOPE_END(jit, "block_compile", _bc_spid);
-                return NULL;
-            }
-            gen_end(&state);
-            state.block->used = state.capacity;
-            ISH_SIGNPOST_SCOPE_END(jit, "block_compile", _bc_spid);
-            return state.block;
-        }
-    }
 #ifdef ISH_JIT
     struct jit_units *jit_units = jit_units_begin();
     state.units = jit_units != NULL;
@@ -906,45 +886,6 @@ static int cpu_step_to_interrupt(struct cpu_state *cpu, struct tlb *tlb) {
             cpu->pc = 0;
             return INT_GPF;
         }
-        // --- Mixed execution: return from a nested prebuilt-gadget call ---
-        // A prebuilt spec_fn that hit a guest bl/blr set LR to PREBUILT_SENTINEL
-        // and re-entered the dispatch loop to run the callee. When the callee
-        // returns (guest PC == sentinel), unwind back to prebuilt_call so the
-        // spec_fn can continue from where the call was.
-        if (ip == PREBUILT_SENTINEL) {
-            read_wrunlock(&asbestos->jetsam_lock);
-            { bool live_poked = cpu->_poked; *cpu = frame->cpu; cpu->_poked = live_poked; }
-            return INT_PREBUILT_RET;
-        }
-        // --- Pluggable native offload (ARM64 guest only) ---
-        // If a native handler is registered for this guest PC, run it instead
-        // of compiling/dispatching the guest function. Lossless: when nothing
-        // is registered, no target matches, or a handler declines, we fall
-        // through to the normal gadget path below. No env gate — the scan is
-        // skipped entirely unless a target is registered (native_offload_sym_active).
-        if (native_offload_sym_active()) {
-            // Refresh TLB before any bypass translation: after fork/mmap the
-            // page table may have changed and stale entries point into the
-            // parent's CoW pages. Handlers do value-copy that needs fresh TLB.
-            if (tlb->mem_changes != __atomic_load_n(&tlb->mmu->changes, __ATOMIC_ACQUIRE)) {
-                tlb_flush(tlb);
-                memset(cache, 0, sizeof(tlb->block_cache));
-                tlb->block_cache_gen = asbestos->invalidate_gen;
-                memset(frame->ret_cache, 0, sizeof(frame->ret_cache));
-                frame->last_block = NULL;
-            }
-            if (native_offload_sym_dispatch(ip, &frame->cpu, tlb)) {
-                // Handler advanced cpu->pc. Keep dispatch-loop state consistent
-                // (poke/timer checks the gadget path would do) and re-enter.
-                frame->last_block = NULL;
-                interrupt = INT_NONE;
-                if (__atomic_exchange_n(frame->cpu.poked_ptr, false, __ATOMIC_ACQUIRE))
-                    interrupt = INT_TIMER;
-                else if ((++frame->cpu.cycle & ((1 << 10) - 1)) == 0)
-                    interrupt = INT_TIMER;
-                continue;
-            }
-        }
         // Trace-JIT bypass: if a native translation already exists for
         // this PC (in the dispatch table), skip the gadget block compile
         // and run native instead. If no translation exists yet, kick off
@@ -1219,52 +1160,6 @@ static int cpu_single_step(struct cpu_state *cpu, struct tlb *tlb) {
     if (interrupt == INT_NONE)
         interrupt = INT_DEBUG;
     return interrupt;
-}
-
-// Mixed execution: run guest function `target_pc` to completion as threaded-
-// code and return its result (guest x0). Called from a prebuilt spec_fn at a
-// bl/blr site. The callee runs through the normal dispatch loop; we point its
-// return address at PREBUILT_SENTINEL so cpu_step_to_interrupt hands control
-// back (INT_PREBUILT_RET) exactly when the callee returns. PC/LR are saved and
-// restored so the spec_fn resumes cleanly.
-uint64_t prebuilt_call(struct cpu_state *cpu, struct tlb *tlb, addr_t target_pc) {
-    // The caller (a prebuilt spec_fn) runs on tlb->frame->cpu, driven by the
-    // gadget inside an *outer* cpu_step_to_interrupt. We must run the callee
-    // WITHOUT disturbing that outer frame: cpu_step_to_interrupt copies the
-    // passed cpu into tlb->frame->cpu and mutates frame->last_block / ret_cache
-    // / block_cache_gen as it runs. Reusing the same frame corrupts the outer
-    // spec_fn's execution context (observed: PyUnicode_New re-enters itself
-    // forever after calling PyMem_RawMalloc). So we swap in a private frame for
-    // the duration of the nested call and restore the outer one afterwards.
-    struct fiber_frame *outer_frame = tlb->frame;
-    tlb->frame = NULL;                   // force a fresh frame to be allocated
-
-    struct cpu_state nested = *cpu;      // callee runs on its own cpu copy
-    nested.pc = target_pc;
-    nested.regs[30] = PREBUILT_SENTINEL; // callee returns here
-
-    for (;;) {
-        int interrupt = cpu_step_to_interrupt(&nested, tlb);
-        if (interrupt == INT_PREBUILT_RET)
-            break;
-        // A syscall/timer/etc. fired inside the callee. Service it the same way
-        // the kernel's run loop would, then continue the nested call.
-        extern void handle_interrupt(int interrupt);
-        nested.trapno = interrupt;
-        handle_interrupt(interrupt);
-    }
-
-    // Copy back the callee's observable effects (result reg + any caller-saved
-    // state the ABI lets a callee clobber). The outer cpu keeps its own pc/lr.
-    uint64_t ret = nested.regs[0];
-    for (int i = 0; i < 18; i++) cpu->regs[i] = nested.regs[i];  // x0..x17 caller-saved
-    cpu->sp = nested.sp;
-
-    // Free the nested frame and restore the outer one.
-    if (tlb->frame != NULL && tlb->frame != outer_frame)
-        free(tlb->frame);
-    tlb->frame = outer_frame;
-    return ret;
 }
 
 int cpu_run_to_interrupt(struct cpu_state *cpu, struct tlb *tlb) {

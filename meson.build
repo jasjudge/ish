@@ -78,10 +78,6 @@ emu_src += [
     'asbestos/guest-arm64/gen.c',
     'asbestos/guest-arm64/crypto_helpers.c',
     'asbestos/helpers.c',
-    # Runs some functions from the C library and others natively
-    'kernel/native_offload_sym.c',
-    'kernel/native_offload_sym_builtins.c',
-    'kernel/native_offload_prebuilt.c',
     gadgets+'/entry.S',
     gadgets+'/memory.S',
     gadgets+'/control.S',
@@ -149,8 +145,6 @@ src = [
     'kernel/inotify.c',
     'kernel/ipc.c',
     'kernel/ptrace.c',
-    'kernel/native_offload.c',
-    'kernel/native_offload_policy.c',
 
     'kernel/fs.c',
     'kernel/fs_info.c',
