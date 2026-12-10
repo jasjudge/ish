@@ -1,17 +1,18 @@
 #!/bin/sh
-# shellix-test: checks that Shellix works on this device, and writes the results to test.out.
+# shellix-test: checks that Shellix works on this device, and writes the results to a file named like
+# Shellix_1.0-824_iOS27.3_iPhone19,4_2026-12-10_2144.txt.
 #
-#   shellix-test                write ./test.out
+#   shellix-test                write the results to that file in this folder
 #   shellix-test -o FILE        write FILE instead
 #   shellix-test NAME...        run only the checks whose names start with NAME, e.g. shellix-test ssh node
 #   shellix-test -s NAME        skip the checks whose names start with NAME; use it more than once to skip more
 #   Ctrl-\                      while it runs: skip the check that's running now and go on with the next one
 #
 # Every check has a time limit, so a check that hangs is reported as a failure instead of stopping the run.
-# test.out holds no personal information: no device name, no user names, no files or network addresses.
+# The results hold no personal information: no device name, no user names, no files or network addresses.
 
 LIB=${SHELLIX_TEST_LIB:-/usr/libexec/shellix-test}
-OUT=$PWD/test.out
+OUT=""
 VERSION=@VERSION@
 SKIP_NAMES=""
 while getopts o:s:h opt; do
@@ -23,6 +24,22 @@ while getopts o:s:h opt; do
 done
 shift $((OPTIND - 1))
 ONLY="$*"
+# The app gives the file name: version and build, iOS version, model code, date and time. Without the app
+# (an older Shellix), it's made from uname -v, without the model.
+APP_REPORT=no
+case $(cat /proc/ish/report 2>/dev/null) in Shellix_*.txt) APP_REPORT=yes ;; esac
+if [ -z "$OUT" ]; then
+    OUT=$(cat /proc/ish/report 2>/dev/null)
+    case $OUT in Shellix_*.txt) ;; *)
+        set -- $(uname -v)
+        if [ "$1" = Shellix ] && [ "$4" = iOS ]; then
+            build=${3#(}; OUT="Shellix_$2-${build%)}_iOS$5_$(date +%Y-%m-%d_%H%M).txt"
+        else
+            OUT="Shellix_$(date +%Y-%m-%d_%H%M).txt"
+        fi
+        set -- ;;
+    esac
+fi
 case $OUT in /*) ;; *) OUT=$PWD/$OUT ;; esac
 
 if [ "$(id -u)" != 0 ]; then echo "shellix-test: run this as root" >&2; exit 1; fi
@@ -44,6 +61,10 @@ summary() {
     echo
     echo "$PASS passed, $FAIL failed, $SKIPPED skipped$1."
     echo "Results: $OUT"
+    # for Settings → Debug Report (only in Shellix builds that have it)
+    if [ $APP_REPORT = yes ] && { printf '%s\n' "${OUT##*/}"; cat "$OUT"; } > /proc/ish/report 2>/dev/null; then
+        echo "You can also send it from Settings → Debug Report."
+    fi
 }
 stopped() {
     echo
@@ -61,7 +82,7 @@ PASS=0 FAIL=0 FAILED="" SKIPPED=0 SKIPPED_NAMES=""
 log() { printf '%s\n' "$*" >> "$OUT"; }
 
 # check NAME SECONDS PATTERN COMMAND...: passes when COMMAND finishes in time and its output matches PATTERN
-# (an extended regular expression). The last lines of the output go into test.out either way.
+# (an extended regular expression). The last lines of the output go into the results either way.
 check() {
     name=$1 secs=$2 pat=$3; shift 3
     if [ -n "$ONLY" ]; then

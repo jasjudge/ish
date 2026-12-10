@@ -1,7 +1,8 @@
 # shellix-test
 
 `shellix-test` checks that Shellix works on your iPhone or iPad. It runs Shellix's own tests and tries common
-programs (strace, Python, Node, gcc, git, ssh and more), then writes the results to a file, `test.out`.
+programs (strace, Python, Node, gcc, git, ssh and more), then writes the results to a file named like `Shellix_1.0-824_iOS27.3_iPhone19,4_2026-12-10_2144.txt`: the Shellix
+version and build, the iOS version, the device's model code, and the date and time.
 
 ## Running it
 
@@ -17,21 +18,24 @@ programs (strace, Python, Node, gcc, git, ssh and more), then writes the results
    ```
    shellix-test
    ```
-4. Send `test.out` with the [Test results form](https://github.com/jasjudge/shellix/issues/new?template=test-results.yml).
-   It's in your home folder; in the Files app it's under Shellix. If you don't have a GitHub account, email it to
-   shellix@jasjudge.com.
+4. Send the results. In a TestFlight version of Shellix, the easiest way is **Settings → Debug Report → Send Test
+   Results**, which opens an email with the file attached. You can also send the file with the
+   [Test results form](https://github.com/jasjudge/shellix/issues/new?template=test-results.yml), or email it to
+   shellix@jasjudge.com. It's in your home folder (in the Files app, under Shellix), and `share` sends it from the
+   terminal: `share Shellix_*.txt`.
 
-To run only some checks, name them: `shellix-test ssh node`. To leave some out, use `-s`: `shellix-test -s ssh -s node`.
+To choose the file name yourself, use `-o`: `shellix-test -o results.txt`. To run only some checks, name them: `shellix-test ssh node`. To leave some out, use `-s`: `shellix-test -s ssh -s node`.
 If a check takes too long, press Ctrl-\\ to skip it and go on with the next one. Ctrl-C stops the whole test, and the
 results so far are kept.
 
 To remove everything afterwards: `apk del shellix-test`.
 
-## What's in test.out
+## What's in the results
 
 The Shellix and iOS versions, the number of processor cores, the amount of memory, whether Shellix's precompiled code
 is in use, and every check marked PASS or FAIL with the last lines of its output. It has no personal information:
-no device name, no files of yours, and no network addresses.
+no device name, no files of yours, and no network addresses. The model code (like `iPhone19,4`) is the kind of phone or
+iPad, not which one.
 
 ## For maintainers
 
