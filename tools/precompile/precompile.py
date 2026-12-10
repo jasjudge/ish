@@ -42,7 +42,7 @@ def install():
 
 def profile():
     with concurrent.futures.ThreadPoolExecutor(5) as pool:
-        list(pool.map(lambda step: run([step], {'ISH_JIT': '0', 'ISH_NO_CHAIN': '1', 'ISH_BLOCK_PROF_FILE': f'{work}/{step}.prof'}, f'{work}/{step}.log'), STEPS))
+        list(pool.map(lambda step: run([step], {'SHELLIX_JIT': '0', 'SHELLIX_NO_CHAIN': '1', 'SHELLIX_BLOCK_PROF_FILE': f'{work}/{step}.prof'}, f'{work}/{step}.log'), STEPS))
 
 def choose():
     worth, insns = collections.Counter(), {}
@@ -73,7 +73,7 @@ def choose():
 
 def record():
     choose()
-    run([], {'ISH_JIT_PIC': '1', 'ISH_JIT_RECORD': f'{work}/recording', 'ISH_JIT_RECORD_MOD': '/', 'ISH_JIT_RECORD_KEEP': f'{work}/keep.txt'}, f'{work}/recording.log')
+    run([], {'SHELLIX_JIT_PIC': '1', 'SHELLIX_JIT_RECORD': f'{work}/recording', 'SHELLIX_JIT_RECORD_MOD': '/', 'SHELLIX_JIT_RECORD_KEEP': f'{work}/keep.txt'}, f'{work}/recording.log')
 
 def generate():
     # One recording for each module. Translations refer to each other by line number.

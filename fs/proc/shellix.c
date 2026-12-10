@@ -1,5 +1,5 @@
 #include "fs/proc.h"
-#include "fs/proc/ish.h"
+#include "fs/proc/shellix.h"
 #include "kernel/errno.h"
 #include "fs/poll.h"
 #include <stdbool.h>
@@ -9,7 +9,7 @@
 #include <string.h>
 #include <sys/stat.h>
 
-const char *proc_ish_version = "";
+const char *proc_shellix_version = "";
 char **(*get_all_defaults_keys)(void);
 char *(*get_friendly_name)(const char *name);
 char *(*get_underlying_name)(const char *name);
@@ -17,10 +17,10 @@ bool (*get_user_default)(const char *name, char **buffer, size_t *size);
 bool (*set_user_default)(const char *name, char *buffer, size_t size);
 bool (*remove_user_default)(const char *name);
 char *(*get_documents_directory)(void);
-int (*proc_ish_keepalive_control)(const char *data, size_t size);
-void (*proc_ish_keepalive_describe)(char *buf, size_t size);
+int (*proc_shellix_keepalive_control)(const char *data, size_t size);
+void (*proc_shellix_keepalive_describe)(char *buf, size_t size);
 
-static int proc_ish_show_colors(struct proc_entry *UNUSED(entry), struct proc_data *buf) {
+static int proc_shellix_show_colors(struct proc_entry *UNUSED(entry), struct proc_data *buf) {
     proc_printf(buf,
                 "\x1B[30m" "iSH" "\x1B[39m "
                 "\x1B[31m" "iSH" "\x1B[39m "
@@ -58,7 +58,7 @@ static int proc_ish_show_colors(struct proc_entry *UNUSED(entry), struct proc_da
     return 0;
 }
 
-static int proc_ish_show_documents(struct proc_entry *UNUSED(entry), struct proc_data *buf) {
+static int proc_shellix_show_documents(struct proc_entry *UNUSED(entry), struct proc_data *buf) {
     if (get_documents_directory == NULL) {
         proc_printf(buf, "\n");
         return 0;
@@ -69,18 +69,18 @@ static int proc_ish_show_documents(struct proc_entry *UNUSED(entry), struct proc
     return 0;
 }
 
-static void proc_ish_defaults_getname(struct proc_entry *entry, char *buf) {
+static void proc_shellix_defaults_getname(struct proc_entry *entry, char *buf) {
     strcpy(buf, entry->name);
 }
 
-static int proc_ish_defaults_readlink(struct proc_entry *entry, char *buf) {
+static int proc_shellix_defaults_readlink(struct proc_entry *entry, char *buf) {
     char *name = get_underlying_name(entry->name);
     sprintf(buf, "../.defaults/%s", name);
     free(name);
     return 0;
 }
 
-static int proc_ish_underlying_defaults_show(struct proc_entry *entry, struct proc_data *data) {
+static int proc_shellix_underlying_defaults_show(struct proc_entry *entry, struct proc_data *data) {
     size_t size;
     char *buffer;
     if (get_user_default == NULL || !get_user_default(entry->name, &buffer, &size))
@@ -90,33 +90,33 @@ static int proc_ish_underlying_defaults_show(struct proc_entry *entry, struct pr
     return 0;
 }
 
-static int proc_ish_underlying_defaults_update(struct proc_entry *entry, struct proc_data *data) {
+static int proc_shellix_underlying_defaults_update(struct proc_entry *entry, struct proc_data *data) {
     if (set_user_default == NULL || !set_user_default(entry->name, data->data, data->size))
         return _EIO;
     return 0;
 }
 
-static int proc_ish_underlying_defaults_unlink(struct proc_entry *entry) {
+static int proc_shellix_underlying_defaults_unlink(struct proc_entry *entry) {
     return (remove_user_default != NULL && remove_user_default(entry->name)) ? 0 : _EIO;
 }
 
-static int proc_ish_defaults_unlink(struct proc_entry *entry) {
+static int proc_shellix_defaults_unlink(struct proc_entry *entry) {
     char *name = get_underlying_name(entry->name);
     int err = remove_user_default(name) ? 0 : _EIO;
     free(name);
     return err;
 }
 
-struct proc_dir_entry proc_ish_underlying_defaults_fd = { NULL,
-    .getname = proc_ish_defaults_getname,
-    .show = proc_ish_underlying_defaults_show,
-    .update = proc_ish_underlying_defaults_update,
-    .unlink = proc_ish_underlying_defaults_unlink,
+struct proc_dir_entry proc_shellix_underlying_defaults_fd = { NULL,
+    .getname = proc_shellix_defaults_getname,
+    .show = proc_shellix_underlying_defaults_show,
+    .update = proc_shellix_underlying_defaults_update,
+    .unlink = proc_shellix_underlying_defaults_unlink,
 };
-struct proc_dir_entry proc_ish_defaults_fd = { NULL, S_IFLNK,
-    .getname = proc_ish_defaults_getname,
-    .readlink = proc_ish_defaults_readlink,
-    .unlink = proc_ish_defaults_unlink,
+struct proc_dir_entry proc_shellix_defaults_fd = { NULL, S_IFLNK,
+    .getname = proc_shellix_defaults_getname,
+    .readlink = proc_shellix_defaults_readlink,
+    .unlink = proc_shellix_defaults_unlink,
 };
 
 static void get_child_names(struct proc_entry *entry, unsigned long index) {
@@ -131,17 +131,17 @@ static void get_child_names(struct proc_entry *entry, unsigned long index) {
     }
 }
 
-static bool proc_ish_underlying_defaults_readdir(struct proc_entry *entry, unsigned long *index, struct proc_entry *next_entry) {
+static bool proc_shellix_underlying_defaults_readdir(struct proc_entry *entry, unsigned long *index, struct proc_entry *next_entry) {
     get_child_names(entry, *index);
     if (entry->child_names == NULL || entry->child_names[*index] == NULL)
         return false;
-    next_entry->meta = &proc_ish_underlying_defaults_fd;
+    next_entry->meta = &proc_shellix_underlying_defaults_fd;
     next_entry->name = strdup(entry->child_names[*index]);
     (*index)++;
     return true;
 }
 
-static bool proc_ish_defaults_readdir(struct proc_entry *entry, unsigned long *index, struct proc_entry *next_entry) {
+static bool proc_shellix_defaults_readdir(struct proc_entry *entry, unsigned long *index, struct proc_entry *next_entry) {
     get_child_names(entry, *index);
     char *friendly_name;
     do {
@@ -154,20 +154,20 @@ static bool proc_ish_defaults_readdir(struct proc_entry *entry, unsigned long *i
         friendly_name = get_friendly_name(name);
         (*index)++;
     } while (friendly_name == NULL);
-    next_entry->meta = &proc_ish_defaults_fd;
+    next_entry->meta = &proc_shellix_defaults_fd;
     next_entry->name = friendly_name;
     return true;
 }
 
-static int proc_ish_show_version(struct proc_entry *UNUSED(entry), struct proc_data *buf) {
-    proc_printf(buf, "%s\n", proc_ish_version);
+static int proc_shellix_show_version(struct proc_entry *UNUSED(entry), struct proc_data *buf) {
+    proc_printf(buf, "%s\n", proc_shellix_version);
     return 0;
 }
 
-#ifdef ISH_JIT
+#ifdef SHELLIX_JIT
 #include "asbestos/guest-arm64/jit.h"
 // Whether the JIT / AOT images are in use (asbestos/guest-arm64/jit.h).
-static int proc_ish_show_jit(struct proc_entry *UNUSED(entry), struct proc_data *buf) {
+static int proc_shellix_show_jit(struct proc_entry *UNUSED(entry), struct proc_data *buf) {
     size_t size = 16384;
     char *text = malloc(size);
     if (text == NULL)
@@ -178,50 +178,50 @@ static int proc_ish_show_jit(struct proc_entry *UNUSED(entry), struct proc_data 
     return 0;
 }
 // pwrite, not update: an unknown command fails the write.
-static ssize_t proc_ish_write_jit(struct proc_entry *UNUSED(entry), struct proc_data *data, off_t UNUSED(off)) {
+static ssize_t proc_shellix_write_jit(struct proc_entry *UNUSED(entry), struct proc_data *data, off_t UNUSED(off)) {
     return jit_control(data->data, data->size) == 0 ? (ssize_t) data->size : _EINVAL;
 }
 #endif
 
 // [T-ish-poll-spin-guard] Poll wakeup counters and guard switches (fs/poll.c).
-static int proc_ish_show_poll_spin(struct proc_entry *UNUSED(entry), struct proc_data *buf) {
+static int proc_shellix_show_poll_spin(struct proc_entry *UNUSED(entry), struct proc_data *buf) {
     char text[512];
     poll_spin_describe(text, sizeof(text));
     proc_printf(buf, "%s", text);
     return 0;
 }
-static ssize_t proc_ish_write_poll_spin(struct proc_entry *UNUSED(entry), struct proc_data *data, off_t UNUSED(off)) {
+static ssize_t proc_shellix_write_poll_spin(struct proc_entry *UNUSED(entry), struct proc_data *data, off_t UNUSED(off)) {
     return poll_spin_control(data->data, data->size) == 0 ? (ssize_t) data->size : _EINVAL;
 }
 
-static int proc_ish_show_keepalive(struct proc_entry *UNUSED(entry), struct proc_data *buf) {
-    if (proc_ish_keepalive_describe == NULL) {
+static int proc_shellix_show_keepalive(struct proc_entry *UNUSED(entry), struct proc_data *buf) {
+    if (proc_shellix_keepalive_describe == NULL) {
         proc_printf(buf, "unavailable: this only works in the app\n");
         return 0;
     }
     char text[512];
-    proc_ish_keepalive_describe(text, sizeof(text));
+    proc_shellix_keepalive_describe(text, sizeof(text));
     proc_printf(buf, "%s", text);
     return 0;
 }
-static ssize_t proc_ish_write_keepalive(struct proc_entry *UNUSED(entry), struct proc_data *data, off_t UNUSED(off)) {
-    if (proc_ish_keepalive_control == NULL)
+static ssize_t proc_shellix_write_keepalive(struct proc_entry *UNUSED(entry), struct proc_data *data, off_t UNUSED(off)) {
+    if (proc_shellix_keepalive_control == NULL)
         return _ENOTSUP;
-    int err = proc_ish_keepalive_control(data->data, data->size);
+    int err = proc_shellix_keepalive_control(data->data, data->size);
     if (err == -2)
         return _ENOTSUP;
     return err == 0 ? (ssize_t) data->size : _EINVAL;
 }
 
-struct proc_children proc_ish_children = PROC_CHILDREN({
-    {"colors", .show = proc_ish_show_colors},
-    {".defaults", S_IFDIR, .readdir = proc_ish_underlying_defaults_readdir},
-    {"defaults", S_IFDIR, .readdir = proc_ish_defaults_readdir},
-    {"documents", .show = proc_ish_show_documents},
-#ifdef ISH_JIT
-    {"jit", .show = proc_ish_show_jit, .pwrite = proc_ish_write_jit},
+struct proc_children proc_shellix_children = PROC_CHILDREN({
+    {"colors", .show = proc_shellix_show_colors},
+    {".defaults", S_IFDIR, .readdir = proc_shellix_underlying_defaults_readdir},
+    {"defaults", S_IFDIR, .readdir = proc_shellix_defaults_readdir},
+    {"documents", .show = proc_shellix_show_documents},
+#ifdef SHELLIX_JIT
+    {"jit", .show = proc_shellix_show_jit, .pwrite = proc_shellix_write_jit},
 #endif
-    {"keepalive", .show = proc_ish_show_keepalive, .pwrite = proc_ish_write_keepalive},
-    {"poll_spin", .show = proc_ish_show_poll_spin, .pwrite = proc_ish_write_poll_spin},
-    {"version", .show = proc_ish_show_version},
+    {"keepalive", .show = proc_shellix_show_keepalive, .pwrite = proc_shellix_write_keepalive},
+    {"poll_spin", .show = proc_shellix_show_poll_spin, .pwrite = proc_shellix_write_poll_spin},
+    {"version", .show = proc_shellix_show_version},
 });

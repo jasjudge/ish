@@ -1,10 +1,10 @@
 #ifndef ASBESTOS_ARM64_AOT_H
 #define ASBESTOS_ARM64_AOT_H
 
-// AOT images: translations recorded from the PIC JIT (ISH_JIT_RECORD) and
+// AOT images: translations recorded from the PIC JIT (SHELLIX_JIT_RECORD) and
 // laid out as assembly by tools/jit_aot/gen.py. An image is not part of ish:
 // a target that wants one adds the .S to its own sources, and a constructor
-// in it calls ish_aot_register() at load time. The layout here must match
+// in it calls shellix_aot_register() at load time. The layout here must match
 // what gen.py emits.
 
 #include <stdint.h>
@@ -67,6 +67,6 @@ struct aot_module {
 };
 
 // Called by an image's constructor, before main. Needs ish built with -Djit=true.
-void ish_aot_register(const struct aot_module *m);
+void shellix_aot_register(const struct aot_module *m);
 
 #endif

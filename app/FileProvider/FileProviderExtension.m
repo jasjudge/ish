@@ -1,6 +1,6 @@
 //
 //  FileProviderExtension.m
-//  iSHFiles
+//  ShellixFiles
 //
 //  Created by Theodore Dubois on 9/20/18.
 //
@@ -8,7 +8,7 @@
 #import "FileProviderExtension.h"
 #import "FileProviderItem.h"
 #import "FileProviderEnumerator.h"
-#import "NSError+ISHErrno.h"
+#import "NSError+ShellixErrno.h"
 #import "../AppGroup.h"
 #import "../ExceptionExfiltrator.h"
 #include "fs/fake-db.h"
@@ -44,7 +44,7 @@
             if (err < 0) {
                 NSLog(@"error opening root: %d", err);
                 close(_mount.root_fd);
-                *error = [NSError errorWithISHErrno:err itemIdentifier:NSFileProviderRootContainerItemIdentifier];
+                *error = [NSError errorWithShellixErrno:err itemIdentifier:NSFileProviderRootContainerItemIdentifier];
                 return NO;
             }
             *mount = &_mount;
@@ -181,7 +181,7 @@
         db_rollback(&_mount.db);
         return nil;
     }
-    struct ish_stat stat;
+    struct shellix_stat stat;
     NSString *parentPath = [path substringToIndex:[path rangeOfString:@"/" options:NSBackwardsSearch].location];
     if (!path_read_stat(&_mount.db, parentPath.fileSystemRepresentation, &stat, NULL)) {
         db_rollback(&_mount.db);
@@ -205,7 +205,7 @@
         db_rollback(&_mount.db);
         return nil;
     }
-    struct ish_stat stat;
+    struct shellix_stat stat;
     NSString *parentPath = [path substringToIndex:[path rangeOfString:@"/" options:NSBackwardsSearch].location];
     if (!path_read_stat(&_mount.db, parentPath.fileSystemRepresentation, &stat, NULL)) {
         db_rollback(&_mount.db);
@@ -443,7 +443,7 @@
 }
 
 + (void)load {
-    NSSetUncaughtExceptionHandler(iSHExceptionHandler);
+    NSSetUncaughtExceptionHandler(ShellixExceptionHandler);
 }
 
 @end
@@ -451,12 +451,12 @@
 void die(const char *msg, ...) {
     va_list args;
     va_start(args, msg);
-    [NSException raise:@"ish die" format:[NSString stringWithUTF8String:msg] arguments:args];
+    [NSException raise:@"shellix die" format:[NSString stringWithUTF8String:msg] arguments:args];
     abort();
     va_end(args);
 }
 
-void ish_printk(const char *msg, ...) {
+void shellix_printk(const char *msg, ...) {
     va_list args;
     va_start(args, msg);
     NSLogv([NSString stringWithUTF8String:msg], args);

@@ -8,7 +8,7 @@
 #include "asbestos/asbestos.h"
 #include "asbestos/gen.h"
 #include "asbestos/frame.h"
-#ifdef ISH_JIT
+#ifdef SHELLIX_JIT
 #include "asbestos/guest-arm64/jit.h"
 #endif
 #include "emu/cpu.h"
@@ -47,7 +47,7 @@ __thread volatile addr_t jit_saved_pc;  // block start PC, read by signal handle
 
 // PC dispatch trace: capture first N consecutive guest PCs hitting the
 // dispatch loop. Used for V8-realistic micro-bench harness. Set
-// ISH_PC_TRACE_FILE=/path to enable; trace is filtered to a hot range
+// SHELLIX_PC_TRACE_FILE=/path to enable; trace is filtered to a hot range
 // for size, written at exit.
 #define PC_TRACE_MAX 4096
 static uint64_t g_pc_trace[PC_TRACE_MAX];
@@ -57,9 +57,9 @@ static uint64_t g_pc_trace_lo, g_pc_trace_hi;
 
 static inline void pc_trace_record(uint64_t pc) {
     if (g_pc_trace_enabled == -1) {
-        const char *path = getenv("ISH_PC_TRACE_FILE");
+        const char *path = getenv("SHELLIX_PC_TRACE_FILE");
         g_pc_trace_enabled = path ? 1 : 0;
-        const char *r = getenv("ISH_PC_TRACE_RANGE");
+        const char *r = getenv("SHELLIX_PC_TRACE_RANGE");
         if (r) {
             unsigned long long lo, hi;
             if (sscanf(r, "%llx-%llx", &lo, &hi) == 2) {
@@ -79,7 +79,7 @@ static inline void pc_trace_record(uint64_t pc) {
 
 void dump_pc_trace(void) {
     if (g_pc_trace_enabled <= 0) return;
-    const char *path = getenv("ISH_PC_TRACE_FILE");
+    const char *path = getenv("SHELLIX_PC_TRACE_FILE");
     if (!path) return;
     FILE *f = fopen(path, "w");
     if (!f) return;
@@ -92,8 +92,8 @@ void dump_pc_trace(void) {
 
 // PC histogram for trace-JIT feasibility study.
 // Sampled at every INT_TIMER tick (every 1024 blocks). 1MB buckets covering
-// low 4GB. Set ISH_PC_HIST=1 to enable. Dump via dump_pc_hist() at exit.
-// ISH_PC_HIST_FINE: 256-byte buckets over a 16MB window based at 0xef900000
+// low 4GB. Set SHELLIX_PC_HIST=1 to enable. Dump via dump_pc_hist() at exit.
+// SHELLIX_PC_HIST_FINE: 256-byte buckets over a 16MB window based at 0xef900000
 // (covers libpython + musl for function-level attribution). Default off keeps the
 // original coarse 64KB/4GB histogram.
 #define PC_HIST_FINE_BASE  0xeee00000ULL
@@ -103,7 +103,7 @@ static _Atomic uint64_t pc_hist_fine[PC_HIST_FINE_N];
 static int pc_hist_fine_on = -1;
 static inline int pc_fine_on(void) {
     if (pc_hist_fine_on == -1) { extern char *getenv(const char*);
-        const char *e = getenv("ISH_PC_HIST_FINE"); pc_hist_fine_on = (e && e[0]=='1') ? 1 : 0; }
+        const char *e = getenv("SHELLIX_PC_HIST_FINE"); pc_hist_fine_on = (e && e[0]=='1') ? 1 : 0; }
     return pc_hist_fine_on;
 }
 #define PC_HIST_BUCKETS 65536  // 64KB each, low 4GB
@@ -112,7 +112,7 @@ static _Atomic uint64_t pc_hist[PC_HIST_BUCKETS];
 static int pc_hist_enabled = -1;
 static inline int pc_hist_on(void) {
     if (pc_hist_enabled == -1) {
-        const char *e = getenv("ISH_PC_HIST");
+        const char *e = getenv("SHELLIX_PC_HIST");
         pc_hist_enabled = (e && e[0] == '1') ? 1 : 0;
     }
     return pc_hist_enabled;
@@ -123,9 +123,9 @@ void dump_pc_hist(void) {
     for (int i = 0; i < PC_HIST_BUCKETS; i++) total += pc_hist[i];
     if (total == 0) return;
     /* Per-process file dump: aggregate profiles across fork'd subprocesses (e.g.
-     * pip's wheel-build children). Set ISH_PC_HIST_DIR=/dir; each exiting guest
+     * pip's wheel-build children). Set SHELLIX_PC_HIST_DIR=/dir; each exiting guest
      * process writes raw "bucket count" pairs to <dir>/hist.<pid>.<nonce>. */
-    const char *dir = getenv("ISH_PC_HIST_DIR");
+    const char *dir = getenv("SHELLIX_PC_HIST_DIR");
     if (dir) {
         char path[512];
         extern int current_pid(void);
@@ -159,11 +159,11 @@ void dump_pc_hist(void) {
     }
     fflush(stderr);
 }
-// --- Block execution profile (ISH_BLOCK_PROF_FILE=/path) ---
+// --- Block execution profile (SHELLIX_BLOCK_PROF_FILE=/path) ---
 // Records exact per-block dispatch counts + insn length (tools/jit_aot/hotblocks.py
 // picks an AOT image's translations by them). For exact counts run with
-// ISH_JIT=0 ISH_NO_CHAIN=1: chained transitions bypass the dispatch loop, and
-// unchained, a return-cache hit goes through it too (ISH_NO_RETCACHE=1, which
+// SHELLIX_JIT=0 SHELLIX_NO_CHAIN=1: chained transitions bypass the dispatch loop, and
+// unchained, a return-cache hit goes through it too (SHELLIX_NO_RETCACHE=1, which
 // clears the 32 KB cache at every dispatch, is not needed and 10x slower).
 // Open-addressing hash, fixed size; dump at pid-1 exit.
 #define BLK_PROF_SZ (1 << 21)   // 2M entries * 16B = 32MB
@@ -171,7 +171,7 @@ static struct { _Atomic uint64_t addr; _Atomic uint64_t cnt_len; } *blk_prof; //
 static int blk_prof_enabled = -1;
 static inline int blk_prof_on(void) {
     if (blk_prof_enabled == -1) {
-        const char *e = getenv("ISH_BLOCK_PROF_FILE");
+        const char *e = getenv("SHELLIX_BLOCK_PROF_FILE");
         if (e && !blk_prof) blk_prof = calloc(BLK_PROF_SZ, 16);
         blk_prof_enabled = (e && blk_prof) ? 1 : 0;
     }
@@ -205,7 +205,7 @@ static inline void blk_prof_record(uint64_t addr, uint64_t insns) {
 // "<module path> <offset> <insns> <count>".
 #define BLK_PROF_MOD (1ull << 63)
 static inline uint64_t blk_prof_key(struct tlb *tlb, uint64_t addr) {
-#ifdef ISH_JIT
+#ifdef SHELLIX_JIT
     uint64_t off;
     int mod = jit_prof_locate(tlb, addr, &off);
     if (mod >= 0 && mod < (1 << 22) && off < (1ull << 40))
@@ -215,7 +215,7 @@ static inline uint64_t blk_prof_key(struct tlb *tlb, uint64_t addr) {
     return addr;
 }
 void dump_block_prof(void) {
-    const char *path = getenv("ISH_BLOCK_PROF_FILE");
+    const char *path = getenv("SHELLIX_BLOCK_PROF_FILE");
     if (!path || !blk_prof) return;
     FILE *f = fopen(path, "w");
     if (!f) return;
@@ -224,7 +224,7 @@ void dump_block_prof(void) {
         uint64_t a = blk_prof[i].addr;
         if (!a) continue;
         uint64_t cl = blk_prof[i].cnt_len;
-#ifdef ISH_JIT
+#ifdef SHELLIX_JIT
         if (a & BLK_PROF_MOD) {
             char mod[1024];
             jit_module_path((int) (a >> 40 & ((1 << 22) - 1)), mod, sizeof(mod));
@@ -244,7 +244,7 @@ void dump_block_prof(void) {
 
 // Marker set to 1 on iSH execution threads so the signal handler can distinguish
 // iSH threads from app threads (Swift async, networking, UI).
-__thread int ish_thread_marker;
+__thread int shellix_thread_marker;
 
 // Architecture-specific instruction pointer access
 #define CPU_IP(cpu) ((cpu)->pc)
@@ -259,7 +259,7 @@ volatile addr_t g_watch_page_val = 0;
 // fast path can ldp both. main.c keeps g_watch_pages[0] == g_watch_page_val.
 volatile addr_t g_watch_pages[2] = {0, 0};
 
-#ifdef ISH_GADGET_PROFILE
+#ifdef SHELLIX_GADGET_PROFILE
 // Gadget call profile: ring buffer of next-gadget pointers, written by `gret`.
 // 64K entries; reader (atexit handler) processes after run.
 __attribute__((aligned(64))) uint64_t g_profile_buf[65536] = {0};
@@ -268,19 +268,19 @@ __attribute__((aligned(64))) uint64_t g_profile_idx = 0;
 
 void jit_trace_regs(struct cpu_state *cpu) { (void)cpu; }
 
-// Write-watchpoint recording (diagnostic). Arm with ISH_WATCH_PAGE=<hex page>;
+// Write-watchpoint recording (diagnostic). Arm with SHELLIX_WATCH_PAGE=<hex page>;
 // every guest store to that page (asm fast path via jit_watch_write_hit, C
 // helpers via c_watch_write_hit) is recorded in a ring, dumped on fatal GPF
-// (ISH_GPF_BT) and at exit. block_pc is the start PC of the translated block
+// (SHELLIX_GPF_BT) and at exit. block_pc is the start PC of the translated block
 // doing the store — symbolizable against the guest binary.
 #define WATCH_RING 8192
 // stored_lo/hi = a candidate stored value captured from cpu regs at the hit
 // (for the numCalleeLocals block we snapshot x9, the value being str'd).
 static struct watch_hit { uint64_t addr, block_pc, cpu_pc, stored; uint32_t field_val; int c_path; } watch_ring[WATCH_RING];
 static _Atomic uint32_t watch_ring_n;
-// Optional sub-page record filter (ISH_WATCH_LO/ISH_WATCH_HI, hex): keeps the
+// Optional sub-page record filter (SHELLIX_WATCH_LO/SHELLIX_WATCH_HI, hex): keeps the
 // ring from being flooded by unrelated writes to the same hot heap page.
-// ISH_WATCH_FIELD: a u32 guest address snapshotted at every hit (pre-store),
+// SHELLIX_WATCH_FIELD: a u32 guest address snapshotted at every hit (pre-store),
 // so the timeline shows exactly when the field changed and which recorded
 // write (or unrecorded host-side write) it correlates with.
 volatile uint64_t g_watch_lo, g_watch_hi, g_watch_lo2, g_watch_hi2, g_watch_field;
@@ -396,7 +396,7 @@ void asbestos_free(struct asbestos *asbestos) {
         }
     }
     fiber_free_jetsam(asbestos);
-#ifdef ISH_JIT
+#ifdef SHELLIX_JIT
     jit_asbestos_free(asbestos);
 #endif
     free(asbestos->page_hash);
@@ -575,17 +575,17 @@ static struct fiber_block *fiber_lookup(struct asbestos *asbestos, addr_t addr) 
 }
 
 static struct fiber_block *fiber_block_compile(addr_t ip, struct tlb *tlb) {
-    ISH_SIGNPOST_SCOPE_BEGIN(jit, "block_compile", _bc_spid);
+    SHELLIX_SIGNPOST_SCOPE_BEGIN(jit, "block_compile", _bc_spid);
     struct gen_state state;
     TRACE("%d %08x --- compiling:\n", current_pid(), ip);
     if (!gen_start(ip, &state))
         return NULL;
-#ifdef ISH_JIT
+#ifdef SHELLIX_JIT
     struct jit_units *jit_units = jit_units_begin();
     state.units = jit_units != NULL;
 #endif
     while (true) {
-#ifdef ISH_JIT
+#ifdef SHELLIX_JIT
         struct jit_step jit_step = jit_step_begin(&state);
         bool more = gen_step(&state, tlb);
         jit_step_end(jit_units, &jit_step, &state, more, tlb);
@@ -617,16 +617,16 @@ static struct fiber_block *fiber_block_compile(addr_t ip, struct tlb *tlb) {
     // real capacity, so running gen_end() here would overflow the heap.
     if (state.oom) {
         free(state.block);
-        ISH_SIGNPOST_SCOPE_END(jit, "block_compile", _bc_spid);
+        SHELLIX_SIGNPOST_SCOPE_END(jit, "block_compile", _bc_spid);
         return NULL;
     }
     gen_end(&state);
     assert(state.ip - ip <= PAGE_SIZE);
     state.block->used = state.capacity;
-#ifdef ISH_JIT
+#ifdef SHELLIX_JIT
     jit_block(state.block, jit_units);
 #endif
-    ISH_SIGNPOST_SCOPE_END(jit, "block_compile", _bc_spid);
+    SHELLIX_SIGNPOST_SCOPE_END(jit, "block_compile", _bc_spid);
     return state.block;
 }
 
@@ -681,7 +681,7 @@ static void fiber_fix_fault_pc(struct asbestos *asbestos, struct fiber_frame *fr
 // W^X compile wrapper. Guest JITs (bun/JSC) patch their code pages in place
 // (inline caches, repatched branches). Without protection, a block compiled
 // while such a patch is mid-flight caches torn bytes and keeps executing them
-// (root cause of the Bun crashes that ISH_NO_BLOCK_CACHE=2 made
+// (root cause of the Bun crashes that SHELLIX_NO_BLOCK_CACHE=2 made
 // disappear). Protocol:
 //   1. Mark the page P_CODE + bump mmu->changes BEFORE reading guest bytes.
 //      Every thread's cached writable TLB entry for the page goes stale, so
@@ -694,7 +694,7 @@ static void fiber_fix_fault_pc(struct asbestos *asbestos, struct fiber_frame *fr
 _Atomic uint64_t st_wx_marks = 0, st_wx_retries = 0, st_wx_giveups = 0;
 extern _Atomic uint64_t st_wx_clears;  // kernel/memory.c: stores that unprotected a code page
 void dump_wx_stats(void) {
-    const char *e = getenv("ISH_WX_STATS");
+    const char *e = getenv("SHELLIX_WX_STATS");
     if (!e || e[0] != '1') return;
     fprintf(stderr, "[wx] marks=%llu clears=%llu retries=%llu giveups=%llu\n",
             (unsigned long long)st_wx_marks, (unsigned long long)st_wx_clears,
@@ -749,7 +749,7 @@ static void fiber_block_disconnect(struct asbestos *asbestos, struct fiber_block
         list_for_each_entry_safe(&block->jumps_from[i], prev_block, tmp, jumps_from_links[i]) {
             if (prev_block->jump_ip[i] != NULL)
                 *prev_block->jump_ip[i] = prev_block->old_jump_ip[i];
-#ifdef ISH_JIT
+#ifdef SHELLIX_JIT
             jit_unlink(prev_block, i);
 #endif
             list_remove(&prev_block->jumps_from_links[i]);
@@ -759,7 +759,7 @@ static void fiber_block_disconnect(struct asbestos *asbestos, struct fiber_block
 
 static void fiber_block_free(struct asbestos *asbestos, struct fiber_block *block) {
     fiber_block_disconnect(asbestos, block);
-#ifdef ISH_JIT
+#ifdef SHELLIX_JIT
     jit_block_free(block);
 #endif
     free(block);
@@ -769,7 +769,7 @@ static void fiber_free_jetsam(struct asbestos *asbestos) {
     struct fiber_block *block, *tmp;
     list_for_each_entry_safe(&asbestos->jetsam, block, tmp, jetsam) {
         list_remove(&block->jetsam);
-#ifdef ISH_JIT
+#ifdef SHELLIX_JIT
         jit_block_free(block);
 #endif
         free(block);
@@ -865,7 +865,7 @@ static int cpu_step_to_interrupt(struct cpu_state *cpu, struct tlb *tlb) {
             {
                 extern char *getenv(const char *);
                 static int ndbg = -1;
-                if (ndbg == -1) { const char *e = getenv("ISH_NULLPC_DBG"); ndbg = (e && e[0]=='1') ? 1 : 0; }
+                if (ndbg == -1) { const char *e = getenv("SHELLIX_NULLPC_DBG"); ndbg = (e && e[0]=='1') ? 1 : 0; }
                 if (ndbg) {
                     struct cpu_state *c = &frame->cpu;
                     fprintf(stderr, "[NULLPC] lr(x30)=0x%llx sp=0x%llx x0=0x%llx x1=0x%llx x2=0x%llx x16=0x%llx x17=0x%llx\n",
@@ -894,19 +894,19 @@ static int cpu_step_to_interrupt(struct cpu_state *cpu, struct tlb *tlb) {
         // native fast path.
         struct fiber_block *block = NULL;
         {
-            // ISH_NO_BLOCK_CACHE=2: never reuse a translated block — compile a
+            // SHELLIX_NO_BLOCK_CACHE=2: never reuse a translated block — compile a
             // fresh one on every dispatch (diagnostic tool for stale-translation
             // hypotheses; the old blocks pile up in the hash until jetsam).
             static int no_block_cache = -1;
             if (no_block_cache == -1) {
-                const char *e = getenv("ISH_NO_BLOCK_CACHE");
+                const char *e = getenv("SHELLIX_NO_BLOCK_CACHE");
                 no_block_cache = e ? atoi(e) : 0;
             }
-            // ISH_NO_JIT_REUSE=1: compile fresh for guest-JIT-pool addresses
+            // SHELLIX_NO_JIT_REUSE=1: compile fresh for guest-JIT-pool addresses
             // only (diagnostic: localizes stale-translation suspects).
             static int no_jit_reuse = -1;
             if (no_jit_reuse == -1) {
-                const char *e = getenv("ISH_NO_JIT_REUSE");
+                const char *e = getenv("SHELLIX_NO_JIT_REUSE");
                 no_jit_reuse = (e && e[0] == '1') ? 1 : 0;
             }
             size_t cache_index = fiber_cache_hash(ip);
@@ -951,19 +951,19 @@ static int cpu_step_to_interrupt(struct cpu_state *cpu, struct tlb *tlb) {
                 unlock(&asbestos->lock);
             }
         }
-        // ISH_NO_CHAIN=1: never patch direct-jump chains between blocks, so
+        // SHELLIX_NO_CHAIN=1: never patch direct-jump chains between blocks, so
         // every block exit returns to this dispatch loop (diagnostic).
         static int no_chain = -1;
         if (no_chain == -1) {
-            const char *e = getenv("ISH_NO_CHAIN");
+            const char *e = getenv("SHELLIX_NO_CHAIN");
             no_chain = (e && e[0] == '1') ? 1 : 0;
         }
-        // ISH_NO_RETCACHE=1: flush the per-frame return-target cache before
+        // SHELLIX_NO_RETCACHE=1: flush the per-frame return-target cache before
         // every dispatch so `ret` gadgets can never jump via a cached entry
         // (diagnostic).
         static int no_retcache = -1;
         if (no_retcache == -1) {
-            const char *e = getenv("ISH_NO_RETCACHE");
+            const char *e = getenv("SHELLIX_NO_RETCACHE");
             no_retcache = (e && e[0] == '1') ? 1 : 0;
         }
         if (no_retcache)
@@ -987,7 +987,7 @@ static int cpu_step_to_interrupt(struct cpu_state *cpu, struct tlb *tlb) {
                         if (last_block->jump_ip[i] == NULL ||
                                 (*last_block->jump_ip[i] & 0xffffffff) != block->addr)
                             continue;
-#ifdef ISH_JIT
+#ifdef SHELLIX_JIT
                         if (!jit_chain_ok(last_block, i, block)) {
                             // still unchained, but its native code may enter block
                             // directly; block leaving the cache undoes that
@@ -1001,7 +1001,7 @@ static int cpu_step_to_interrupt(struct cpu_state *cpu, struct tlb *tlb) {
 #endif
                         *last_block->jump_ip[i] = (unsigned long) block->code;
                         list_add(&block->jumps_from[i], &last_block->jumps_from_links[i]);
-#ifdef ISH_JIT
+#ifdef SHELLIX_JIT
                         jit_link(last_block, i, block);
 #endif
                     }
@@ -1028,7 +1028,7 @@ static int cpu_step_to_interrupt(struct cpu_state *cpu, struct tlb *tlb) {
             static int g_dispatch_count = -1;
             extern _Atomic uint64_t s_dispatch_iterations;
             if (g_dispatch_count == -1) {
-                const char *e = getenv("ISH_DISPATCH_COUNT");
+                const char *e = getenv("SHELLIX_DISPATCH_COUNT");
                 extern int stage_trace_on(void);
                 g_dispatch_count = ((e && e[0] == '1') || stage_trace_on()) ? 1 : 0;
             }
@@ -1038,7 +1038,7 @@ static int cpu_step_to_interrupt(struct cpu_state *cpu, struct tlb *tlb) {
 
         jit_frame = frame;
         in_jit = 1;
-#ifdef ISH_JIT
+#ifdef SHELLIX_JIT
         jit_exec_ready();
 #endif
         interrupt = fiber_enter(block, frame, tlb);
@@ -1151,7 +1151,7 @@ static int cpu_single_step(struct cpu_state *cpu, struct tlb *tlb) {
 
     struct fiber_block *block = state.block;
     struct fiber_frame frame = {.cpu = *cpu};
-#ifdef ISH_JIT
+#ifdef SHELLIX_JIT
     jit_exec_ready();
 #endif
     int interrupt = fiber_enter(block, &frame, tlb);
@@ -1163,7 +1163,7 @@ static int cpu_single_step(struct cpu_state *cpu, struct tlb *tlb) {
 }
 
 int cpu_run_to_interrupt(struct cpu_state *cpu, struct tlb *tlb) {
-    ish_thread_marker = 1;
+    shellix_thread_marker = 1;
     if (cpu->poked_ptr == NULL)
         cpu->poked_ptr = &cpu->_poked;
     // NOTE: Do NOT invalidate exclusive monitor here.

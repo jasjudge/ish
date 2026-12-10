@@ -28,24 +28,24 @@ endif
 
 # Native JIT for the ARM64 guest (asbestos/guest-arm64/jit.h). Off by default;
 # without it the build is the plain gadget engine.
-ish_jit = get_option('jit')
-if ish_jit
+shellix_jit = get_option('jit')
+if shellix_jit
     if host_machine.system() != 'darwin' or host_machine.cpu_family() != 'aarch64'
         error('-Djit=true needs an Apple arm64 host')
     endif
-    add_project_arguments('-DISH_JIT=1', language: 'c')
+    add_project_arguments('-DSHELLIX_JIT=1', language: 'c')
     if not get_option('jit_emit')
         # Run only AOT images a target links in (asbestos/guest-arm64/aot.h);
         # never map executable memory (iOS release builds).
-        add_project_arguments('-DISH_JIT_NO_EMIT=1', language: 'c')
+        add_project_arguments('-DSHELLIX_JIT_NO_EMIT=1', language: 'c')
     endif
 endif
 
 add_project_arguments('-Wno-switch', language: 'c')
 
-# ISH_GADGET_PROFILE: enable gadget call ring-buffer + atexit dump.
-# Activate via:  meson setup ... -Dc_args=-DISH_GADGET_PROFILE
-#                or env CFLAGS=-DISH_GADGET_PROFILE meson setup ...
+# SHELLIX_GADGET_PROFILE: enable gadget call ring-buffer + atexit dump.
+# Activate via:  meson setup ... -Dc_args=-DSHELLIX_GADGET_PROFILE
+#                or env CFLAGS=-DSHELLIX_GADGET_PROFILE meson setup ...
 # Adds ~9 instructions per gret (ring-buffer write); not for production builds.
 
 includes = [include_directories('.')]
@@ -65,7 +65,7 @@ offsets = custom_target('offsets',
     output: 'cpu-offsets.h', input: 'asbestos/offsets.c', depfile: 'cpu-offsets.h.d',
     # The last argument isn't used. It's there to run this again when the option changes,
     # because that changes the layout of structs.
-    command: [find_program('tools/staticdefine.sh'), '@OUTDIR@/compile_commands.json', '@INPUT@', '@OUTPUT@', '@DEPFILE@', 'jit=' + ish_jit.to_string()])
+    command: [find_program('tools/staticdefine.sh'), '@OUTDIR@/compile_commands.json', '@INPUT@', '@OUTPUT@', '@DEPFILE@', 'jit=' + shellix_jit.to_string()])
 
 # Common emu sources
 emu_src = [
@@ -87,13 +87,13 @@ emu_src += [
     gadgets+'/native.S',
     offsets,
 ]
-if ish_jit
+if shellix_jit
     emu_src += 'asbestos/guest-arm64/jit.c'
 endif
 
 libshellix_emu = library('shellix_emu', emu_src, include_directories: includes)
 
-if ish_jit
+if shellix_jit
     custom_target('precompiled',
         input: 'app/precompiled.tar.xz', output: 'libprecompiled.a',
         depend_files: 'tools/precompile/build.py',
@@ -160,7 +160,7 @@ src = [
 
     'fs/proc.c',
     'fs/proc/entry.c',
-    'fs/proc/ish.c',
+    'fs/proc/shellix.c',
     'fs/proc/net.c',
     'fs/proc/root.c',
     'fs/proc/pid.c',
@@ -217,7 +217,7 @@ if not meson.is_cross_build()
     # AOT images are not part of shellix: the CLI links them in only when
     # given (-Dcli_aot=aot_<name>.S from tools/jit_aot/gen.py).
     cli_aot = get_option('cli_aot')
-    if cli_aot.length() > 0 and not ish_jit
+    if cli_aot.length() > 0 and not shellix_jit
         error('-Dcli_aot needs -Djit=true (the images register with the JIT runtime)')
     endif
     executable('shellix', ['main.c'] + files(cli_aot), dependencies: shellix)

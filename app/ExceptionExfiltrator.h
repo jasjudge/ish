@@ -10,6 +10,6 @@
 
 #import <Foundation/Foundation.h>
 
-void iSHExceptionHandler(NSException *exception);
+void ShellixExceptionHandler(NSException *exception);
 
 #endif /* ExceptionExfiltrator_h */

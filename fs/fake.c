@@ -18,7 +18,7 @@
 #include "fs/dev.h"
 #include "fs/inode.h"
 #include "fs/real.h"
-#define ISH_INTERNAL
+#define SHELLIX_INTERNAL
 #include "fs/fake.h"
 
 // TODO document database
@@ -45,27 +45,27 @@ static struct fd *fakefs_open(struct mount *mount, const char *path, int flags, 
     db_begin_read(fs);
     fd->fake_inode = path_get_inode(fs, path);
     if (fd->fake_inode != 0) {
-        struct ish_stat ishstat;
-        if (inode_read_stat_if_exist(fs, fd->fake_inode, &ishstat)) {
-            fd->fake_open_stat.mode = ishstat.mode;
-            fd->fake_open_stat.uid = ishstat.uid;
-            fd->fake_open_stat.gid = ishstat.gid;
-            fd->fake_open_stat.rdev = ishstat.rdev;
+        struct shellix_stat shellixstat;
+        if (inode_read_stat_if_exist(fs, fd->fake_inode, &shellixstat)) {
+            fd->fake_open_stat.mode = shellixstat.mode;
+            fd->fake_open_stat.uid = shellixstat.uid;
+            fd->fake_open_stat.gid = shellixstat.gid;
+            fd->fake_open_stat.rdev = shellixstat.rdev;
             fd->fake_open_stat.valid = true;
         }
     }
     db_commit(fs);
     if (fd->fake_inode == 0 && (flags & O_CREAT_)) {
-        struct ish_stat ishstat;
-        ishstat.mode = mode | S_IFREG;
-        ishstat.uid = current->euid;
-        ishstat.gid = current->egid;
-        ishstat.rdev = 0;
+        struct shellix_stat shellixstat;
+        shellixstat.mode = mode | S_IFREG;
+        shellixstat.uid = current->euid;
+        shellixstat.gid = current->egid;
+        shellixstat.rdev = 0;
         db_begin_write(fs);
         // Another task may have created the row between the two transactions.
         fd->fake_inode = path_get_inode(fs, path);
         if (fd->fake_inode == 0) {
-            path_create(fs, path, &ishstat);
+            path_create(fs, path, &shellixstat);
             fd->fake_inode = path_get_inode(fs, path);
         }
         db_commit(fs);
@@ -178,12 +178,12 @@ static int fakefs_symlink(struct mount *mount, const char *target, const char *l
     }
 
     // customize the stat info so it looks like a link
-    struct ish_stat ishstat;
-    ishstat.mode = S_IFLNK | 0777; // symlinks always have full permissions
-    ishstat.uid = current->euid;
-    ishstat.gid = current->egid;
-    ishstat.rdev = 0;
-    path_create(fs, link, &ishstat);
+    struct shellix_stat shellixstat;
+    shellixstat.mode = S_IFLNK | 0777; // symlinks always have full permissions
+    shellixstat.uid = current->euid;
+    shellixstat.gid = current->egid;
+    shellixstat.rdev = 0;
+    path_create(fs, link, &shellixstat);
     db_commit(fs);
     return 0;
 }
@@ -200,7 +200,7 @@ static int fakefs_mknod(struct mount *mount, const char *path, mode_t_ mode, dev
         return err;
     }
     db_begin_write(fs);
-    struct ish_stat stat;
+    struct shellix_stat stat;
     stat.mode = mode;
     stat.uid = current->euid;
     stat.gid = current->egid;
@@ -214,28 +214,28 @@ static int fakefs_mknod(struct mount *mount, const char *path, mode_t_ mode, dev
 }
 
 static int fakefs_stat(struct mount *mount, const char *path, struct statbuf *fake_stat) {
-    ISH_SIGNPOST_SCOPE_BEGIN(fs, "fakefs_stat", _fs_spid);
+    SHELLIX_SIGNPOST_SCOPE_BEGIN(fs, "fakefs_stat", _fs_spid);
     struct fakefs_db *fs = &mount->fakefs;
     db_begin_read(fs);
-    struct ish_stat ishstat;
+    struct shellix_stat shellixstat;
     ino_t inode;
-    if (!path_read_stat(fs, path, &ishstat, &inode)) {
+    if (!path_read_stat(fs, path, &shellixstat, &inode)) {
         db_rollback(fs);
-        ISH_SIGNPOST_SCOPE_END(fs, "fakefs_stat", _fs_spid);
+        SHELLIX_SIGNPOST_SCOPE_END(fs, "fakefs_stat", _fs_spid);
         return _ENOENT;
     }
     int err = realfs.stat(mount, path, fake_stat);
     db_commit(fs);
     if (err < 0) {
-        ISH_SIGNPOST_SCOPE_END(fs, "fakefs_stat", _fs_spid);
+        SHELLIX_SIGNPOST_SCOPE_END(fs, "fakefs_stat", _fs_spid);
         return err;
     }
     fake_stat->inode = inode;
-    fake_stat->mode = ishstat.mode;
-    fake_stat->uid = ishstat.uid;
-    fake_stat->gid = ishstat.gid;
-    fake_stat->rdev = ishstat.rdev;
-    ISH_SIGNPOST_SCOPE_END(fs, "fakefs_stat", _fs_spid);
+    fake_stat->mode = shellixstat.mode;
+    fake_stat->uid = shellixstat.uid;
+    fake_stat->gid = shellixstat.gid;
+    fake_stat->rdev = shellixstat.rdev;
+    SHELLIX_SIGNPOST_SCOPE_END(fs, "fakefs_stat", _fs_spid);
     return 0;
 }
 
@@ -256,30 +256,30 @@ static int fakefs_fstat(struct fd *fd, struct statbuf *fake_stat) {
         return 0;
     }
     db_begin_read(fs);
-    struct ish_stat ishstat;
-    if (!inode_read_stat_if_exist(fs, fd->fake_inode, &ishstat)) {
+    struct shellix_stat shellixstat;
+    if (!inode_read_stat_if_exist(fs, fd->fake_inode, &shellixstat)) {
         db_rollback(fs);
         return _ENOENT;
     }
     db_commit(fs);
     fake_stat->inode = fd->fake_inode;
-    fake_stat->mode = ishstat.mode;
-    fake_stat->uid = ishstat.uid;
-    fake_stat->gid = ishstat.gid;
-    fake_stat->rdev = ishstat.rdev;
+    fake_stat->mode = shellixstat.mode;
+    fake_stat->uid = shellixstat.uid;
+    fake_stat->gid = shellixstat.gid;
+    fake_stat->rdev = shellixstat.rdev;
     return 0;
 }
 
-static void fake_stat_setattr(struct ish_stat *ishstat, struct attr attr) {
+static void fake_stat_setattr(struct shellix_stat *shellixstat, struct attr attr) {
     switch (attr.type) {
         case attr_uid:
-            ishstat->uid = attr.uid;
+            shellixstat->uid = attr.uid;
             break;
         case attr_gid:
-            ishstat->gid = attr.gid;
+            shellixstat->gid = attr.gid;
             break;
         case attr_mode:
-            ishstat->mode = (ishstat->mode & S_IFMT) | (attr.mode & ~S_IFMT);
+            shellixstat->mode = (shellixstat->mode & S_IFMT) | (attr.mode & ~S_IFMT);
             break;
         case attr_size:
             die("attr_size should be handled by realfs");
@@ -291,14 +291,14 @@ static int fakefs_setattr(struct mount *mount, const char *path, struct attr att
     if (attr.type == attr_size)
         return realfs.setattr(mount, path, attr);
     db_begin_read(fs);
-    struct ish_stat ishstat;
+    struct shellix_stat shellixstat;
     ino_t inode;
-    if (!path_read_stat(fs, path, &ishstat, &inode)) {
+    if (!path_read_stat(fs, path, &shellixstat, &inode)) {
         db_rollback(fs);
         return _ENOENT;
     }
-    fake_stat_setattr(&ishstat, attr);
-    inode_write_stat(fs, inode, &ishstat);
+    fake_stat_setattr(&shellixstat, attr);
+    inode_write_stat(fs, inode, &shellixstat);
     db_commit(fs);
     return 0;
 }
@@ -309,8 +309,8 @@ static int fakefs_fsetattr(struct fd *fd, struct attr attr) {
         return realfs.fsetattr(fd, attr);
     /* If the inode has no meta.db row, apply the change to the host file. */
     db_begin_read(fs);
-    struct ish_stat ishstat;
-    bool in_meta = inode_read_stat_if_exist(fs, fd->fake_inode, &ishstat);
+    struct shellix_stat shellixstat;
+    bool in_meta = inode_read_stat_if_exist(fs, fd->fake_inode, &shellixstat);
     db_commit(fs);
     if (!in_meta) {
         switch (attr.type) {
@@ -326,8 +326,8 @@ static int fakefs_fsetattr(struct fd *fd, struct attr attr) {
         }
     }
     db_begin_write(fs);
-    fake_stat_setattr(&ishstat, attr);
-    inode_write_stat(fs, fd->fake_inode, &ishstat);
+    fake_stat_setattr(&shellixstat, attr);
+    inode_write_stat(fs, fd->fake_inode, &shellixstat);
     db_commit(fs);
     return 0;
 }
@@ -340,12 +340,12 @@ static int fakefs_mkdir(struct mount *mount, const char *path, mode_t_ mode) {
         db_rollback(fs);
         return err;
     }
-    struct ish_stat ishstat;
-    ishstat.mode = mode | S_IFDIR;
-    ishstat.uid = current->euid;
-    ishstat.gid = current->egid;
-    ishstat.rdev = 0;
-    path_create(fs, path, &ishstat);
+    struct shellix_stat shellixstat;
+    shellixstat.mode = mode | S_IFDIR;
+    shellixstat.uid = current->euid;
+    shellixstat.gid = current->egid;
+    shellixstat.rdev = 0;
+    path_create(fs, path, &shellixstat);
     db_commit(fs);
     return 0;
 }
@@ -365,12 +365,12 @@ static ssize_t file_readlink(struct mount *mount, const char *path, char *buf, s
 static ssize_t fakefs_readlink(struct mount *mount, const char *path, char *buf, size_t bufsize) {
     struct fakefs_db *fs = &mount->fakefs;
     db_begin_read(fs);
-    struct ish_stat ishstat;
-    if (!path_read_stat(fs, path, &ishstat, NULL)) {
+    struct shellix_stat shellixstat;
+    if (!path_read_stat(fs, path, &shellixstat, NULL)) {
         db_rollback(fs);
         return _ENOENT;
     }
-    if (!S_ISLNK(ishstat.mode)) {
+    if (!S_ISLNK(shellixstat.mode)) {
         db_rollback(fs);
         return _EINVAL;
     }

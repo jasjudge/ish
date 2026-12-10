@@ -15,17 +15,17 @@
 #define CPU_SP(cpu) ((cpu).sp)
 #define CPU_RETVAL(cpu) ((cpu).regs[0])
 
-static _Atomic(ish_fork_guard_t) g_fork_guard = NULL;
+static _Atomic(shellix_fork_guard_t) g_fork_guard = NULL;
 
-void ish_set_fork_guard(ish_fork_guard_t guard) {
+void shellix_set_fork_guard(shellix_fork_guard_t guard) {
     atomic_store_explicit(&g_fork_guard, guard, memory_order_release);
 }
 
 // [T-ish-cpu-top] Successful clone()/fork() count, read by the host [CPUTop] sampler.
-_Atomic uint64_t ish_guest_forks;
+_Atomic uint64_t shellix_guest_forks;
 // [T-ish-freeze-watch] See kernel/task.h.
-_Atomic uint64_t ish_guest_syscalls;
-_Atomic int64_t ish_live_guest_procs;
+_Atomic uint64_t shellix_guest_syscalls;
+_Atomic int64_t shellix_live_guest_procs;
 
 // [T-ish-fork-rate] Fork-rate governor.
 //
@@ -57,7 +57,7 @@ static uint64_t fork_rate_now_ns(void) {
     return (uint64_t) ts.tv_sec * 1000000000ULL + (uint64_t) ts.tv_nsec;
 }
 
-void ish_set_fork_rate_limit(unsigned per_sec, unsigned burst) {
+void shellix_set_fork_rate_limit(unsigned per_sec, unsigned burst) {
     if (burst == 0) burst = per_sec;
     pthread_mutex_lock(&fork_rate_lock);
     atomic_store(&fork_rate_per_sec, per_sec);
@@ -69,21 +69,21 @@ void ish_set_fork_rate_limit(unsigned per_sec, unsigned burst) {
     printk("[iSH][ForkRate] limit=%u/s burst=%u\n", per_sec, burst);
 }
 
-void ish_fork_rate_stats(uint64_t *throttled, uint64_t *bypassed, uint64_t *sleep_ns) {
+void shellix_fork_rate_stats(uint64_t *throttled, uint64_t *bypassed, uint64_t *sleep_ns) {
     if (throttled) *throttled = atomic_load(&fork_rate_throttled);
     if (bypassed) *bypassed = atomic_load(&fork_rate_bypassed);
     if (sleep_ns) *sleep_ns = atomic_load(&fork_rate_sleep_ns);
 }
 
-// CLI: ISH_FORK_RATE=per_sec[,burst] in the HOST environment (the app sets
-// the rate through ish_set_fork_rate_limit and never reaches this).
+// CLI: SHELLIX_FORK_RATE=per_sec[,burst] in the HOST environment (the app sets
+// the rate through shellix_set_fork_rate_limit and never reaches this).
 static void fork_rate_check_env(void) {
     if (atomic_exchange(&fork_rate_env_checked, 1)) return;
-    const char *env = getenv("ISH_FORK_RATE");
+    const char *env = getenv("SHELLIX_FORK_RATE");
     if (env == NULL || *env == '\0') return;
     unsigned per_sec = 0, burst = 0;
     if (sscanf(env, "%u,%u", &per_sec, &burst) >= 1)
-        ish_set_fork_rate_limit(per_sec, burst);
+        shellix_set_fork_rate_limit(per_sec, burst);
 }
 
 static void fork_rate_wait(struct task *task) {
@@ -164,7 +164,7 @@ static void fork_rate_wait(struct task *task) {
 static struct tgroup *tgroup_copy(struct tgroup *old_group) {
     struct tgroup *group = malloc(sizeof(struct tgroup));
     *group = *old_group;
-    atomic_fetch_add_explicit(&ish_live_guest_procs, 1, memory_order_relaxed);   // [T-ish-freeze-watch]
+    atomic_fetch_add_explicit(&shellix_live_guest_procs, 1, memory_order_relaxed);   // [T-ish-freeze-watch]
     list_init(&group->threads);
     list_add(&old_group->pgroup, &group->pgroup);
     list_add(&old_group->session, &group->session);
@@ -297,7 +297,7 @@ static dword_t do_clone(dword_t flags, addr_t stack, addr_t ptid, addr_t tls, ad
     // parent's address space, so they don't add the per-process memory cost
     // the guard exists to bound, and denying them would break pthread users.
     if (!(flags & CLONE_THREAD_)) {
-        ish_fork_guard_t guard =
+        shellix_fork_guard_t guard =
             atomic_load_explicit(&g_fork_guard, memory_order_acquire);
         if (guard != NULL) {
             int err = guard();
@@ -349,7 +349,7 @@ static dword_t do_clone(dword_t flags, addr_t stack, addr_t ptid, addr_t tls, ad
     // [T-ish-jit-oom-abort]
     int start_err = task_start(task);
     if (start_err >= 0)
-        atomic_fetch_add(&ish_guest_forks, 1);   // [T-ish-cpu-top]
+        atomic_fetch_add(&shellix_guest_forks, 1);   // [T-ish-cpu-top]
     if (start_err < 0) {
         if (flags & CLONE_VFORK_) {
             lock(&task->general_lock);

@@ -20,15 +20,15 @@
 // switched logging to Verbose. The flag is plain `bool` written once from the
 // app and read on a hot path; a torn read is impossible for a single byte and
 // the worst case either way is one trace line's difference.
-extern bool ish_verbose_trace_enabled;
+extern bool shellix_verbose_trace_enabled;
 
-void ish_set_verbose_trace(bool enabled);
+void shellix_set_verbose_trace(bool enabled);
 
 // Emit only while verbose tracing is on. Argument evaluation is inside the
 // branch, so a disabled trace costs one predictable-branch test and never
 // formats its string.
 #define VERBOSE_TRACE(...) do { \
-    if (__builtin_expect(ish_verbose_trace_enabled, 0)) \
+    if (__builtin_expect(shellix_verbose_trace_enabled, 0)) \
         fprintf(stderr, __VA_ARGS__); \
 } while (0)
 

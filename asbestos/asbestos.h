@@ -50,7 +50,7 @@ struct asbestos {
 
     lock_t lock;
     wrlock_t jetsam_lock;
-#ifdef ISH_JIT
+#ifdef SHELLIX_JIT
     void *jit_ctxs;             // guest-arm64/jit.c: per-module contexts of this address space
 #endif
 
@@ -86,7 +86,7 @@ struct fiber_block {
     struct list jetsam;
     bool is_jetsam;
 
-#ifdef ISH_JIT
+#ifdef SHELLIX_JIT
     // Native code (guest-arm64/jit.c). native_link[i]: the patchable
     // instruction in the native exit for jump_ip[i] (nop, or a direct branch
     // into the chained successor); native_link_orig[i]: what a link replaced.

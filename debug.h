@@ -3,10 +3,10 @@
 #include <stdio.h>
 #include <stdlib.h>
 
-void ish_printk(const char *msg, ...);
-void ish_vprintk(const char *msg, va_list args);
+void shellix_printk(const char *msg, ...);
+void shellix_vprintk(const char *msg, va_list args);
 #undef printk
-#define printk ish_printk
+#define printk shellix_printk
 
 // debug output utilities
 // save me

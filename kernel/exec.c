@@ -591,8 +591,8 @@ static int shebang_exec(struct fd *fd, const char *file, struct exec_args argv, 
 }
 
 int __do_execve(const char *file, struct exec_args argv, struct exec_args envp) {
-    ISH_SIGNPOST_SCOPE_BEGIN(exec, "execve", _exec_spid);
-    ISH_SIGNPOST_EVENT(exec, "execve_path", "path=%{public}s", file);
+    SHELLIX_SIGNPOST_SCOPE_BEGIN(exec, "execve", _exec_spid);
+    SHELLIX_SIGNPOST_EVENT(exec, "execve_path", "path=%{public}s", file);
     struct fd *fd = generic_open(file, O_RDONLY, 0);
     if (IS_ERR(fd))
         return PTR_ERR(fd);
@@ -671,7 +671,7 @@ int __do_execve(const char *file, struct exec_args argv, struct exec_args envp) 
         unlock(&pids_lock);
     }
 
-    ISH_SIGNPOST_SCOPE_END(exec, "execve", _exec_spid);
+    SHELLIX_SIGNPOST_SCOPE_END(exec, "execve", _exec_spid);
     return 0;
 }
 
@@ -752,9 +752,9 @@ static dword_t execve_path(const char *filename, addr_t argv_addr, addr_t envp_a
     }
     STRACE("})");
 
-    // One-line exec trace (opt-in via ISH_EXEC_TRACE env at host startup).
+    // One-line exec trace (opt-in via SHELLIX_EXEC_TRACE env at host startup).
     // Lets us correlate V8 crashes with the specific child command.
-    if (ish_exec_trace()) {
+    if (shellix_exec_trace()) {
         char argbuf[512];
         size_t p = 0;
         const char *a = argv;
@@ -835,14 +835,14 @@ static dword_t execve_path(const char *filename, addr_t argv_addr, addr_t envp_a
                 "--no-lazy-compile-dispatcher",
                 "--single-generation",
             };
-            // The jitless fallback is explicit: ISH_NODE_MODE=jitless in the new program's
+            // The jitless fallback is explicit: SHELLIX_NODE_MODE=jitless in the new program's
             // environment (so it also reaches the node that npx or a shebang starts), or a
             // caller that passes --jitless / --no-expose-wasm itself. Both of those flags take
             // WebAssembly away, and Node's own undici calls WebAssembly.compile() when it loads,
             // so they need the jitless set with wasm-polyfill.js.
             bool jitless = false;
             for (const char *e = envp; *e != '\0'; e += strlen(e) + 1) {
-                if (strcmp(e, "ISH_NODE_MODE=jitless") == 0)
+                if (strcmp(e, "SHELLIX_NODE_MODE=jitless") == 0)
                     jitless = true;
             }
             // node's own options come before the script; what follows it belongs to the script

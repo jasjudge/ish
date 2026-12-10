@@ -22,7 +22,7 @@
 set -e
 [ $# -ge 4 ] || { sed -n '2,8p' "$0"; exit 1; }
 ish=$1 rootfs=$2 workload=$3 out=$4 module=${5:-ld-musl}
-# the image's symbol is _ish_aot_module_<name>: versioned names (aot_musl_1.2.5-r8.S) need . and - mapped
+# the image's symbol is _shellix_aot_module_<name>: versioned names (aot_musl_1.2.5-r8.S) need . and - mapped
 name=$(basename "$out" .S | sed 's/^aot_//' | tr '.-' '__')
 if [ -n "$RECORDING" ]; then
     rec=$RECORDING
@@ -34,7 +34,7 @@ else
 fi
 
 echo "📼 recording $module translations: $workload"
-ISH_JIT_PIC=1 ISH_JIT_RECORD="$rec" ISH_JIT_RECORD_MOD="$module" \
+SHELLIX_JIT_PIC=1 SHELLIX_JIT_RECORD="$rec" SHELLIX_JIT_RECORD_MOD="$module" \
     "$ish" -r "$rootfs" /bin/sh "$workload" < /dev/null > "$log" 2>&1 || echo "⚠️  $workload exited $?"
 if grep -n -E 'FAIL|Traceback|unrecognized option|^Usage:|skipped|: not found|No such file or directory|Segmentation fault|Killed|❌' "$log" > "$log.bad"; then
     echo "❌ $workload: a step failed, so its code is not recorded (fix the workload or its rootfs):"

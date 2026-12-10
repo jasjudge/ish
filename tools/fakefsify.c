@@ -2,7 +2,7 @@
 #include <string.h>
 #include <libgen.h>
 
-#define ISH_INTERNAL
+#define SHELLIX_INTERNAL
 #include "fs/fake.h"
 #include "tools/fakefs.h"
 

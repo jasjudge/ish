@@ -7,7 +7,7 @@
 #import <UIKit/UIKit.h>
 #include <stdlib.h>
 #import "KeepAlive.h"
-#include "fs/proc/ish.h"
+#include "fs/proc/shellix.h"
 
 // The longest time that can be chosen
 static const NSInteger kMaxSeconds = 24 * 60 * 60;
@@ -189,6 +189,6 @@ static void describe(char *buf, size_t size) {
 
 void KeepAliveInstall(void) {
     describedLock = [NSObject new];
-    proc_ish_keepalive_control = control;
-    proc_ish_keepalive_describe = describe;
+    proc_shellix_keepalive_control = control;
+    proc_shellix_keepalive_describe = describe;
 }

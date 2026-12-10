@@ -131,9 +131,9 @@ static int db_exec_oneshot(struct fakefs_db *fs, const char *sql) {
 }
 
 bool db_exec(struct fakefs_db *fs, sqlite3_stmt *stmt) {
-    ISH_SIGNPOST_SCOPE_BEGIN(fs, "db_exec", _dbe_spid);
+    SHELLIX_SIGNPOST_SCOPE_BEGIN(fs, "db_exec", _dbe_spid);
     bool r = db_exec_retry(fs, stmt);
-    ISH_SIGNPOST_SCOPE_END(fs, "db_exec", _dbe_spid);
+    SHELLIX_SIGNPOST_SCOPE_END(fs, "db_exec", _dbe_spid);
     return r;
 }
 void db_reset(struct fakefs_db *fs, sqlite3_stmt *stmt) {
@@ -174,7 +174,7 @@ inode_t path_get_inode(struct fakefs_db *fs, const char *path) {
     db_reset(fs, fs->stmt.path_get_inode);
     return inode;
 }
-bool path_read_stat(struct fakefs_db *fs, const char *path, struct ish_stat *stat, inode_t *inode) {
+bool path_read_stat(struct fakefs_db *fs, const char *path, struct shellix_stat *stat, inode_t *inode) {
     // select inode, stat from stats natural join paths where path = ?
     bind_path(fs->stmt.path_read_stat, 1, path);
     bool exists = db_exec(fs, fs->stmt.path_read_stat);
@@ -182,12 +182,12 @@ bool path_read_stat(struct fakefs_db *fs, const char *path, struct ish_stat *sta
         if (inode)
             *inode = sqlite3_column_int64(fs->stmt.path_read_stat, 0);
         if (stat)
-            *stat = *(struct ish_stat *) sqlite3_column_blob(fs->stmt.path_read_stat, 1);
+            *stat = *(struct shellix_stat *) sqlite3_column_blob(fs->stmt.path_read_stat, 1);
     }
     db_reset(fs, fs->stmt.path_read_stat);
     return exists;
 }
-inode_t path_create(struct fakefs_db *fs, const char *path, struct ish_stat *stat) {
+inode_t path_create(struct fakefs_db *fs, const char *path, struct shellix_stat *stat) {
     // insert into stats (stat) values (?)
     sqlite3_bind_blob(fs->stmt.path_create_stat, 1, stat, sizeof(*stat), SQLITE_TRANSIENT);
     db_exec_reset(fs, fs->stmt.path_create_stat);
@@ -198,20 +198,20 @@ inode_t path_create(struct fakefs_db *fs, const char *path, struct ish_stat *sta
     return inode;
 }
 
-void inode_read_stat_or_die(struct fakefs_db *fs, inode_t inode, struct ish_stat *stat) {
+void inode_read_stat_or_die(struct fakefs_db *fs, inode_t inode, struct shellix_stat *stat) {
     if (!inode_read_stat_if_exist(fs, inode, stat))
         die("inode_read_stat(%llu): missing inode", (unsigned long long) inode);
 }
-bool inode_read_stat_if_exist(struct fakefs_db *fs, inode_t inode, struct ish_stat *stat) {
+bool inode_read_stat_if_exist(struct fakefs_db *fs, inode_t inode, struct shellix_stat *stat) {
     // select stat from stats where inode = ?
     sqlite3_bind_int64(fs->stmt.inode_read_stat, 1, inode);
     bool exist = db_exec(fs, fs->stmt.inode_read_stat);
     if (exist)
-        *stat = *(struct ish_stat *) sqlite3_column_blob(fs->stmt.inode_read_stat, 0);
+        *stat = *(struct shellix_stat *) sqlite3_column_blob(fs->stmt.inode_read_stat, 0);
     db_reset(fs, fs->stmt.inode_read_stat);
     return exist;
 }
-void inode_write_stat(struct fakefs_db *fs, inode_t inode, struct ish_stat *stat) {
+void inode_write_stat(struct fakefs_db *fs, inode_t inode, struct shellix_stat *stat) {
     // update stats set stat = ? where inode = ?
     sqlite3_bind_blob(fs->stmt.inode_write_stat, 1, stat, sizeof(*stat), SQLITE_TRANSIENT);
     sqlite3_bind_int64(fs->stmt.inode_write_stat, 2, inode);

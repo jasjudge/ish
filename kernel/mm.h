@@ -52,7 +52,7 @@
 // 6GB+), and 2GB is decorative on the former while over-conservative on the
 // latter. The effective limit lives in `anon_page_limit` below: the host
 // derives it from os_proc_available_memory() at kernel boot and installs it
-// via ish_set_anon_page_limit(), which clamps to at most this ceiling.
+// via shellix_set_anon_page_limit(), which clamps to at most this ceiling.
 // Builds whose host never calls the setter (tests, Linux) keep the ceiling.
 #define ANON_MMAP_LIMIT_PAGES 131072
 
@@ -63,7 +63,7 @@ extern _Atomic long anon_page_limit;
 // Install a host-derived limit, in GUEST pages. Callers converting a host
 // byte budget must divide by the HOST page size — see the page-units note
 // above. Values ≤ 0 are ignored; values above the ceiling are clamped.
-void ish_set_anon_page_limit(long pages);
+void shellix_set_anon_page_limit(long pages);
 // Check-and-add `pages` against anon_page_limit. Returns false (and adds
 // nothing) when the limit would be exceeded. All allocation sites that CAN
 // fail gracefully must go through this instead of a bare fetch_add.
@@ -91,7 +91,7 @@ long anon_pages_precharge_peek(void);
 // [T-ish-footprint-brake] Footprint-based memory governor, stage 1.
 //
 // Once the host starts feeding live memory status through
-// ish_set_memory_status(), the ledger above STOPS being the admission
+// shellix_set_memory_status(), the ledger above STOPS being the admission
 // control and becomes accounting only (meminfo, diagnostics, dmesg). The
 // admission decision moves to the number jetsam actually kills on: the
 // app's physical footprint against its live limit.
@@ -120,23 +120,23 @@ long anon_pages_precharge_peek(void);
 //
 // Builds whose host never calls the setter (tests, Linux CLI) never enter
 // footprint mode and keep the legacy ledger cap unchanged.
-enum ish_mem_state { ISH_MEM_OK = 0, ISH_MEM_BRAKE = 1 };
+enum shellix_mem_state { SHELLIX_MEM_OK = 0, SHELLIX_MEM_BRAKE = 1 };
 // Host sampler feed. `limit_bytes` = phys_footprint + available (the live
 // jetsam allowance); `avail_bytes` = os_proc_available_memory();
 // `pressure_critical` = the OS sent a critical memory-pressure event.
-void ish_set_memory_status(uint64_t limit_bytes, uint64_t avail_bytes, bool pressure_critical);
+void shellix_set_memory_status(uint64_t limit_bytes, uint64_t avail_bytes, bool pressure_critical);
 // What was last passed to that. Returns false if it was never called.
 struct fd;
 addr_t mmap_fd(struct fd *fd, addr_t addr, uint64_t len, dword_t prot, dword_t flags, qword_t offset);
-bool ish_get_memory_status(uint64_t *limit_bytes, uint64_t *avail_bytes);
+bool shellix_get_memory_status(uint64_t *limit_bytes, uint64_t *avail_bytes);
 // True once the host feed has been installed (footprint mode active).
-bool ish_footprint_mode(void);
+bool shellix_footprint_mode(void);
 // Admission check for `bytes` of new anonymous commitment. In legacy mode
 // always true (the ledger check in anon_pages_reserve decides); in
 // footprint mode false when braked, stale, or the single request exceeds
 // the whole limit (an absurd ask deserves a clean upfront ENOMEM rather
 // than a mid-memset death).
-bool ish_mem_commit_ok(uint64_t bytes);
+bool shellix_mem_commit_ok(uint64_t bytes);
 #endif
 
 // uses mem.lock instead of having a lock of its own

@@ -49,9 +49,9 @@ __thread volatile uint64_t jit_last_x7 = 0;
 __thread volatile uint64_t jit_last_x10 = 0;
 __thread volatile int jit_crash_count = 0;
 
-static _Atomic(ish_timer_tick_hook_t) g_timer_tick_hook = NULL;
+static _Atomic(shellix_timer_tick_hook_t) g_timer_tick_hook = NULL;
 
-void ish_set_timer_tick_hook(ish_timer_tick_hook_t hook) {
+void shellix_set_timer_tick_hook(shellix_timer_tick_hook_t hook) {
     atomic_store_explicit(&g_timer_tick_hook, hook, memory_order_release);
 }
 
@@ -66,7 +66,7 @@ static void gpf_use_precise_pc(struct cpu_state *cpu) {
 void handle_interrupt(int interrupt) {
     struct cpu_state *cpu = &current->cpu;
     if (interrupt == INT_SYSCALL) {
-        ISH_SIGNPOST_SCOPE_BEGIN(syscall, "syscall", _sc_spid);
+        SHELLIX_SIGNPOST_SCOPE_BEGIN(syscall, "syscall", _sc_spid);
         // ARM64: syscall number in x8, args in x0-x5, return in x0
         unsigned syscall_num = cpu->regs[8];
         // A tracer that asked for system call stops sees the call before and
@@ -141,10 +141,10 @@ void handle_interrupt(int interrupt) {
                 }
                 STRACE("%d call %-3d ", current->pid, syscall_num);
                 // env-gated full syscall trace for golden-diff vs native strace.
-                // ISH_SYSTRACE=1 logs every slow-path syscall with timestamp,
+                // SHELLIX_SYSTRACE=1 logs every slow-path syscall with timestamp,
                 // pid, number, the 6 args, and the return value.
                 static int systrace = -1;
-                if (systrace == -1) { const char *e = getenv("ISH_SYSTRACE"); systrace = (e && e[0]=='1') ? 1 : 0; }
+                if (systrace == -1) { const char *e = getenv("SHELLIX_SYSTRACE"); systrace = (e && e[0]=='1') ? 1 : 0; }
                 uint64_t _a0=cpu->regs[0],_a1=cpu->regs[1],_a2=cpu->regs[2],
                          _a3=cpu->regs[3],_a4=cpu->regs[4],_a5=cpu->regs[5];
                 struct timespec _t0; if(systrace) clock_gettime(CLOCK_MONOTONIC, &_t0);
@@ -246,7 +246,7 @@ void handle_interrupt(int interrupt) {
         // Update deadlock detection state.
         atomic_fetch_add(&current->group->syscall_count, 1);
         // [T-ish-freeze-watch] Process-wide, readable without pids_lock.
-        atomic_fetch_add_explicit(&ish_guest_syscalls, 1, memory_order_relaxed);
+        atomic_fetch_add_explicit(&shellix_guest_syscalls, 1, memory_order_relaxed);
         // Update last_unblocked_ns for non-blocking syscalls only.
         // Blocking calls (futex, epoll, ppoll, waitid, nanosleep) that
         // return and retry should NOT refresh the timestamp, as they
@@ -266,9 +266,9 @@ void handle_interrupt(int interrupt) {
         // loop where receive_signals() handles SIGKILL. Catch it here.
         if (current->group->doing_group_exit)
             do_exit(current->group->group_exit_code);
-        ISH_SIGNPOST_SCOPE_END(syscall, "syscall", _sc_spid);
+        SHELLIX_SIGNPOST_SCOPE_END(syscall, "syscall", _sc_spid);
     } else if (interrupt == INT_GPF) {
-        if (ish_exec_trace())
+        if (shellix_exec_trace())
             fprintf(stderr, "INT_GPF pid=%d pc=0x%llx fault=0x%llx write=%d\n",
                     current->pid,
                     (unsigned long long)cpu->pc,
@@ -296,7 +296,7 @@ void handle_interrupt(int interrupt) {
                 .code = mem_segv_reason(current->mem, cpu->segfault_addr),
                 .fault.addr = cpu->segfault_addr,
             };
-            if (getenv("ISH_EXEC_TRACE")) {
+            if (getenv("SHELLIX_EXEC_TRACE")) {
                 dump_stack(8);
                 dump_maps();
             }
@@ -347,7 +347,7 @@ void handle_interrupt(int interrupt) {
         });
         unlock(&pids_lock);
     } else if (interrupt == INT_TIMER) {
-        ish_timer_tick_hook_t hook =
+        shellix_timer_tick_hook_t hook =
             atomic_load_explicit(&g_timer_tick_hook, memory_order_acquire);
         if (hook) hook();
     } else {

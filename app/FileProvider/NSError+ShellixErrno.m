@@ -1,26 +1,26 @@
 //
-//  NSError+ISHErrno.m
+//  NSError+ShellixErrno.m
 //  iSH
 //
 //  Created by Theodore Dubois on 12/15/18.
 //
 
 #import <FileProvider/FileProvider.h>
-#import "NSError+ISHErrno.h"
+#import "NSError+ShellixErrno.h"
 #include "kernel/errno.h"
 
-@implementation NSError (ISHErrno)
+@implementation NSError (ShellixErrno)
 
-+ (NSError *)errorWithISHErrno:(long)err itemIdentifier:(nonnull NSFileProviderItemIdentifier)identifier {
++ (NSError *)errorWithShellixErrno:(long)err itemIdentifier:(nonnull NSFileProviderItemIdentifier)identifier {
     switch (err) {
         case _ENOENT:
             return [NSError fileProviderErrorForNonExistentItemWithIdentifier:identifier];
     }
-    return [NSError errorWithDomain:ISHErrnoDomain
+    return [NSError errorWithDomain:ShellixErrnoDomain
                                code:err
                            userInfo:@{NSLocalizedDescriptionKey: [NSString stringWithFormat:@"error code %ld", err]}];
 }
 
 @end
 
-NSString *const ISHErrnoDomain = @"ISHErrnoDomain";
+NSString *const ShellixErrnoDomain = @"ShellixErrnoDomain";

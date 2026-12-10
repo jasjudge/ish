@@ -106,7 +106,7 @@ void send_signal(struct task *task, int sig, struct siginfo_ info) {
     if (task->zombie || task->exiting)
         return;
     if ((sig == SIGTRAP_ || sig == SIGABRT_ || sig == SIGILL_ || sig == SIGSEGV_ || sig == SIGBUS_)
-        && ish_exec_trace())
+        && shellix_exec_trace())
         fprintf(stderr, "SIGNAL_TRACE: sig=%d pc=0x%llx pid=%d sp=0x%llx lr=0x%llx fault=0x%llx\n",
                 sig, (unsigned long long)task->cpu.pc, task->pid,
                 (unsigned long long)task->cpu.sp,

@@ -9,7 +9,7 @@
 #if LOCK_SLOW_TRACE
 int g_lock_slow_trace = 0;
 __attribute__((constructor)) static void init_lock_slow_trace(void) {
-    g_lock_slow_trace = getenv("ISH_LOCK_TRACE") ? 1 : 0;
+    g_lock_slow_trace = getenv("SHELLIX_LOCK_TRACE") ? 1 : 0;
 }
 #endif
 

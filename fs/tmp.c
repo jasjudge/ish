@@ -78,7 +78,7 @@ static void remove_leftovers(void) {
 
 // The options for the top folder, like mode=1777,uid=0,gid=0. Others, like
 // size=, are accepted and ignored.
-static int parse_options(const char *info, struct ish_stat *root) {
+static int parse_options(const char *info, struct shellix_stat *root) {
     char options[MAX_PATH];
     snprintf(options, sizeof(options), "%s", info != NULL ? info : "");
     char *save = NULL;
@@ -115,7 +115,7 @@ static const char *schema =
     "create index inode_to_path on paths (inode, path);"
     "pragma user_version=3;";
 
-static int create_db(const char *db_path, struct ish_stat *root) {
+static int create_db(const char *db_path, struct shellix_stat *root) {
     sqlite3 *db;
     if (sqlite3_open_v2(db_path, &db, SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE, NULL) != SQLITE_OK) {
         sqlite3_close(db);
@@ -157,7 +157,7 @@ out:
 }
 
 int tmpfs_mount(struct mount *mount) {
-    struct ish_stat root = {
+    struct shellix_stat root = {
         .mode = S_IFDIR | 01777,
         .uid = current != NULL ? current->euid : 0,
         .gid = current != NULL ? current->egid : 0,

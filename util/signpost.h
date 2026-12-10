@@ -6,55 +6,55 @@
 // expose minimal void* / uint64_t typed wrappers; the implementation
 // in signpost.c keeps the Apple headers contained.
 //
-// Macros expand to nothing when ISH_OS_SIGNPOST is undefined.
+// Macros expand to nothing when SHELLIX_OS_SIGNPOST is undefined.
 //
-// To enable: meson setup -Dc_args="-DISH_OS_SIGNPOST=1 -fblocks"
+// To enable: meson setup -Dc_args="-DSHELLIX_OS_SIGNPOST=1 -fblocks"
 
-#ifndef ISH_SIGNPOST_H
-#define ISH_SIGNPOST_H
+#ifndef SHELLIX_SIGNPOST_H
+#define SHELLIX_SIGNPOST_H
 
 #include <stdint.h>
 
-#ifdef ISH_OS_SIGNPOST
+#ifdef SHELLIX_OS_SIGNPOST
 
-void ish_signpost_init(void);
+void shellix_signpost_init(void);
 
 // Categories. We expose them as small ints so headers don't need to
 // pull in <os/log.h>.
-enum ish_sp_cat {
-    ISH_SP_CAT_EXEC = 0,
-    ISH_SP_CAT_JIT,
-    ISH_SP_CAT_FS,
-    ISH_SP_CAT_SYSCALL,
-    ISH_SP_CAT_TLB,
-    ISH_SP_CAT_COUNT
+enum shellix_sp_cat {
+    SHELLIX_SP_CAT_EXEC = 0,
+    SHELLIX_SP_CAT_JIT,
+    SHELLIX_SP_CAT_FS,
+    SHELLIX_SP_CAT_SYSCALL,
+    SHELLIX_SP_CAT_TLB,
+    SHELLIX_SP_CAT_COUNT
 };
 
-uint64_t ish_signpost_begin(int cat, const char *name);
-void ish_signpost_end(int cat, const char *name, uint64_t spid);
-void ish_signpost_event(int cat, const char *name, const char *msg);
+uint64_t shellix_signpost_begin(int cat, const char *name);
+void shellix_signpost_end(int cat, const char *name, uint64_t spid);
+void shellix_signpost_event(int cat, const char *name, const char *msg);
 
 // Per-category macros — direct, no token-paste indirection.
-#define ISH_SIGNPOST_SCOPE_BEGIN(category, name, id_var) \
-    uint64_t id_var = ish_signpost_begin(_ISH_SP_##category, name)
-#define ISH_SIGNPOST_SCOPE_END(category, name, id_var) \
-    ish_signpost_end(_ISH_SP_##category, name, id_var)
-#define ISH_SIGNPOST_EVENT(category, name, fmt, ...) \
-    ish_signpost_event(_ISH_SP_##category, name, "")
+#define SHELLIX_SIGNPOST_SCOPE_BEGIN(category, name, id_var) \
+    uint64_t id_var = shellix_signpost_begin(_SHELLIX_SP_##category, name)
+#define SHELLIX_SIGNPOST_SCOPE_END(category, name, id_var) \
+    shellix_signpost_end(_SHELLIX_SP_##category, name, id_var)
+#define SHELLIX_SIGNPOST_EVENT(category, name, fmt, ...) \
+    shellix_signpost_event(_SHELLIX_SP_##category, name, "")
 
-#define _ISH_SP_exec    ISH_SP_CAT_EXEC
-#define _ISH_SP_jit     ISH_SP_CAT_JIT
-#define _ISH_SP_fs      ISH_SP_CAT_FS
-#define _ISH_SP_syscall ISH_SP_CAT_SYSCALL
-#define _ISH_SP_tlb     ISH_SP_CAT_TLB
+#define _SHELLIX_SP_exec    SHELLIX_SP_CAT_EXEC
+#define _SHELLIX_SP_jit     SHELLIX_SP_CAT_JIT
+#define _SHELLIX_SP_fs      SHELLIX_SP_CAT_FS
+#define _SHELLIX_SP_syscall SHELLIX_SP_CAT_SYSCALL
+#define _SHELLIX_SP_tlb     SHELLIX_SP_CAT_TLB
 
 #else
 
-#define ISH_SIGNPOST_SCOPE_BEGIN(category, name, id_var) ((void)0)
-#define ISH_SIGNPOST_SCOPE_END(category, name, id_var) ((void)0)
-#define ISH_SIGNPOST_EVENT(category, name, fmt, ...) ((void)0)
-static inline void ish_signpost_init(void) {}
+#define SHELLIX_SIGNPOST_SCOPE_BEGIN(category, name, id_var) ((void)0)
+#define SHELLIX_SIGNPOST_SCOPE_END(category, name, id_var) ((void)0)
+#define SHELLIX_SIGNPOST_EVENT(category, name, fmt, ...) ((void)0)
+static inline void shellix_signpost_init(void) {}
 
 #endif
 
-#endif // ISH_SIGNPOST_H
+#endif // SHELLIX_SIGNPOST_H

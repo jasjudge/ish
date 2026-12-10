@@ -13,7 +13,7 @@
 #include "kernel/ptrace.h"
 #include "fs/fd.h"
 #include "fs/tty.h"
-#ifdef ISH_JIT
+#ifdef SHELLIX_JIT
 #include "asbestos/guest-arm64/jit.h"
 #endif
 
@@ -56,13 +56,13 @@ static struct task *find_new_parent(struct task *task) {
 }
 
 noreturn void do_exit(int status) {
-    /* pid 1 dumps to stderr (the original behaviour). With ISH_PC_HIST_DIR set,
+    /* pid 1 dumps to stderr (the original behaviour). With SHELLIX_PC_HIST_DIR set,
      * EVERY exiting process also dumps its own per-pid histogram file, so a
      * fork'd chain (pip wheel-build subprocesses) is captured whole. */
     extern void dump_pc_hist(void);
     extern void dump_pc_trace(void);
     extern char *getenv(const char *);
-    if (current && (current->pid == 1 || getenv("ISH_PC_HIST_DIR"))) {
+    if (current && (current->pid == 1 || getenv("SHELLIX_PC_HIST_DIR"))) {
         dump_pc_hist();
         if (current->pid == 1) dump_pc_trace();
     }
@@ -246,7 +246,7 @@ noreturn void do_exit(int status) {
 }
 
 noreturn void do_exit_group(int status) {
-#ifdef ISH_GADGET_PROFILE
+#ifdef SHELLIX_GADGET_PROFILE
     extern void dump_gadget_profile(void);
     static int dumped = 0;
     if (!dumped && current && current->pid == 1) {
@@ -256,7 +256,7 @@ noreturn void do_exit_group(int status) {
 #endif
     /* Per-process PC histogram for cross-subprocess aggregation (pip build). */
     { extern char *getenv(const char *);
-      if (current && getenv("ISH_PC_HIST_DIR")) { extern void dump_pc_hist(void); dump_pc_hist(); } }
+      if (current && getenv("SHELLIX_PC_HIST_DIR")) { extern void dump_pc_hist(void); dump_pc_hist(); } }
     /* Stage trace: dump when init exits (covers all forked guest processes). */
     { extern void dump_stage_trace(void);
       static int st_dumped = 0;
@@ -265,7 +265,7 @@ noreturn void do_exit_group(int status) {
     { extern void dump_block_prof(void);
       static int bp_dumped = 0;
       if (!bp_dumped && current && current->pid == 1) { bp_dumped = 1; dump_block_prof(); } }
-#ifdef ISH_JIT
+#ifdef SHELLIX_JIT
     { static int jit_reported = 0;
       if (!jit_reported && current && current->pid == 1) { jit_reported = 1; jit_report(); } }
 #endif
@@ -377,7 +377,7 @@ noreturn void do_exit_group(int status) {
         // outside do_exit, or still exiting when EXIT_PROGRESS_CAP_MS ran out.
         if (last_remaining > 0) {
             // Threads are stuck in blocking syscalls and won't exit.
-            if (ish_exec_trace())
+            if (shellix_exec_trace())
                 printk("SAFETY-VALVE[exit]: pid=%d do_exit_group waited %dms, %d threads still stuck → force kill\n",
                        current->pid, waited_ms, last_remaining);
 
@@ -581,7 +581,7 @@ static bool reap_if_zombie(struct task *task, struct siginfo_ *info_out, struct 
     if (options & WNOWAIT_)
         return true;
 
-    if (ish_exec_trace()) {
+    if (shellix_exec_trace()) {
         printk("REAP[reaper=%d]: pid=%d exit=0x%x comm=%.16s\n",
                current->pid, task->pid, (unsigned)exit_code, task->comm);
     }
@@ -591,7 +591,7 @@ static bool reap_if_zombie(struct task *task, struct siginfo_ *info_out, struct 
     task_leave_session(task);
     list_remove(&task->group->pgroup);
     free(task->group);
-    atomic_fetch_sub_explicit(&ish_live_guest_procs, 1, memory_order_relaxed);   // [T-ish-freeze-watch]
+    atomic_fetch_sub_explicit(&shellix_live_guest_procs, 1, memory_order_relaxed);   // [T-ish-freeze-watch]
 
     task_destroy(task);
     return true;

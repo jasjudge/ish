@@ -1,7 +1,7 @@
 #ifndef ASBESTOS_ARM64_JIT_H
 #define ASBESTOS_ARM64_JIT_H
 
-// Native JIT for the ARM64 guest (build option -Djit=true, defines ISH_JIT).
+// Native JIT for the ARM64 guest (build option -Djit=true, defines SHELLIX_JIT).
 //
 // A layer on top of the threaded-code blocks: after a block's gadget stream is
 // generated, runs of supported guest instructions are translated to host code
@@ -15,24 +15,24 @@
 // - Block ends (b/bl/b.cond/cbz/tbz/ret/br/blr) are translated; chained
 //   successors are reached through patched direct branches.
 //
-// Without ISH_JIT none of this is compiled and every hook below is absent, so
-// the default build is the plain gadget engine. With it, ISH_JIT=0 in the
+// Without SHELLIX_JIT none of this is compiled and every hook below is absent, so
+// the default build is the plain gadget engine. With it, SHELLIX_JIT=0 in the
 // environment turns the translator off at run time (the BLR code stream keeps
-// its JIT layout). Tuning / diagnostics: ISH_JIT_PIN=0, ISH_JIT_LINK=0,
-// ISH_JIT_LOOP=0, ISH_JIT_SIMD=0, ISH_JIT_STATS=1, ISH_JIT_DUMP=<file>,
-// ISH_JIT_MAP=<file> (native code -> guest module and file offset).
+// its JIT layout). Tuning / diagnostics: SHELLIX_JIT_PIN=0, SHELLIX_JIT_LINK=0,
+// SHELLIX_JIT_LOOP=0, SHELLIX_JIT_SIMD=0, SHELLIX_JIT_STATS=1, SHELLIX_JIT_DUMP=<file>,
+// SHELLIX_JIT_MAP=<file> (native code -> guest module and file offset).
 //
-// ISH_JIT_PIC=1 emits position-independent code (jit.c, "PIC"): nothing in it
+// SHELLIX_JIT_PIC=1 emits position-independent code (jit.c, "PIC"): nothing in it
 // depends on where the guest module or its blocks live, and a registry reuses
 // a translation for every block with the same key, across processes.
 //
-// AOT: in PIC mode ISH_JIT_RECORD=<file> writes the translations of one module
-// (ISH_JIT_RECORD_MOD, default ld-musl) at exit, and tools/jit_aot turns them
+// AOT: in PIC mode SHELLIX_JIT_RECORD=<file> writes the translations of one module
+// (SHELLIX_JIT_RECORD_MOD, default ld-musl) at exit, and tools/jit_aot turns them
 // into an image that a target links in (aot.h). A build with -Djit_emit=false
-// runs only such images and never maps executable memory; ISH_JIT_AOT_ONLY=1
+// runs only such images and never maps executable memory; SHELLIX_JIT_AOT_ONLY=1
 // does the same in a JIT build.
 
-#ifdef ISH_JIT
+#ifdef SHELLIX_JIT
 
 #include <stdbool.h>
 #include <stdint.h>
@@ -99,14 +99,14 @@ void jit_exec_ready(void);
 
 // Module and file offset of guest address pc in the address space of tlb, the
 // same in every process (-1: not in a module), and a module's path: the block
-// profiler (ISH_BLOCK_PROF_FILE) counts by these.
+// profiler (SHELLIX_BLOCK_PROF_FILE) counts by these.
 int jit_prof_locate(struct tlb *tlb, addr_t pc, uint64_t *off);
 void jit_module_path(int mod, char *buf, size_t size);
 
 // Host fault in native code: sync pinned guest registers into cpu_state.
 bool jit_crash_sync(void *ucontext);
 
-// Guest init is exiting: ISH_JIT_STATS=1 prints counters, ISH_JIT_DUMP=<file>
+// Guest init is exiting: SHELLIX_JIT_STATS=1 prints counters, SHELLIX_JIT_DUMP=<file>
 // writes the code region.
 void jit_report(void);
 

@@ -6,7 +6,7 @@
 //
 
 #import "UserPreferences.h"
-#import "fs/proc/ish.h"
+#import "fs/proc/shellix.h"
 
 // IMPORTANT: If you add a constant here and expose it via UserPreferences,
 // consider if it also needs to be exposed as a friendly preference and included

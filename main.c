@@ -10,7 +10,7 @@
 #include <pthread.h>
 #include <sys/sysctl.h>   // [T-ish-cli-memory-governor] hw.memsize
 #include "kernel/calls.h"
-#include "kernel/mm.h"    // [T-ish-cli-memory-governor] ish_set_memory_status
+#include "kernel/mm.h"    // [T-ish-cli-memory-governor] shellix_set_memory_status
 #include "fs/videoenc.h"
 #include "kernel/init.h"
 #include "kernel/task.h"
@@ -47,7 +47,7 @@ extern void jit_crash_trampoline(void);
 // automatically rather than silently corrupting recovery.
 #include <stddef.h>
 #include "asbestos/frame.h"
-#ifdef ISH_JIT
+#ifdef SHELLIX_JIT
 #include "asbestos/guest-arm64/jit.h"
 #endif
 #define CRASH_CPU_pc                offsetof(struct cpu_state, pc)
@@ -72,7 +72,7 @@ static void crash_handler(int sig, siginfo_t *info, void *ctx) {
     // This avoids the overhead of _setjmp on every block entry.
     if ((sig == SIGSEGV || sig == SIGBUS) && in_jit) {
         ucontext_t *uc = (ucontext_t *)ctx;
-#ifdef ISH_JIT
+#ifdef SHELLIX_JIT
         // Pinned guest registers live only in host registers inside native code.
         jit_crash_sync(uc);
 #endif
@@ -158,7 +158,7 @@ void restore_termios(void) {
         tcsetattr(STDIN_FILENO, TCSANOW, &saved_termios);
 }
 
-#ifdef ISH_GADGET_PROFILE
+#ifdef SHELLIX_GADGET_PROFILE
 extern uint64_t g_profile_buf[65536];
 extern uint64_t g_profile_idx;
 #include <dlfcn.h>
@@ -291,7 +291,7 @@ static void microbench_signal_dump(int sig) {
     _exit(0);
 }
 
-// Poller thread for ISH_POLL_ADDR (see main): logs value transitions of a
+// Poller thread for SHELLIX_POLL_ADDR (see main): logs value transitions of a
 // guest u32 with wall-clock timestamps, without perturbing guest stores.
 void *poll_fn(void *arg) {
     uint64_t addr = *(uint64_t *)arg;
@@ -320,7 +320,7 @@ void *poll_fn(void *arg) {
 
 // [T-ish-cli-memory-governor] Host memory feed for the CLI.
 //
-// Mirrors ISHKernel.m's ish_memory_governor_tick: report the process's physical
+// Mirrors ShellixKernel.m's shellix_memory_governor_tick: report the process's physical
 // footprint and the remaining allowance, and let the kernel's state machine own
 // the BRAKE/OK decision. Two deliberate differences from iOS:
 //
@@ -329,7 +329,7 @@ void *poll_fn(void *arg) {
 //   * a 250ms dispatch timer would drag libdispatch into a build that does not
 //     otherwise need it, so this is a plain detached pthread on the same
 //     cadence. The kernel's >2s staleness rule still fails closed if it dies.
-static uint64_t ish_cli_phys_footprint(void) {
+static uint64_t shellix_cli_phys_footprint(void) {
     task_vm_info_data_t info;
     mach_msg_type_number_t count = TASK_VM_INFO_COUNT;
     if (task_info(mach_task_self(), TASK_VM_INFO, (task_info_t)&info, &count) != KERN_SUCCESS)
@@ -337,7 +337,7 @@ static uint64_t ish_cli_phys_footprint(void) {
     return (uint64_t) info.phys_footprint;
 }
 
-static uint64_t ish_cli_host_ram(void) {
+static uint64_t shellix_cli_host_ram(void) {
     // hw.memsize is the machine's physical RAM; on a CLI host that is the only
     // honest ceiling available (no per-process allowance exists).
     uint64_t bytes = 0;
@@ -347,9 +347,9 @@ static uint64_t ish_cli_host_ram(void) {
     return bytes;
 }
 
-static void ish_cli_memory_governor_tick(void) {
-    uint64_t ram = ish_cli_host_ram();
-    uint64_t footprint = ish_cli_phys_footprint();
+static void shellix_cli_memory_governor_tick(void) {
+    uint64_t ram = shellix_cli_host_ram();
+    uint64_t footprint = shellix_cli_phys_footprint();
     if (ram == 0 || footprint == 0)
         return; // couldn't measure — staleness rule handles a dead feed
     // Leave a slice of RAM to the rest of the system rather than letting the
@@ -357,60 +357,60 @@ static void ish_cli_memory_governor_tick(void) {
     // iOS side uses for the same reason.
     uint64_t limit = (uint64_t)((double)ram * 0.8);
     uint64_t avail = limit > footprint ? limit - footprint : 0;
-    ish_set_memory_status(limit, avail, false);
+    shellix_set_memory_status(limit, avail, false);
 }
 
-static void *ish_cli_memory_governor_thread(void *arg) {
+static void *shellix_cli_memory_governor_thread(void *arg) {
     (void) arg;
     for (;;) {
-        ish_cli_memory_governor_tick();
+        shellix_cli_memory_governor_tick();
         usleep(250 * 1000);
     }
     return NULL;
 }
 
-static void ish_cli_memory_governor_start(void) {
+static void shellix_cli_memory_governor_start(void) {
     // Prime the feed BEFORE the guest boots. The first allocations happen
     // during exec of init, long before a 250ms tick would land, and until the
     // feed exists the kernel is still on the legacy ledger.
-    ish_cli_memory_governor_tick();
+    shellix_cli_memory_governor_tick();
     pthread_t t;
-    if (pthread_create(&t, NULL, ish_cli_memory_governor_thread, NULL) == 0)
+    if (pthread_create(&t, NULL, shellix_cli_memory_governor_thread, NULL) == 0)
         pthread_detach(t);
 }
 
 int main(int argc, char *const argv[]) {
-    ish_signpost_init();
+    shellix_signpost_init();
     atexit(dump_pc_hist);
     { extern void dump_wx_stats(void); atexit(dump_wx_stats); }
-    // Write watchpoint (diagnostic): ISH_WATCH_PAGE=<hex page addr> arms the
-    // per-store page check in the write gadgets; ISH_WATCH_LO/HI narrow which
+    // Write watchpoint (diagnostic): SHELLIX_WATCH_PAGE=<hex page addr> arms the
+    // per-store page check in the write gadgets; SHELLIX_WATCH_LO/HI narrow which
     // hits get recorded.
     {
         extern volatile addr_t g_watch_page_val;
         extern volatile addr_t g_watch_pages[2];
         extern volatile uint64_t g_watch_lo, g_watch_hi;
-        const char *w = getenv("ISH_WATCH_PAGE");
+        const char *w = getenv("SHELLIX_WATCH_PAGE");
         if (w) g_watch_page_val = g_watch_pages[0] = strtoull(w, NULL, 16) & ~0xfffULL;
-        const char *w2 = getenv("ISH_WATCH_PAGE2");
+        const char *w2 = getenv("SHELLIX_WATCH_PAGE2");
         if (w2) g_watch_pages[1] = strtoull(w2, NULL, 16) & ~0xfffULL;
-        const char *lo = getenv("ISH_WATCH_LO"), *hi = getenv("ISH_WATCH_HI");
+        const char *lo = getenv("SHELLIX_WATCH_LO"), *hi = getenv("SHELLIX_WATCH_HI");
         if (lo) g_watch_lo = strtoull(lo, NULL, 16);
         if (hi) g_watch_hi = strtoull(hi, NULL, 16);
         extern volatile uint64_t g_watch_lo2, g_watch_hi2;
-        const char *lo2 = getenv("ISH_WATCH_LO2"), *hi2 = getenv("ISH_WATCH_HI2");
+        const char *lo2 = getenv("SHELLIX_WATCH_LO2"), *hi2 = getenv("SHELLIX_WATCH_HI2");
         if (lo2) g_watch_lo2 = strtoull(lo2, NULL, 16);
         if (hi2) g_watch_hi2 = strtoull(hi2, NULL, 16);
         extern volatile uint64_t g_watch_field;
-        const char *fv = getenv("ISH_WATCH_FIELD");
+        const char *fv = getenv("SHELLIX_WATCH_FIELD");
         if (fv) g_watch_field = strtoull(fv, NULL, 16);
     }
-    // Zero-perturbation host-side poller: ISH_POLL_ADDR=<hex> samples a guest
+    // Zero-perturbation host-side poller: SHELLIX_POLL_ADDR=<hex> samples a guest
     // u32 in pid 1's address space every ~1ms and logs transitions. Unlike the
     // store watchpoint this doesn't slow guest stores at all, so it can't
     // scare a timing-sensitive race away.
     {
-        const char *pa = getenv("ISH_POLL_ADDR");
+        const char *pa = getenv("SHELLIX_POLL_ADDR");
         if (pa) {
             static uint64_t poll_addr;
             poll_addr = strtoull(pa, NULL, 16);
@@ -423,13 +423,13 @@ int main(int argc, char *const argv[]) {
     // Microbench helper: on SIGTERM/SIGINT, dump stats then _exit. This
     // bypasses the normal halt_system path which doesn't trigger when
     // ish is killed externally during an infinite-loop guest workload.
-    if (getenv("ISH_DUMP_ON_SIGTERM")) {
+    if (getenv("SHELLIX_DUMP_ON_SIGTERM")) {
         struct sigaction sa = { .sa_handler = microbench_signal_dump };
         sigemptyset(&sa.sa_mask);
         sigaction(SIGTERM, &sa, NULL);
         sigaction(SIGINT,  &sa, NULL);
     }
-#ifdef ISH_GADGET_PROFILE
+#ifdef SHELLIX_GADGET_PROFILE
     atexit(dump_gadget_profile);
 #endif
     // Save host terminal settings so we can restore on exit
@@ -482,7 +482,7 @@ int main(int argc, char *const argv[]) {
     // os_proc_available_memory(); the equivalent honest pair is the host's
     // physical RAM as the ceiling and (ceiling - our own footprint) as the
     // headroom, which is what a CLI process actually has to play with.
-    ish_cli_memory_governor_start();
+    shellix_cli_memory_governor_start();
 
     int err = xX_main_Xx(argc, argv, envp);
     if (err < 0) {

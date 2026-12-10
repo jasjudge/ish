@@ -22,7 +22,7 @@ _Atomic long anon_page_limit = ANON_MMAP_LIMIT_PAGES;
 
 static void anon_count_check(long count);
 
-void ish_set_anon_page_limit(long pages) {
+void shellix_set_anon_page_limit(long pages) {
     if (pages <= 0)
         return; // host couldn't measure (e.g. unlimited) — keep the default
     if (pages > ANON_MMAP_LIMIT_PAGES)
@@ -32,74 +32,74 @@ void ish_set_anon_page_limit(long pages) {
 
 // [T-ish-footprint-brake] Live memory status. stamp==0 means the host never
 // fed us — legacy ledger mode. See the design note in mm.h.
-static _Atomic int ish_mem_state_v = ISH_MEM_OK;
-static _Atomic uint64_t ish_mem_limit_v;
-static _Atomic uint64_t ish_mem_avail_v;
-static _Atomic uint64_t ish_mem_stamp_ms;
+static _Atomic int shellix_mem_state_v = SHELLIX_MEM_OK;
+static _Atomic uint64_t shellix_mem_limit_v;
+static _Atomic uint64_t shellix_mem_avail_v;
+static _Atomic uint64_t shellix_mem_stamp_ms;
 
 // Feed staleness window. A sampler that stops updating for this long is
 // treated as dead and the brake engages — the governor must fail closed.
-#define ISH_MEM_STALE_MS 2000
+#define SHELLIX_MEM_STALE_MS 2000
 
-static uint64_t ish_monotonic_ms(void) {
+static uint64_t shellix_monotonic_ms(void) {
     struct timespec ts;
     clock_gettime(CLOCK_MONOTONIC, &ts);
     return (uint64_t)ts.tv_sec * 1000 + (uint64_t)ts.tv_nsec / 1000000;
 }
 
-bool ish_footprint_mode(void) {
-    return atomic_load(&ish_mem_stamp_ms) != 0;
+bool shellix_footprint_mode(void) {
+    return atomic_load(&shellix_mem_stamp_ms) != 0;
 }
 
-void ish_set_memory_status(uint64_t limit_bytes, uint64_t avail_bytes, bool pressure_critical) {
+void shellix_set_memory_status(uint64_t limit_bytes, uint64_t avail_bytes, bool pressure_critical) {
     if (limit_bytes == 0)
         return; // host couldn't measure — don't flip modes on garbage
-    int prev = atomic_load(&ish_mem_state_v);
+    int prev = atomic_load(&shellix_mem_state_v);
     int next;
     if (pressure_critical) {
         // The OS itself says memory is critical — believe it over our math.
-        next = ISH_MEM_BRAKE;
+        next = SHELLIX_MEM_BRAKE;
     } else if (avail_bytes * 10 < limit_bytes) {
-        next = ISH_MEM_BRAKE;                       // < 10% headroom
-    } else if (prev == ISH_MEM_BRAKE && avail_bytes * 100 < limit_bytes * 15) {
-        next = ISH_MEM_BRAKE;                       // hysteresis: exit above 15%
+        next = SHELLIX_MEM_BRAKE;                       // < 10% headroom
+    } else if (prev == SHELLIX_MEM_BRAKE && avail_bytes * 100 < limit_bytes * 15) {
+        next = SHELLIX_MEM_BRAKE;                       // hysteresis: exit above 15%
     } else {
-        next = ISH_MEM_OK;
+        next = SHELLIX_MEM_OK;
     }
-    atomic_store(&ish_mem_limit_v, limit_bytes);
-    atomic_store(&ish_mem_avail_v, avail_bytes);
-    atomic_store(&ish_mem_state_v, next);
-    atomic_store(&ish_mem_stamp_ms, ish_monotonic_ms());
+    atomic_store(&shellix_mem_limit_v, limit_bytes);
+    atomic_store(&shellix_mem_avail_v, avail_bytes);
+    atomic_store(&shellix_mem_state_v, next);
+    atomic_store(&shellix_mem_stamp_ms, shellix_monotonic_ms());
     if (next != prev)
         printk("mem: brake %s — footprint %lu MB / limit %lu MB (avail %lu MB)%s\n",
-               next == ISH_MEM_BRAKE ? "ENGAGED" : "released",
+               next == SHELLIX_MEM_BRAKE ? "ENGAGED" : "released",
                (unsigned long)((limit_bytes - avail_bytes) >> 20),
                (unsigned long)(limit_bytes >> 20),
                (unsigned long)(avail_bytes >> 20),
                pressure_critical ? " [OS pressure critical]" : "");
 }
 
-bool ish_get_memory_status(uint64_t *limit_bytes, uint64_t *avail_bytes) {
-    if (!ish_footprint_mode())
+bool shellix_get_memory_status(uint64_t *limit_bytes, uint64_t *avail_bytes) {
+    if (!shellix_footprint_mode())
         return false;
-    *limit_bytes = atomic_load(&ish_mem_limit_v);
-    *avail_bytes = atomic_load(&ish_mem_avail_v);
+    *limit_bytes = atomic_load(&shellix_mem_limit_v);
+    *avail_bytes = atomic_load(&shellix_mem_avail_v);
     return true;
 }
 
-bool ish_mem_commit_ok(uint64_t bytes) {
-    uint64_t stamp = atomic_load(&ish_mem_stamp_ms);
+bool shellix_mem_commit_ok(uint64_t bytes) {
+    uint64_t stamp = atomic_load(&shellix_mem_stamp_ms);
     if (stamp == 0)
         return true;   // legacy mode: the ledger check in anon_pages_reserve decides
-    uint64_t limit = atomic_load(&ish_mem_limit_v);
+    uint64_t limit = atomic_load(&shellix_mem_limit_v);
     // Sanity gate: one request larger than the entire allowance can never be
     // dirtied safely — give it a clean upfront ENOMEM (malloc returns NULL)
     // instead of admitting it and killing the process mid-memset later.
     if (limit != 0 && bytes > limit)
         return false;
-    if (ish_monotonic_ms() - stamp > ISH_MEM_STALE_MS)
+    if (shellix_monotonic_ms() - stamp > SHELLIX_MEM_STALE_MS)
         return false;  // dead sampler fails closed
-    return atomic_load(&ish_mem_state_v) == ISH_MEM_OK;
+    return atomic_load(&shellix_mem_state_v) == SHELLIX_MEM_OK;
 }
 
 // Check-and-add under the runtime limit. CAS loop rather than fetch_add so a
@@ -109,15 +109,15 @@ bool ish_mem_commit_ok(uint64_t bytes) {
 // footprint with the cap nominally in place.
 //
 // [T-ish-footprint-brake] Two admission regimes share this single choke
-// point. In footprint mode the decision comes from ish_mem_commit_ok()
+// point. In footprint mode the decision comes from shellix_mem_commit_ok()
 // (live jetsam headroom) and the counter is accounting only — a plain add,
 // no limit comparison, because the whole point of the redesign is that
 // COMMITMENT is not what kills the app, dirty footprint is. Legacy mode
 // (host never installed a feed: tests, Linux CLI) keeps the ledger check
 // bit-for-bit as before.
 bool anon_pages_reserve(long pages) {
-    if (ish_footprint_mode()) {
-        if (!ish_mem_commit_ok((uint64_t)pages * PAGE_SIZE))
+    if (shellix_footprint_mode()) {
+        if (!shellix_mem_commit_ok((uint64_t)pages * PAGE_SIZE))
             return false;
         atomic_fetch_add(&anon_page_count, pages);
         anon_pages_precharged(pages);
@@ -198,16 +198,16 @@ static void anon_limit_report(const char *where, long requested_pages) {
     // with the ledger, so the "cap/ceiling" line below would be misinformation
     // — report the actual reason (brake / stale feed / oversized ask), rate
     // limited by time since the counter no longer tracks the trigger.
-    if (ish_footprint_mode()) {
+    if (shellix_footprint_mode()) {
         static _Atomic uint64_t last_ms;
-        uint64_t now = ish_monotonic_ms();
+        uint64_t now = shellix_monotonic_ms();
         uint64_t prev_ms = atomic_load(&last_ms);
         if (now - prev_ms < 2000)
             return;
         atomic_store(&last_ms, now);
-        uint64_t limit = atomic_load(&ish_mem_limit_v);
-        uint64_t avail = atomic_load(&ish_mem_avail_v);
-        bool stale = now - atomic_load(&ish_mem_stamp_ms) > ISH_MEM_STALE_MS;
+        uint64_t limit = atomic_load(&shellix_mem_limit_v);
+        uint64_t avail = atomic_load(&shellix_mem_avail_v);
+        bool stale = now - atomic_load(&shellix_mem_stamp_ms) > SHELLIX_MEM_STALE_MS;
         printk("mmap: memory brake refused %s — requested %ld pages, app footprint "
                "%lu MB / limit %lu MB (avail %lu MB)%s. Failing the guest allocation "
                "to keep the app below the jetsam line.\n",
@@ -294,16 +294,16 @@ void mm_release_from(struct mm *mm, const char *caller) {
     uint64_t seq = mm->seq;
     unsigned before = atomic_load(&mm->refcount);
     // [T-ios-log-verbose-tier] 3 lines per process exit is too much for the
-    // logger under a fork storm (LoggingManager dropped chunks and ish_vprintk
+    // logger under a fork storm (LoggingManager dropped chunks and shellix_vprintk
     // showed up as a mutex waiter); the rare SAFETY-VALVE/DEFERRED-RELEASE
     // lines stay unconditional.
-    if (ish_verbose_trace_enabled)
+    if (shellix_verbose_trace_enabled)
     printk("[iSH][MM-RELEASE-ENTER] pid=%d mm=%p seq=%llu refcount_before=%u, caller=%s\n",
            current ? current->pid : -1, (void *) mm,
            (unsigned long long) seq, before, caller);
     unsigned left = --mm->refcount;
     if (left == 0) {
-        if (ish_verbose_trace_enabled)
+        if (shellix_verbose_trace_enabled)
         printk("[iSH][MM-RELEASE] pid=%d mm=%p seq=%llu refcount→0, caller=%s\n",
                current ? current->pid : -1, (void *) mm,
                (unsigned long long) seq, caller);
@@ -327,8 +327,8 @@ addr_t mmap_fd(struct fd *fd, addr_t addr, uint64_t len, dword_t prot, dword_t f
     int err;
     pages_t pages = (len + PAGE_SIZE - 1) / PAGE_SIZE;
     if (!pages) return _EINVAL;
-    extern bool ish_exec_trace(void);
-    if (ish_exec_trace() && len >= 0x200000ULL) {
+    extern bool shellix_exec_trace(void);
+    if (shellix_exec_trace() && len >= 0x200000ULL) {
         fprintf(stderr, "MMAP: pid=%d addr=0x%llx len=0x%llx prot=0x%x flags=0x%x\n",
                 current->pid,
                 (unsigned long long)addr,
@@ -512,12 +512,12 @@ addr_t sys_mmap(addr_t args_addr) {
     return mmap_common(args.addr, args.len, args.prot, args.flags, args.fd, args.offset);
 }
 
-// Diagnostic (ISH_VMA_TRACE=1): log munmap/madvise/mprotect that touch a
+// Diagnostic (SHELLIX_VMA_TRACE=1): log munmap/madvise/mprotect that touch a
 // file-backed mapping. Used to track how guest runtimes reclaim file-backed
 // regions (e.g. bun MADV_DONTNEED'ing its embedded bytecode cache).
 static int vma_trace_hits_file(addr_t addr, addr_t len) {
     extern char *getenv(const char *);
-    if (!getenv("ISH_VMA_TRACE")) return 0;
+    if (!getenv("SHELLIX_VMA_TRACE")) return 0;
     addr_t end = addr + len;
     int found = 0;
     read_wrlock(&current->mem->lock);
@@ -536,7 +536,7 @@ int_t sys_munmap(addr_t addr, addr_t len) {
     if (vma_trace_hits_file(addr, len))
         fprintf(stderr, "[vma] munmap(0x%llx, 0x%llx) [file-backed] pid=%d\n",
                 (unsigned long long)addr, (unsigned long long)len, current->pid);
-    if (getenv("ISH_PROT_TRACE")) {
+    if (getenv("SHELLIX_PROT_TRACE")) {
         addr_t end = addr + len;
         if (end > 0xed000000ULL && addr < 0xf0000000ULL) {
             fprintf(stderr, "[PROT_TRACE] munmap(0x%llx, 0x%llx)\n",
@@ -605,7 +605,7 @@ addr_t sys_mremap(addr_t addr, dword_t old_len, dword_t new_len, dword_t flags) 
 
 int_t sys_mprotect(addr_t addr, addr_t len, int_t prot) {
     STRACE("mprotect(0x%llx, 0x%llx, 0x%x)", (unsigned long long)addr, (unsigned long long)len, prot);
-    if (getenv("ISH_PROT_TRACE")) {
+    if (getenv("SHELLIX_PROT_TRACE")) {
         // Trace mprotect that touches the node binary range (V8 codespace candidate).
         addr_t end = addr + len;
         if (end > 0xed000000ULL && addr < 0xf0000000ULL) {
@@ -681,12 +681,12 @@ dword_t sys_madvise(addr_t addr, dword_t len, dword_t advice) {
     if (advice == 8 /* MADV_FREE */)
         return 0;
 
-    // Diagnostic: ISH_NO_DONTNEED=1 treats MADV_DONTNEED as a no-op (like
+    // Diagnostic: SHELLIX_NO_DONTNEED=1 treats MADV_DONTNEED as a no-op (like
     // MADV_FREE) to test whether the in-place zeroing loses concurrent writes.
     {
         static int no_dontneed = -1;
         if (no_dontneed == -1) {
-            const char *e = getenv("ISH_NO_DONTNEED");
+            const char *e = getenv("SHELLIX_NO_DONTNEED");
             no_dontneed = (e && e[0] == '1') ? 1 : 0;
         }
         if (no_dontneed && advice == 4)
@@ -846,7 +846,7 @@ int_t sys_msync(addr_t UNUSED(addr), dword_t UNUSED(len), int_t UNUSED(flags)) {
 
 int_t sys_membarrier(int_t cmd, uint_t flags, int_t UNUSED(cpu_id)) {
     STRACE("membarrier(%d, 0x%x)", cmd, flags);
-    if (getenv("ISH_MEMBARRIER_TRACE"))
+    if (getenv("SHELLIX_MEMBARRIER_TRACE"))
         fprintf(stderr, "[membarrier] pid=%d cmd=%d flags=0x%x\n",
                 current->pid, cmd, flags);
     // The only defined flag is MEMBARRIER_CMD_FLAG_CPU (1), valid solely with

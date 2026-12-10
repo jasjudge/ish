@@ -47,8 +47,8 @@ const struct fd_ops socket_fdops;
 //     event is ever delivered, exactly as on a Linux box where nothing
 //     changes.
 //
-// On by default; ISH_NETLINK_STUB=0 disables it at runtime (AF_NETLINK is
-// then EAFNOSUPPORT). ISH_NETLINK_ROUTE=empty answers a route dump with an
+// On by default; SHELLIX_NETLINK_STUB=0 disables it at runtime (AF_NETLINK is
+// then EAFNOSUPPORT). SHELLIX_NETLINK_ROUTE=empty answers a route dump with an
 // empty dump instead of EOPNOTSUPP.
 // ---------------------------------------------------------------------------
 
@@ -77,12 +77,12 @@ struct sockaddr_nl_ {
     uint32_t nl_groups;
 };
 
-bool ish_netlink_stub_enabled(void) {
+bool shellix_netlink_stub_enabled(void) {
     static int cached = -1;
     if (cached == -1) {
         // Built in and on by default (tailscale / tsnet die at startup on
-        // EAFNOSUPPORT otherwise); ISH_NETLINK_STUB=0 turns it off.
-        const char *v = getenv("ISH_NETLINK_STUB");
+        // EAFNOSUPPORT otherwise); SHELLIX_NETLINK_STUB=0 turns it off.
+        const char *v = getenv("SHELLIX_NETLINK_STUB");
         cached = (v != NULL && v[0] == '0') ? 0 : 1;
     }
     return cached == 1;
@@ -340,8 +340,8 @@ int_t sys_socket(dword_t domain, dword_t type, dword_t protocol) {
     STRACE("socket(%d, %d, %d)", domain, type, protocol);
     // [STAGE-0 PROBE] AF_NETLINK has no host equivalent (Darwin uses PF_ROUTE),
     // so it never reaches sock_family_to_real -- it is served entirely by the
-    // stub above. On unless ISH_NETLINK_STUB=0.
-    if (domain == AF_NETLINK_ && ish_netlink_stub_enabled())
+    // stub above. On unless SHELLIX_NETLINK_STUB=0.
+    if (domain == AF_NETLINK_ && shellix_netlink_stub_enabled())
         return netlink_stub_socket(type, protocol);
     int real_domain = sock_family_to_real(domain);
     if (real_domain < 0)
@@ -536,7 +536,7 @@ static void unix_abstract_release(struct unix_abstract *name) {
     unlock(&unix_abstract_lock);
 }
 
-const char *sock_tmp_prefix = "/tmp/ishsock";
+const char *sock_tmp_prefix = "/tmp/shellixsock";
 
 static int sockaddr_read_bind(addr_t sockaddr_addr, void *sockaddr, uint_t *sockaddr_len, struct fd *bind_fd) {
     // Make sure we can read things without overflowing buffers
@@ -1268,7 +1268,7 @@ int_t sys_setsockopt(fd_t sock_fd, dword_t level, dword_t option, addr_t value_a
     // between, so unbound behaviour is what the caller wanted anyway.
     if (level == SOL_SOCKET_ && option == SO_BINDTODEVICE_) {
         // Prefix is deliberately NOT "NETLINK_STUB": this has nothing to do
-        // with netlink and is NOT covered by ISH_NETLINK_STUB, so the old
+        // with netlink and is NOT covered by SHELLIX_NETLINK_STUB, so the old
         // name implied that disabling the stub would disable this too.
         // TRACE, not printk: Go sets this on EVERY outbound dial, and the
         // unconditional form produced ~512KB of log in a single proxy test.

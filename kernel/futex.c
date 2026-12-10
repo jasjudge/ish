@@ -133,15 +133,15 @@ static int futex_load(addr_t uaddr, dword_t *out) {
 }
 
 // Debug: per-thread record of the futex address currently being waited on
-// (0 when not in futex_wait). Read by the ISH_FUTEX_DBG dumper via pid map.
+// (0 when not in futex_wait). Read by the SHELLIX_FUTEX_DBG dumper via pid map.
 #define FUTEX_DBG_MAX 64
 static struct { int pid; addr_t uaddr; dword_t val; } g_futex_waiters[FUTEX_DBG_MAX];
-// Gate the bookkeeping on ISH_FUTEX_DBG: without it, every futex_wait would run
+// Gate the bookkeeping on SHELLIX_FUTEX_DBG: without it, every futex_wait would run
 // a 64-entry linear scan on entry AND exit for no reason. JSC/Go hammer futex,
 // so keep this off the hot path unless the diagnostic is actually requested.
 static int g_futex_dbg = 0;
 __attribute__((constructor)) static void init_futex_dbg(void) {
-    g_futex_dbg = getenv("ISH_FUTEX_DBG") ? 1 : 0;
+    g_futex_dbg = getenv("SHELLIX_FUTEX_DBG") ? 1 : 0;
 }
 static void futex_dbg_set(int pid, addr_t uaddr, dword_t val) {
     if (!g_futex_dbg)
@@ -163,7 +163,7 @@ addr_t futex_dbg_get(int pid) {
 
 static addr_t futex_watch_addr(void) {
     static addr_t a = 1;
-    if (a == 1) { const char *e = getenv("ISH_FUTEX_WATCH"); a = e ? strtoull(e, NULL, 16) : 0; }
+    if (a == 1) { const char *e = getenv("SHELLIX_FUTEX_WATCH"); a = e ? strtoull(e, NULL, 16) : 0; }
     return a;
 }
 
@@ -283,12 +283,12 @@ static int futex_wait(addr_t uaddr, dword_t val, struct timespec *timeout, dword
             if (ptr == NULL) { err = _EFAULT; break; }
             if (*ptr != val) { err = 0; break; }
             // Debug: dump all threads' state once when stalled past a short
-            // gated threshold (ISH_FUTEX_DBG=<seconds>). Helps diagnose which
+            // gated threshold (SHELLIX_FUTEX_DBG=<seconds>). Helps diagnose which
             // thread holds the lock the stalled thread is waiting on.
             {
                 static int dbg_secs = -2;
                 if (dbg_secs == -2) {
-                    const char *e = getenv("ISH_FUTEX_DBG");
+                    const char *e = getenv("SHELLIX_FUTEX_DBG");
                     dbg_secs = e ? atoi(e) : -1;
                 }
                 static int dumped = 0;
@@ -334,7 +334,7 @@ static int futex_wait(addr_t uaddr, dword_t val, struct timespec *timeout, dword
             // idle or deadlocked the way it would be on Linux, or iSH lost a
             // wake somewhere else. Neither is the kernel's to kill, and
             // killing destroys the evidence of the second. So only say so,
-            // once per wait, without needing ISH_EXEC_TRACE; a stuck command
+            // once per wait, without needing SHELLIX_EXEC_TRACE; a stuck command
             // is ended by the caller's own timeout (shell_execute kills the
             // process group and reports it as a timeout).
             if (timeout == NULL && stall_count == 1800) { // 1800 * 100ms = 180s
@@ -346,7 +346,7 @@ static int futex_wait(addr_t uaddr, dword_t val, struct timespec *timeout, dword
                     live++;
                 unlock(&current->group->lock);
                 unlock(&pids_lock);
-                printk("FUTEX-STALL: pid=%d (%s) in untimed futex_wait(uaddr=0x%x val=%d) for 180s, %d threads; not killed (ISH_FUTEX_DBG=<secs> dumps every thread)\n",
+                printk("FUTEX-STALL: pid=%d (%s) in untimed futex_wait(uaddr=0x%x val=%d) for 180s, %d threads; not killed (SHELLIX_FUTEX_DBG=<secs> dumps every thread)\n",
                        current->pid, current->comm, uaddr, val, live);
             }
         }

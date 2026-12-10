@@ -24,7 +24,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include "asbestos/gen.h"
-#ifdef ISH_JIT
+#ifdef SHELLIX_JIT
 #include "asbestos/guest-arm64/jit.h"
 #endif
 #include "emu/arch/arm64/decode.h"
@@ -933,7 +933,7 @@ bool gen_start(addr_t addr, struct gen_state *state) {
         return false;
     state->block = block;
     block->addr = addr;
-#ifdef ISH_JIT
+#ifdef SHELLIX_JIT
     jit_block_init(block);
 #endif
     return true;
@@ -2012,7 +2012,7 @@ static int gen_branch(struct gen_state *state, uint32_t insn) {
                 gen(state, rn);
                 break;
             case 1:  // BLR
-#ifdef ISH_JIT
+#ifdef SHELLIX_JIT
                 // [gadget][block_self_ptr][return_addr][return_cont][rn]: the
                 // first words match BL so an indirect call fills ret_cache too
                 // and its RET (gadget or native) stays out of the run loop.

@@ -133,7 +133,7 @@
 /*
  * Branch to register with link (BLR)
  */
-#ifdef ISH_JIT
+#ifdef SHELLIX_JIT
 /*
  * Code stream: [gadget addr][block_self_ptr][return_addr][return_cont][rn]
  * The first words match BL, so the ret_cache entry has the format RET expects.

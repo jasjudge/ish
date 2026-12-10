@@ -475,9 +475,9 @@ bool netlink_stub_route_empty(void) {
     if (cached == -1) {
         // The host's routing table is not available to us, so a route dump
         // is refused by default rather than answered with "no routes",
-        // which a caller would take for the truth. ISH_NETLINK_ROUTE=empty
+        // which a caller would take for the truth. SHELLIX_NETLINK_ROUTE=empty
         // brings back the empty dump.
-        const char *v = getenv("ISH_NETLINK_ROUTE");
+        const char *v = getenv("SHELLIX_NETLINK_ROUTE");
         cached = (v != NULL && strcmp(v, "empty") == 0) ? 1 : 0;
     }
     return cached == 1;

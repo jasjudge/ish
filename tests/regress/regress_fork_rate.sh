@@ -1,4 +1,4 @@
-# [T-ish-fork-rate] Fork-rate governor: run by run_fs_perf.sh with ISH_FORK_RATE=150,300 in the
+# [T-ish-fork-rate] Fork-rate governor: run by run_fs_perf.sh with SHELLIX_FORK_RATE=150,300 in the
 # host environment and /tmp/now_ms injected. A 40-way fork+exec storm (60 execs each) must be held
 # near the limit, while a light "tool call" shell started every second must stay fast (it bypasses
 # the queue). Without the governor the storm finishes in <2s on a Mac and the probe takes >200ms.

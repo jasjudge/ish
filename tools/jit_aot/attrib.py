@@ -2,7 +2,7 @@
 """Attribute the CPU time of one ish process to guest modules.
 
 Input: a macOS `sample <pid> <seconds> 1 -file <sample.txt>` of an ish run with
-ISH_JIT_MAP=<map.txt> (the map is written when ish exits). Native code samples are looked up in
+SHELLIX_JIT_MAP=<map.txt> (the map is written when ish exits). Native code samples are looked up in
 the map's segments (S lines) and counted for their module (M lines); the rest is split into
 gadgets, ish's translation work, the ish kernel/runtime and host libraries. Threads that wait
 (condition variables, sleeps, kevent/poll, blocking reads) are counted apart and left out of the
@@ -77,7 +77,7 @@ def main():
             return mods.get(segs[i][2], '?')
         return None
 
-    cat, ish_syms, idle = Counter(), Counter(), 0
+    cat, shellix_syms, idle = Counter(), Counter(), 0
     for _, count, sym, addr, child in call_graph(args.sample):
         own = count - child
         if own <= 0:
@@ -92,7 +92,7 @@ def main():
             cat['host: ' + re.sub(r'.*\(in ([^)]*)\).*', r'\1', sym)] += own
             continue
         name = sym.split(' ')[0]
-        ish_syms[name] += own
+        shellix_syms[name] += own
         if name.startswith(('gadget_', 'fiber_ret', 'fiber_exit')):
             cat['gadgets'] += own
         elif TRANSLATE.match(name):
@@ -109,7 +109,7 @@ def main():
         if 100 * v / busy >= args.min:
             print(f'  {100 * v / busy:5.1f}%  {v:7d}  {k}')
     if args.top_ish:
-        print('  hottest ish functions:', ', '.join(f'{k} {v}' for k, v in ish_syms.most_common(args.top_ish)))
+        print('  hottest ish functions:', ', '.join(f'{k} {v}' for k, v in shellix_syms.most_common(args.top_ish)))
 
 
 if __name__ == '__main__':

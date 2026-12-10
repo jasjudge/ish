@@ -45,7 +45,7 @@ int netlink_stub_answer(int protocol, const void *req, size_t req_len,
 size_t netlink_stub_done(void *out, uint32_t seq);
 
 // How RTM_GETROUTE is answered: false (default) = NLMSG_ERROR EOPNOTSUPP,
-// true = an empty dump. Set with ISH_NETLINK_ROUTE=error|empty.
+// true = an empty dump. Set with SHELLIX_NETLINK_ROUTE=error|empty.
 bool netlink_stub_route_empty(void);
 
 // --- the host's interfaces, as the guest is shown them -------------------

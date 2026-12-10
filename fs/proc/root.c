@@ -16,7 +16,7 @@ static int proc_show_version(struct proc_entry *UNUSED(entry), struct proc_data 
 }
 
 static unsigned cpu_count(void) {
-    const char *fake = getenv("ISH_FAKE_NCPU");
+    const char *fake = getenv("SHELLIX_FAKE_NCPU");
     if (fake != NULL && atoi(fake) > 0)
         return atoi(fake);
     return sysconf(_SC_NPROCESSORS_ONLN);
@@ -67,7 +67,7 @@ static int proc_show_meminfo(struct proc_entry *UNUSED(entry), struct proc_data 
     struct mem_usage usage = get_mem_usage();
     uint64_t limit, available = usage.free + usage.inactive;
     // What matters on iOS isn't how much memory there is, but how much the app can use
-    if (ish_get_memory_status(&limit, &available)) {
+    if (shellix_get_memory_status(&limit, &available)) {
         usage.total = limit;
         usage.free = available;
     }
@@ -150,7 +150,7 @@ extern struct proc_children proc_net_children;
 // in alphabetical order
 struct proc_dir_entry proc_root_entries[] = {
     {"cpuinfo", .show = proc_show_cpuinfo},
-    {"ish", S_IFDIR, .children = &proc_ish_children},
+    {"ish", S_IFDIR, .children = &proc_shellix_children},
     {"meminfo", .show = proc_show_meminfo},
     {"mounts", .show = proc_show_mounts},
     {"net", S_IFDIR, .children = &proc_net_children},

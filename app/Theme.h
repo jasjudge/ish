@@ -47,7 +47,7 @@ NS_ASSUME_NONNULL_BEGIN
 @end
 
 @interface UIColor (iSH)
-- (nullable instancetype)ish_initWithHexString:(NSString *)string;
+- (nullable instancetype)shellix_initWithHexString:(NSString *)string;
 @end
 
 extern NSString *const ThemesUpdatedNotification;

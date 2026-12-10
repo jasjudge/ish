@@ -9,8 +9,8 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
-extern int fs_ish_version;
-extern int fs_ish_apk_version;
+extern int fs_shellix_version;
+extern int fs_shellix_apk_version;
 
 void FsInitialize(void);
 bool FsIsManaged(void);

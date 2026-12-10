@@ -107,7 +107,7 @@ static void output_line(const char *line) {
     log_buf_append("\n");
 }
 
-void ish_vprintk(const char *msg, va_list args) {
+void shellix_vprintk(const char *msg, va_list args) {
     // format the message
     // I'm trusting you to not pass an absurdly long message
     static __thread char buf[16384] = "";
@@ -128,10 +128,10 @@ void ish_vprintk(const char *msg, va_list args) {
     unlock(&log_lock);
     memmove(buf, b, strlen(b) + 1);
 }
-void ish_printk(const char *msg, ...) {
+void shellix_printk(const char *msg, ...) {
     va_list args;
     va_start(args, msg);
-    ish_vprintk(msg, args);
+    shellix_vprintk(msg, args);
     va_end(args);
 }
 

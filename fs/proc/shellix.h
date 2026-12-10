@@ -16,5 +16,5 @@ extern char *(*get_documents_directory)(void);
 // For /proc/ish/keepalive, set by the app (app/KeepAlive.m). Writing a number of seconds starts
 // it, and writing "stop" stops it. Returns 0, -1 for something it doesn't understand, or -2
 // when it isn't available.
-extern int (*proc_ish_keepalive_control)(const char *data, size_t size);
-extern void (*proc_ish_keepalive_describe)(char *buf, size_t size);
+extern int (*proc_shellix_keepalive_control)(const char *data, size_t size);
+extern void (*proc_shellix_keepalive_describe)(char *buf, size_t size);

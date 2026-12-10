@@ -1,4 +1,4 @@
-#ifndef ISH_INTERNAL
+#ifndef SHELLIX_INTERNAL
 #error "for internal use only"
 #endif
 

@@ -7,7 +7,7 @@
 
 #import "Theme.h"
 #import "UserPreferences.h"
-#import "fs/proc/ish.h"
+#import "fs/proc/shellix.h"
 
 char *get_documents_directory_impl(void) {
     return strdup(NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES).firstObject.UTF8String);
@@ -16,7 +16,7 @@ char *get_documents_directory_impl(void) {
 #define THEME_VERSION 1
 
 @implementation UIColor (iSH)
-- (nullable instancetype)ish_initWithHexString:(NSString *)string {
+- (nullable instancetype)shellix_initWithHexString:(NSString *)string {
     if (![string hasPrefix:@"#"]) {
         return nil;
     }
@@ -102,7 +102,7 @@ char *get_documents_directory_impl(void) {
 }
 
 - (instancetype)initWithSerializedRepresentation:(NSDictionary *)serializedRepresentation {
-#define VALID_COLOR(color) (color && [color isKindOfClass:NSString.class] && [[UIColor alloc] ish_initWithHexString:color])
+#define VALID_COLOR(color) (color && [color isKindOfClass:NSString.class] && [[UIColor alloc] shellix_initWithHexString:color])
     id foregroundColor = serializedRepresentation[@"foregroundColor"];
     id backgroundColor = serializedRepresentation[@"backgroundColor"];
     id cursorColor = serializedRepresentation[@"cursorColor"];

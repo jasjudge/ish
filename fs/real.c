@@ -23,7 +23,7 @@
 #include "fs/dev.h"
 #include "fs/devices.h"
 #include "fs/real.h"
-#define ISH_INTERNAL
+#define SHELLIX_INTERNAL
 #include "fs/fake.h"
 #include "fs/tty.h"
 #include "util/fchdir.h"
@@ -590,7 +590,7 @@ static void flock_proxy_dir_init(void) {
 #endif
     if (tmp == NULL)
         tmp = "/tmp";
-    snprintf(flock_dir, sizeof(flock_dir), "%s/ish-flock", tmp);
+    snprintf(flock_dir, sizeof(flock_dir), "%s/shellix-flock", tmp);
     mkdir(flock_dir, 0700);
 }
 
@@ -739,7 +739,7 @@ int realfs_ioctl(struct fd *fd, int cmd, void *arg) {
         case TCSETS_:
         case TCSETSW_:
         case TCSETSF_:
-            if (ish_exec_trace())
+            if (shellix_exec_trace())
                 fprintf(stderr, "TCSETS_DBG: fd=%d cmd=0x%x real_fd=%d isatty=%d\n",
                         fd->real_fd, cmd, fd->real_fd, isatty(fd->real_fd));
             // Node 22's ResetStdio() calls tcsetattr() on any fd it

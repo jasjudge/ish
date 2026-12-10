@@ -43,7 +43,7 @@
 	<string>This is required for connecting to localhost and using the ping command.</string>
 	<key>NSUserActivityTypes</key>
 	<array>
-		<string>app.ish.scene</string>
+		<string>com.jasjudge.shellix.scene</string>
 	</array>
 	<key>UIApplicationSceneManifest</key>
 	<dict>

@@ -8,7 +8,7 @@
 #include <archive.h>
 #include <archive_entry.h>
 
-#define ISH_INTERNAL
+#define SHELLIX_INTERNAL
 #include "fs/fake-db.h"
 #include "fs/sqlutil.h"
 #include "tools/fakefs.h"
@@ -226,7 +226,7 @@ bool fakefs_import(const char *archive_path, const char *fs, struct fakefsify_er
         if (err < 0)
             POSIX_ERR();
 
-        struct ish_stat stat = {
+        struct shellix_stat stat = {
             .mode = (uint32_t) archive_entry_mode(entry),
             .uid = (uint32_t) archive_entry_uid(entry),
             .gid = (uint32_t) archive_entry_gid(entry),
@@ -243,7 +243,7 @@ bool fakefs_import(const char *archive_path, const char *fs, struct fakefsify_er
 
     // Add a path entry for the root if it's missing
     if (!archive_has_root) {
-        struct ish_stat stat = {.mode = S_IFDIR | 0755};
+        struct shellix_stat stat = {.mode = S_IFDIR | 0755};
         sqlite3_bind_blob64(insert_stat, 1, &stat, sizeof(stat), SQLITE_TRANSIENT);
         STEP_RESET(insert_stat);
         sqlite3_bind_blob64(insert_path, 1, "", 0, SQLITE_TRANSIENT);
@@ -312,7 +312,7 @@ bool fakefs_export(const char *fs, const char *archive_path, struct fakefsify_er
             CANCEL();
 
         archive_entry_set_ino64(entry, sqlite3_column_int64(query, 1));
-        struct ish_stat stat = *(struct ish_stat *) sqlite3_column_blob(query, 2);
+        struct shellix_stat stat = *(struct shellix_stat *) sqlite3_column_blob(query, 2);
         archive_entry_set_mode(entry, stat.mode);
         archive_entry_set_uid(entry, stat.uid);
         archive_entry_set_gid(entry, stat.gid);

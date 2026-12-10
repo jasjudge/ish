@@ -140,7 +140,7 @@ static int pidfd_close(struct fd *fd) {
 // poller referencing it so a blocked poll()/epoll returns POLLIN.
 void pidfd_notify_exit(pid_t_ pid) {
     extern char *getenv(const char *);
-    int trace = getenv("ISH_PIDFD_TRACE") ? 1 : 0;
+    int trace = getenv("SHELLIX_PIDFD_TRACE") ? 1 : 0;
     int matched = 0, total = 0;
     lock(&pidfd_lock);
     struct fd *fd;

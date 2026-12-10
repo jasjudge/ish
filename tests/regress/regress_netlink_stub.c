@@ -13,7 +13,7 @@
 //
 // Build: aarch64-linux-musl-gcc -static -O0 -o nlstub regress_netlink_stub.c
 // Run:   ish -r <rootfs> /tmp/nlstub        (tests/regress/run.sh does both)
-//        ISH_NETLINK_ROUTE=empty ish -r <rootfs> /tmp/nlstub route-empty
+//        SHELLIX_NETLINK_ROUTE=empty ish -r <rootfs> /tmp/nlstub route-empty
 #define _GNU_SOURCE
 #include <errno.h>
 #include <fcntl.h>
@@ -45,7 +45,7 @@ static void sleep_us(long us) {
 
 static int pass, fail;
 static const char *only;
-static int route_empty; // run with ISH_NETLINK_ROUTE=empty in the host environment
+static int route_empty; // run with SHELLIX_NETLINK_ROUTE=empty in the host environment
 
 static void run(const char *name, int (*fn)(void), int limit_ms) {
     if (only && !strstr(name, only)) return;
@@ -242,7 +242,7 @@ static int c_getaddr(void) {
 }
 
 // (d) what the host cannot tell us is refused at once, never left hanging:
-// routes (unless ISH_NETLINK_ROUTE=empty), neighbours, rules, a change.
+// routes (unless SHELLIX_NETLINK_ROUTE=empty), neighbours, rules, a change.
 static int c_refused(void) {
     int fd = nl_socket(0);
     CHECK(fd >= 0, "socket/bind: %s", strerror(errno));
@@ -253,7 +253,7 @@ static int c_refused(void) {
     CHECK(write(fd, &r, r.h.nlmsg_len) > 0, "write");
     CHECK(read_dump(fd, &d, RTM_NEWROUTE, 401) == 0, "route read");
     if (route_empty) {
-        CHECK(d.done && !d.error && d.count == 0, "ISH_NETLINK_ROUTE=empty: expected an empty dump");
+        CHECK(d.done && !d.error && d.count == 0, "SHELLIX_NETLINK_ROUTE=empty: expected an empty dump");
     } else {
         CHECK(d.error && d.err == EOPNOTSUPP, "route dump: error=%d errno=%d, expected EOPNOTSUPP", d.error, d.err);
     }
@@ -457,7 +457,7 @@ int main(int argc, char **argv) {
     }
     int probe = socket(AF_NETLINK, SOCK_RAW, NETLINK_ROUTE);
     if (probe < 0 && errno == EAFNOSUPPORT) {
-        // ISH_NETLINK_STUB=0, or a kernel without the stub: nothing to pin.
+        // SHELLIX_NETLINK_STUB=0, or a kernel without the stub: nothing to pin.
         printf("SKIP: AF_NETLINK is not available (%s)\n", strerror(errno));
         return 0;
     }

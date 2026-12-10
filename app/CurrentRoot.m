@@ -10,8 +10,8 @@
 #include "fs/path.h"
 
 
-int fs_ish_version;
-int fs_ish_apk_version;
+int fs_shellix_version;
+int fs_shellix_apk_version;
 
 static ssize_t read_file(const char *path, char *buf, size_t size) {
     struct fd *fd = generic_open(path, O_RDONLY_, 0);
@@ -144,7 +144,7 @@ void FsInitialize(void) {
 
         NSString *version = [[NSString alloc] initWithBytesNoCopy:buf length:n encoding:NSUTF8StringEncoding freeWhenDone:NO];
         version = [version stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
-        fs_ish_version = version.intValue;
+        fs_shellix_version = version.intValue;
 
         version = nil;
 
@@ -152,29 +152,29 @@ void FsInitialize(void) {
         if (n >= 0) {
             NSString *version = [[NSString alloc] initWithBytesNoCopy:buf length:n encoding:NSUTF8StringEncoding freeWhenDone:NO];
             version = [version stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
-            fs_ish_apk_version = version.intValue;
+            fs_shellix_apk_version = version.intValue;
         }
 
         FsInstallSshAgent();
         FsInstallCommands();
 
         // If no newer value for CURRENT_APK_VERSION, do silent update.
-        if (fs_ish_apk_version >= CURRENT_APK_VERSION)
+        if (fs_shellix_apk_version >= CURRENT_APK_VERSION)
             FsUpdateRepositories();
 
-        if (currentVersion.intValue > fs_ish_version) {
-            fs_ish_version = currentVersion.intValue;
+        if (currentVersion.intValue > fs_shellix_version) {
+            fs_shellix_version = currentVersion.intValue;
             write_file("/ish/version", currentVersionFile.UTF8String, [currentVersionFile lengthOfBytesUsingEncoding:NSUTF8StringEncoding]);
         }
     }
 }
 
 bool FsIsManaged(void) {
-    return fs_ish_version != 0;
+    return fs_shellix_version != 0;
 }
 
 bool FsNeedsRepositoryUpdate(void) {
-    return FsIsManaged() && fs_ish_apk_version < CURRENT_APK_VERSION;
+    return FsIsManaged() && fs_shellix_apk_version < CURRENT_APK_VERSION;
 }
 
 static NSString *const kRepositoriesPath = @"/etc/apk/repositories";
@@ -233,8 +233,8 @@ void FsUpdateOnlyRepositoriesFile(void) {
     // Older versions didn't save it, but always replaced it when the app started
     if (contents != nil && ![repository_lines(contents) isEqual:repository_lines(saved ?: defaults)]) {
         // Someone changed it, so only switch to the new version of Alpine when upgrading
-        if (fs_ish_apk_version > 0 && fs_ish_apk_version < CURRENT_APK_VERSION) {
-            NSString *upgraded = [contents stringByReplacingOccurrencesOfString:alpine_version_path(fs_ish_apk_version)
+        if (fs_shellix_apk_version > 0 && fs_shellix_apk_version < CURRENT_APK_VERSION) {
+            NSString *upgraded = [contents stringByReplacingOccurrencesOfString:alpine_version_path(fs_shellix_apk_version)
                                                                     withString:alpine_version_path(CURRENT_APK_VERSION)];
             if (![upgraded isEqualToString:contents])
                 write_text(kRepositoriesPath, upgraded);
@@ -260,8 +260,8 @@ BOOL FsResetRepositories(void) {
 
 void FsUpdateRepositories(void) {
     FsUpdateOnlyRepositoriesFile();
-    fs_ish_apk_version = CURRENT_APK_VERSION;
-    NSString *currentVersionFile = [NSString stringWithFormat:@"%d\n", fs_ish_apk_version];
+    fs_shellix_apk_version = CURRENT_APK_VERSION;
+    NSString *currentVersionFile = [NSString stringWithFormat:@"%d\n", fs_shellix_apk_version];
     write_file("/ish/apk-version", currentVersionFile.UTF8String, [currentVersionFile lengthOfBytesUsingEncoding:NSUTF8StringEncoding]);
     remove_directory("/ish/apk");
     dispatch_async(dispatch_get_main_queue(), ^{

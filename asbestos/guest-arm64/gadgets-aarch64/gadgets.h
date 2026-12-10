@@ -6,7 +6,7 @@
 // #define DISABLE_RET_CACHE       1    // RET always returns to main loop
 // #define DISABLE_BLOCK_CHAINING  1    // All branches return to main loop
 // #define ENABLE_HIGHBIT_CHECK    1    // Check for dirty bits 32-63 after each insn
-// #define ENABLE_WRITE_WATCHPOINT  1    // Check every store against watched pages (arm via ISH_WATCH_PAGE/ISH_WATCH_PAGE2; ~4 insns per store when compiled in)
+// #define ENABLE_WRITE_WATCHPOINT  1    // Check every store against watched pages (arm via SHELLIX_WATCH_PAGE/SHELLIX_WATCH_PAGE2; ~4 insns per store when compiled in)
 // =================================
 
 // Interrupt types (from emu/interrupt.h)
@@ -77,7 +77,7 @@ _addr   .req x7    // Changed from x3/x4 to x7 to avoid conflict with guest low 
     ldr x8, [_pc, \pop*8]!
     add _pc, _pc, 8
 .endif
-#ifdef ISH_GADGET_PROFILE
+#ifdef SHELLIX_GADGET_PROFILE
     // Profile: append next-gadget pointer to a ring buffer indexed by g_profile_idx.
     // Single-threaded JIT path, no atomic needed. Caller must ensure x9-x12 free
     // (gret runs in callee-saved frame state at gadget boundary).

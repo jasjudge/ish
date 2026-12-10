@@ -78,7 +78,7 @@ static void pt_node_free(void *node, int level) {
 void mem_destroy(struct mem *mem) {
     // [T-ish-mm-diag] Entry state of the lock we are about to take, unlock
     // and destroy; val != 0 here means someone still holds it (see §10).
-    if (ish_verbose_trace_enabled)
+    if (shellix_verbose_trace_enabled)
     printk("[iSH][MEM-DESTROY] pid=%d mem=%p seq=%llu rwlock_val=%d holder_pid=%d\n",
            current ? current->pid : -1, (void *) mem,
            (unsigned long long) MM_OF_MEM(mem)->seq, mem->lock.val, mem->lock.pid);
@@ -706,12 +706,12 @@ int pt_map_cluster(struct mem *mem, page_t page, unsigned flags,
 }
 
 // Snapshot the cluster-commit counters for host-side diagnostics.
-void ish_anon_mmap_stats(uint64_t *mmaps, uint64_t *pages) {
+void shellix_anon_mmap_stats(uint64_t *mmaps, uint64_t *pages) {
     if (mmaps) *mmaps = atomic_load(&st_anon_mmaps);
     if (pages) *pages = atomic_load(&st_anon_pages_mapped);
 }
 
-void ish_cluster_stats(uint64_t *calls, uint64_t *full, uint64_t *single,
+void shellix_cluster_stats(uint64_t *calls, uint64_t *full, uint64_t *single,
                        uint64_t *why_mapped, uint64_t *why_flags,
                        uint64_t *why_nocluster, uint64_t *why_enomem,
                        uint64_t *pages_committed) {

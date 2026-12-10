@@ -33,13 +33,13 @@ extern void jit_fiber_ret_chain(void) __asm("fiber_ret_chain");
 
 // ---------------------------------------------------------------- options
 
-static bool jit_on;       // ISH_JIT=0 turns the translator off
-static bool link_off;     // ISH_JIT_LINK=0: no direct links between blocks
-static bool loop_off;     // ISH_JIT_LOOP=0: no register promotion in self-loops
-static bool simd_on;      // ISH_JIT_SIMD=0: leave SIMD/FP instructions to the gadgets
-static bool pin_on;       // ISH_JIT_PIN=0: no guest registers pinned in host registers
-static bool pic_on;       // ISH_JIT_PIC=1: position-independent code (see "PIC" below)
-static bool aot_only;     // ISH_JIT_AOT_ONLY=1: install AOT translations, translate nothing
+static bool jit_on;       // SHELLIX_JIT=0 turns the translator off
+static bool link_off;     // SHELLIX_JIT_LINK=0: no direct links between blocks
+static bool loop_off;     // SHELLIX_JIT_LOOP=0: no register promotion in self-loops
+static bool simd_on;      // SHELLIX_JIT_SIMD=0: leave SIMD/FP instructions to the gadgets
+static bool pin_on;       // SHELLIX_JIT_PIN=0: no guest registers pinned in host registers
+static bool pic_on;       // SHELLIX_JIT_PIC=1: position-independent code (see "PIC" below)
+static bool aot_only;     // SHELLIX_JIT_AOT_ONLY=1: install AOT translations, translate nothing
                           // (what a build without the JIT would run)
 
 static bool env_off(const char *name) {
@@ -77,7 +77,7 @@ static _Atomic uint64_t st_find_ticks;   // jit_ticks() spent in aot_lookup()
 // `region + rw_delta`:
 // - MAP_JIT (macOS): rw_delta = 0 and the thread toggles the region between
 //   writable and executable (pthread_jit_write_protect_np).
-// - Dual mapping (iOS, or ISH_JIT_DUALMAP=1 on macOS): a second, writable
+// - Dual mapping (iOS, or SHELLIX_JIT_DUALMAP=1 on macOS): a second, writable
 //   view of the same pages; the executable view is never writable.
 
 #define REGION_SIZE (120u << 20)
@@ -87,7 +87,7 @@ static bool dual_map;
 static _Atomic size_t region_used;
 static _Atomic bool region_full;   // an allocation failed: what came after runs as gadgets
 
-#ifndef ISH_JIT_NO_EMIT   // AOT-only builds never map executable memory
+#ifndef SHELLIX_JIT_NO_EMIT   // AOT-only builds never map executable memory
 static bool map_dual(void) {
     void *rw = mmap(NULL, REGION_SIZE, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANON, -1, 0);
     if (rw == MAP_FAILED)
@@ -203,7 +203,7 @@ static void jit_segment_installed(struct fiber_block *b, const struct jit_units 
 
 #define G_SP 32
 // The hottest guest registers live in fixed host registers across all native
-// code (ISH_JIT_PIN=0 turns this off). Native code is entered "cold" from the
+// code (SHELLIX_JIT_PIN=0 turns this off). Native code is entered "cold" from the
 // gadget world (a prologue loads them) or "hot" from other native code (they
 // are already in place: entry + 4*n_pinned); every exit to gadgets or the run
 // loop stores them back first. Other guest registers are loaded on first use
@@ -246,7 +246,7 @@ enum { T_P = 8, T_A = 9, T_I = 10, T_E = 11, T_Q = 12 };
 
 enum { REL_SYM, REL_EXIT };
 
-// A recorded segment (ISH_JIT_RECORD): the code as emitted, before links are
+// A recorded segment (SHELLIX_JIT_RECORD): the code as emitted, before links are
 // patched in, and what an exporter needs to place it elsewhere.
 struct rec_seg {
     unsigned nwords, nrel;
@@ -280,7 +280,7 @@ struct em {
     // materialized with movz/movk, and the branch to the exit stub.
     struct rel { unsigned at; uint8_t kind; uintptr_t val; } rel[512];
     unsigned nrel;
-    bool record;           // keep a copy of every installed segment (ISH_JIT_RECORD)
+    bool record;           // keep a copy of every installed segment (SHELLIX_JIT_RECORD)
     struct rec_seg *last_rec;
     // segments of the current block installed so far (translation registry)
     unsigned ninst;
@@ -401,7 +401,7 @@ static void mov_host_ptr(struct em *e, int rd, const void *p) {
         put(e, 0xF2800000u | (uint32_t) hw << 21 | (uint32_t) ((v >> (16 * hw)) & 0xffff) << 5 | (uint32_t) rd);
 }
 
-// ---- PIC (ISH_JIT_PIC=1)
+// ---- PIC (SHELLIX_JIT_PIC=1)
 //
 // Native code that another process can run as is (AOT, or a translation
 // reused by the registry below): nothing in it depends on where the guest
@@ -2252,9 +2252,9 @@ static void reg_install(struct fiber_block *b, struct jit_ctx *ctx, const struct
     }
 }
 
-// ISH_JIT_RECORD=<file>: at exit, write every translation of the modules whose
-// path contains ISH_JIT_RECORD_MOD (default "ld-musl") for an AOT exporter.
-// ISH_JIT_RECORD_KEEP=<file>: only the blocks in this file, which has a module and a
+// SHELLIX_JIT_RECORD=<file>: at exit, write every translation of the modules whose
+// path contains SHELLIX_JIT_RECORD_MOD (default "ld-musl") for an AOT exporter.
+// SHELLIX_JIT_RECORD_KEEP=<file>: only the blocks in this file, which has a module and a
 // hexadecimal file offset on each line.
 static const char *rec_file, *rec_mod;
 static bool module_path_has(int mod, const char *sub);
@@ -2274,7 +2274,7 @@ static uint64_t rec_keep_hash(const char *module, uint64_t off) {
 static void rec_keep_load(const char *path) {
     FILE *f = fopen(path, "r");
     if (!f) {
-        fprintf(stderr, "ISH_JIT_RECORD_KEEP: can't open %s\n", path);
+        fprintf(stderr, "SHELLIX_JIT_RECORD_KEEP: can't open %s\n", path);
         exit(1);
     }
     rec_keep = calloc(REC_KEEP_SIZE, sizeof(*rec_keep));
@@ -2312,7 +2312,7 @@ static unsigned aot_nimages;
 static const struct aot_module *aot_rejected[64];   // registered, made with other conventions or layouts
 static unsigned aot_nrejected;
 static _Atomic bool aot_off;    // /proc/ish/jit "off": blocks compiled from now on skip the images
-static bool aot_family = true;  // images also serve other versions of their module (ISH_AOT_FAMILY=0: no)
+static bool aot_family = true;  // images also serve other versions of their module (SHELLIX_AOT_FAMILY=0: no)
 
 // Images register themselves from a constructor in their own object (see
 // tools/jit_aot/gen.py), before main: the binary that links an image in is
@@ -2321,7 +2321,7 @@ static bool aot_family = true;  // images also serve other versions of their mod
 static const struct aot_module *aot_registered[AOT_MAX];
 static unsigned aot_nregistered;
 
-void ish_aot_register(const struct aot_module *m) {
+void shellix_aot_register(const struct aot_module *m) {
     if (aot_nregistered < AOT_MAX)
         aot_registered[aot_nregistered++] = m;
 }
@@ -2985,7 +2985,7 @@ bool jit_crash_sync(void *ucontext) {
 
 // ================================================================ code map
 //
-// ISH_JIT_MAP=<file>: remember which guest code every block and native
+// SHELLIX_JIT_MAP=<file>: remember which guest code every block and native
 // segment came from, as (module path, file offset), and write it at exit:
 //   M <id> <blocks> <translated units> <segments> <code bytes> <path>
 //   S <host code> <words> <id> <file offset of the first unit> <guest pc> <units> <first insn>
@@ -3183,7 +3183,7 @@ static bool rec_wanted(int mod, uint64_t off) {
     return false;
 }
 
-// ---- ISH_JIT_RECORD: one JSON object per translation
+// ---- SHELLIX_JIT_RECORD: one JSON object per translation
 //   {"mod", "off", "idx", "key": [...], "keysym": {"i": "sym"}, "segs": [
 //     {"pos", "code" (host address), "words": [...],
 //      "rel": [[at, "sym", name] | [at, "exit"] | [at, "stub", id]],
@@ -3430,7 +3430,7 @@ size_t jit_describe(char *buf, size_t size) {
         "fixed: %llu, slot taken elsewhere: %llu), reused: %llu\n", (unsigned long long) st_blocks,
         (unsigned long long) st_aot, (unsigned long long) st_aot_moved, (unsigned long long) st_aot_fixed,
         (unsigned long long) st_aot_busy, (unsigned long long) st_shared);
-    OUT("other versions: %s (ISH_AOT_FAMILY=0 turns off)\n", aot_family ? "images serve their family" : "off");
+    OUT("other versions: %s (SHELLIX_AOT_FAMILY=0 turns off)\n", aot_family ? "images serve their family" : "off");
     OUT("image lookups: %.1f ms (%llu answered from the memo; %llu searches of other versions: %.1f ms)\n",
         jit_ticks_ms(st_find_ticks), (unsigned long long) st_memo_hits,
         (unsigned long long) st_search_n, jit_ticks_ms(st_search_ticks));
@@ -3467,11 +3467,11 @@ size_t jit_describe(char *buf, size_t size) {
 }
 
 void jit_report(void) {
-    // ISH_JIT_DUMP=<file>: [u64 region base][u64 bytes][code], for attributing
+    // SHELLIX_JIT_DUMP=<file>: [u64 region base][u64 bytes][code], for attributing
     // host PC samples to generated code.
     if (!jit_on)
         return;
-    const char *dump = getenv("ISH_JIT_DUMP");
+    const char *dump = getenv("SHELLIX_JIT_DUMP");
     if (dump) {
         FILE *f = fopen(dump, "wb");
         if (f) {
@@ -3482,7 +3482,7 @@ void jit_report(void) {
             fclose(f);
         }
     }
-    const char *map = getenv("ISH_JIT_MAP");
+    const char *map = getenv("SHELLIX_JIT_MAP");
     if (map && cm_on)
         cm_write(map);
     if (rec_file) {
@@ -3491,7 +3491,7 @@ void jit_report(void) {
             fprintf(stderr, "❌ JIT: the %u MB code region filled up: %s misses what ran after that\n",
                     REGION_SIZE >> 20, rec_file);
     }
-    if (!getenv("ISH_JIT_STATS"))
+    if (!getenv("SHELLIX_JIT_STATS"))
         return;
     fprintf(stderr,
             "🛠  JIT(%s): blocks %llu, segments %llu, units %llu, code %llu KB, compile %.1f ms | "
@@ -3504,13 +3504,13 @@ void jit_report(void) {
 static pthread_once_t init_once = PTHREAD_ONCE_INIT;
 
 static void jit_init(void) {
-    if (env_off("ISH_JIT"))
+    if (env_off("SHELLIX_JIT"))
         return;
     // Without a code region (-Djit_emit=false, or no executable memory at
     // run time) only AOT images run: PIC conventions, nothing translated.
     bool have_region = false;
-    bool dual = !TARGET_OS_OSX || getenv("ISH_JIT_DUALMAP") != NULL;
-#ifndef ISH_JIT_NO_EMIT
+    bool dual = !TARGET_OS_OSX || getenv("SHELLIX_JIT_DUALMAP") != NULL;
+#ifndef SHELLIX_JIT_NO_EMIT
     have_region = dual ? map_dual() : map_jit();
 #endif
     bool have_images = aot_nregistered > 0;
@@ -3519,32 +3519,32 @@ static void jit_init(void) {
                 dual ? "dual mapping" : "MAP_JIT");
         return;
     }
-    link_off = env_off("ISH_JIT_LINK");
-    loop_off = env_off("ISH_JIT_LOOP");
-    simd_on = !env_off("ISH_JIT_SIMD");
-    pin_on = !env_off("ISH_JIT_PIN");
+    link_off = env_off("SHELLIX_JIT_LINK");
+    loop_off = env_off("SHELLIX_JIT_LOOP");
+    simd_on = !env_off("SHELLIX_JIT_SIMD");
+    pin_on = !env_off("SHELLIX_JIT_PIN");
     // AOT images are PIC code, so PIC is the default once one is linked in.
-    const char *pic = getenv("ISH_JIT_PIC");
+    const char *pic = getenv("SHELLIX_JIT_PIC");
     pic_on = pic ? pic[0] == '1' : have_images;
     if (!have_region)
         pic_on = true;
     pin_init(pin_on);
-    cm_on = getenv("ISH_JIT_MAP") != NULL;
-    rec_file = pic_on && have_region ? getenv("ISH_JIT_RECORD") : NULL;
-    rec_mod = getenv("ISH_JIT_RECORD_MOD") ? getenv("ISH_JIT_RECORD_MOD") : "ld-musl";
-    if (rec_file && getenv("ISH_JIT_RECORD_KEEP"))
-        rec_keep_load(getenv("ISH_JIT_RECORD_KEEP"));
+    cm_on = getenv("SHELLIX_JIT_MAP") != NULL;
+    rec_file = pic_on && have_region ? getenv("SHELLIX_JIT_RECORD") : NULL;
+    rec_mod = getenv("SHELLIX_JIT_RECORD_MOD") ? getenv("SHELLIX_JIT_RECORD_MOD") : "ld-musl";
+    if (rec_file && getenv("SHELLIX_JIT_RECORD_KEEP"))
+        rec_keep_load(getenv("SHELLIX_JIT_RECORD_KEEP"));
     if (have_region) {
         make_exit_stub();
-        if (pic_on && n_pinned && !env_off("ISH_JIT_STUBS"))
+        if (pic_on && n_pinned && !env_off("SHELLIX_JIT_STUBS"))
             make_stubs();
         jit_exec_ready();
     }
     if (pic_on)
         aot_init();
-    const char *fam = getenv("ISH_AOT_FAMILY");
+    const char *fam = getenv("SHELLIX_AOT_FAMILY");
     aot_family = !(fam && fam[0] == '0');
-    const char *ao = getenv("ISH_JIT_AOT_ONLY");
+    const char *ao = getenv("SHELLIX_JIT_AOT_ONLY");
     aot_only = pic_on && (!have_region || (ao && ao[0] == '1'));
     if (aot_only && !aot_nimages)
         return;

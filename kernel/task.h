@@ -277,22 +277,22 @@ struct task *pid_get_task_zombie(dword_t id); // don't return null if the task e
 #define MAX_PID (1 << 15) // oughta be enough
 
 // [T-ish-cpu-top] Successful fork/clone count (kernel/fork.c), for host diagnostics.
-extern _Atomic uint64_t ish_guest_forks;
+extern _Atomic uint64_t shellix_guest_forks;
 
 // [T-ish-freeze-watch] Lock-free progress counters for the host's freeze
 // detector (kernel/freeze_watch.h): every completed syscall, and guest
 // processes (thread groups) created and not yet reaped. Relaxed atomics only;
 // readers must never need a kernel lock to see them.
-extern _Atomic uint64_t ish_guest_syscalls;
-extern _Atomic int64_t ish_live_guest_procs;
+extern _Atomic uint64_t shellix_guest_syscalls;
+extern _Atomic int64_t shellix_live_guest_procs;
 
 // [T-ish-fork-rate] Global fork-rate governor: a token bucket that every
 // non-thread clone() draws from. When it is empty, heavy forkers sleep until
 // their token arrives (never denied, only delayed); light forkers (see
 // task->fork_rate_ewma) go through. per_sec == 0 turns it off. The host sets
-// the rate from thermal state; the CLI reads ISH_FORK_RATE=per_sec[,burst].
-void ish_set_fork_rate_limit(unsigned per_sec, unsigned burst);
-void ish_fork_rate_stats(uint64_t *throttled, uint64_t *bypassed, uint64_t *sleep_ns);
+// the rate from thermal state; the CLI reads SHELLIX_FORK_RATE=per_sec[,burst].
+void shellix_set_fork_rate_limit(unsigned per_sec, unsigned burst);
+void shellix_fork_rate_stats(uint64_t *throttled, uint64_t *bypassed, uint64_t *sleep_ns);
 
 // TODO document
 // Starts the task's thread. Returns 0, or a negative guest errno (_EAGAIN when
@@ -303,16 +303,16 @@ void task_run_current(void);
 
 extern void (*exit_hook)(struct task *task, int code);
 
-typedef int (*ish_timer_tick_hook_t)(void);
-void ish_set_timer_tick_hook(ish_timer_tick_hook_t hook);
+typedef int (*shellix_timer_tick_hook_t)(void);
+void shellix_set_timer_tick_hook(shellix_timer_tick_hook_t hook);
 
 // [fork-guard] Called in sys_clone before a new task is created.
 // Return 0 to allow the fork, or a negative errno (e.g. _EAGAIN) to deny it;
 // the value is returned to the guest verbatim and no task is created.
-// Set with ish_set_fork_guard(); pass NULL to remove. Thread-safe via atomic store.
+// Set with shellix_set_fork_guard(); pass NULL to remove. Thread-safe via atomic store.
 // The callback runs on the forking thread and must not allocate or take kernel locks.
-typedef int (*ish_fork_guard_t)(void);
-void ish_set_fork_guard(ish_fork_guard_t guard);
+typedef int (*shellix_fork_guard_t)(void);
+void shellix_set_fork_guard(shellix_fork_guard_t guard);
 
 #define superuser() (current != NULL && current->euid == 0)
 

@@ -1,6 +1,6 @@
 //
 //  FileProviderItem.m
-//  iSHFiles
+//  ShellixFiles
 //
 //  Created by Theodore Dubois on 9/20/18.
 //
@@ -85,8 +85,8 @@
     return [rootURL URLByAppendingPathComponent:self.path];
 }
 
-- (struct ish_stat)ishStat {
-    struct ish_stat stat = {};
+- (struct shellix_stat)shellixStat {
+    struct shellix_stat stat = {};
     db_begin_read(&_mount->db);
     inode_t inode = _identifier.longLongValue;
     if ([_identifier isEqualToString:NSFileProviderRootContainerItemIdentifier])
@@ -126,9 +126,9 @@
 
 - (NSFileProviderItemCapabilities)capabilities {
     NSFileProviderItemCapabilities caps = NSFileProviderItemCapabilitiesAllowsDeleting | NSFileProviderItemCapabilitiesAllowsRenaming | NSFileProviderItemCapabilitiesAllowsReparenting;
-    if (S_ISREG(self.ishStat.mode))
+    if (S_ISREG(self.shellixStat.mode))
         caps |= NSFileProviderItemCapabilitiesAllowsReading | NSFileProviderItemCapabilitiesAllowsWriting;
-    else if (S_ISDIR(self.ishStat.mode))
+    else if (S_ISDIR(self.shellixStat.mode))
         caps |= NSFileProviderItemCapabilitiesAllowsAddingSubItems | NSFileProviderItemCapabilitiesAllowsContentEnumerating;
     else
         return 0;
@@ -151,7 +151,7 @@
 }
 
 - (NSNumber *)childItemCount {
-    if (!S_ISDIR(self.ishStat.mode))
+    if (!S_ISDIR(self.shellixStat.mode))
         return @0;
     int fd = [self openNewFDWithError:nil];
     if (fd == -1)
@@ -178,7 +178,7 @@
         NSLog(@"uti of %@ is %@", self.path, (NSString *) kUTTypeFolder);
         return (NSString *) kUTTypeFolder;
     }
-    mode_t_ mode = self.ishStat.mode;
+    mode_t_ mode = self.shellixStat.mode;
     if ((mode & S_IFMT) == S_IFDIR)
         return (NSString *) kUTTypeFolder;
     if ((mode & S_IFMT) == S_IFLNK)

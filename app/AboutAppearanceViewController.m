@@ -292,7 +292,7 @@ enum {
 
 - (void)changePreviewTheme:(UISegmentedControl *)sender {
     _terminalView.overrideAppearance = sender.selectedSegmentIndex ? OverrideAppearanceDark : OverrideAppearanceLight;
-    _terminalView.backgroundColor = [[UIColor alloc] ish_initWithHexString:(sender.selectedSegmentIndex ? UserPreferences.shared.theme.darkPalette : UserPreferences.shared.theme.lightPalette).backgroundColor];
+    _terminalView.backgroundColor = [[UIColor alloc] shellix_initWithHexString:(sender.selectedSegmentIndex ? UserPreferences.shared.theme.darkPalette : UserPreferences.shared.theme.lightPalette).backgroundColor];
 }
 
 - (void)selectFont:(id)sender {

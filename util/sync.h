@@ -16,7 +16,7 @@
 
 #define LOCK_DEBUG 0
 
-// Slow-lock tracing: when enabled AND the ISH_LOCK_TRACE environment variable
+// Slow-lock tracing: when enabled AND the SHELLIX_LOCK_TRACE environment variable
 // is set, lock() spins with trylock and reports any wait longer than 3s. Useful
 // for diagnosing lock-order inversions and hangs.
 //
@@ -60,7 +60,7 @@ static inline void lock_init(lock_t *lock) {
 #define LOCK_INITIALIZER {PTHREAD_MUTEX_INITIALIZER, 0}
 #endif
 #if LOCK_SLOW_TRACE
-extern int g_lock_slow_trace; // set from ISH_LOCK_TRACE at startup
+extern int g_lock_slow_trace; // set from SHELLIX_LOCK_TRACE at startup
 #endif
 static inline void __lock(lock_t *lock, __attribute__((unused)) const char *file, __attribute__((unused)) int line) {
 #if LOCK_SLOW_TRACE

@@ -56,7 +56,7 @@ static void sysinfo_specific(struct sys_info *info) {
     uint64_t total_ram = get_total_ram();
     info->mem_unit = 1;
     uint64_t limit, available;
-    if (ish_get_memory_status(&limit, &available)) {
+    if (shellix_get_memory_status(&limit, &available)) {
         // The same as in /proc/meminfo
         info->totalram = limit;
         info->freeram = available;

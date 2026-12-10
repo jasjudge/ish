@@ -132,7 +132,7 @@ static int epoll_wait_held(struct fd *epoll, addr_t events_addr, int_t max_event
     STRACE("...\n");
     { extern char *getenv(const char *);
       static addr_t wa = 1;
-      if (wa == 1) { const char *e = getenv("ISH_EPOLL_WATCH_MUTEX"); wa = e ? strtoull(e,NULL,16) : 0; }
+      if (wa == 1) { const char *e = getenv("SHELLIX_EPOLL_WATCH_MUTEX"); wa = e ? strtoull(e,NULL,16) : 0; }
       if (wa) {
           dword_t mv = 0; dword_t *vp = mem_ptr(current->mem, wa, MEM_READ); if (vp) mv = *vp;
           if (mv != 0) {  // only log when the watched mutex is held
