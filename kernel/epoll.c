@@ -205,6 +205,27 @@ static int epoll_close(struct fd *fd) {
     return 0;
 }
 
+// For kcmp(KCMP_EPOLL_TFD): the file that was registered in this epoll set
+// with fd number tfd, the toff-th one if there are several. Only the pointer
+// can be used, because nothing keeps the file open.
+int epoll_find_target(struct fd *epoll, int tfd, unsigned toff, struct fd **target) {
+    if (epoll->ops != &epoll_ops)
+        return _EINVAL;
+    struct poll *poll = epoll->epollfd.poll;
+    int err = _ENOENT;
+    lock(&poll->lock);
+    struct poll_fd *poll_fd;
+    list_for_each_entry(&poll->poll_fds, poll_fd, fds) {
+        if (poll_fd->fd_no == tfd && toff-- == 0) {
+            *target = poll_fd->fd;
+            err = 0;
+            break;
+        }
+    }
+    unlock(&poll->lock);
+    return err;
+}
+
 static struct fd_ops epoll_ops = {
     .close = epoll_close,
 };

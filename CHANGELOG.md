@@ -6,6 +6,8 @@ Changes made in this fork by [jasjudge](https://github.com/jasjudge), compared t
 
 - The version is now 1.0.
 - `splice` works. Before, it always failed, so programs had to copy data another way.
+- Added `kcmp`, `process_madvise`, and `remap_file_pages`.
+- `getrandom` gives up to 1 MB at a time when more is asked for, like Linux, instead of failing. Go programs crashed when they asked for more.
 - `sched_get_priority_min` and `sched_get_priority_max` give the same ranges as Linux. Before, they failed for the real-time and background schedulers, and the minimum was the maximum.
 - Removed the lists of iSH's old x86 packages in `deps/aports`, and the workflow that updated them.
 - On iPad with a hardware keyboard, the bar with the extra keys doesn't cover the last lines of the terminal when the app starts.
@@ -24,7 +26,7 @@ Changes made in this fork by [jasjudge](https://github.com/jasjudge), compared t
 - Removed the message about activating apk, which linked to iSH's site. Removed code that used a private function to close the app.
 - The workaround for a VoiceOver bug in WebKit is only used before iOS 17, where the bug was fixed.
 - Bugs are now reported as GitHub issues on this fork, including from the feedback button in the settings. Removed the translated READMEs, which were about the original iSH, and the links to iSH's Discord server, Fediverse account, and sponsor pages.
-- Programs see Linux 5.10 instead of 4.20. All of the system calls that musl 1.2.6 can use work, except for a few that need more control over the device than iOS gives to apps, and `tee` and `remap_file_pages`. The tests are in `tests/syscalls`.
+- Programs see Linux 5.10 instead of 4.20. All of the system calls that musl 1.2.6 can use work, except for a few that need more control over the device than iOS gives to apps, and `tee`. The tests are in `tests/syscalls`.
   - New: `signalfd`, `memfd_create`, `openat2`, `execveat`, `epoll_pwait2`, `fchmodat2`, `pidfd_send_signal`, `pidfd_getfd`, `CLONE_PIDFD`, waiting for a pidfd with `waitid`, extended attributes, System V and POSIX message queues, System V shared memory and semaphores, `process_vm_readv` and `process_vm_writev`, signals with data, `PR_SET_PDEATHSIG`, `getitimer`, and others.
   - `truncate` doesn't crash the app.
   - Futexes work between processes that mapped the same file separately, and robust mutexes are released when a process exits.

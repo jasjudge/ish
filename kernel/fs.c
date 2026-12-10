@@ -1496,6 +1496,15 @@ static bool fd_is_pipe(struct fd *fd) {
 }
 
 #define SPLICE_F_NONBLOCK_ 2
+// Whether splice can go on with this side when it mustn't wait
+static bool splice_ready(struct fd *fd, short events, dword_t flags) {
+    if (!(flags & SPLICE_F_NONBLOCK_) && !(fd_getflags(fd) & O_NONBLOCK_))
+        return true;
+    if (fd->ops->poll != realfs_poll)
+        return true;
+    struct pollfd p = {.fd = fd->real_fd, .events = events};
+    return poll(&p, 1, 0) != 0;
+}
 // Pipes are host pipes, so this copies instead of moving pages. Like Linux, it
 // returns after one read, so it doesn't wait for more than is there.
 dword_t sys_splice(fd_t in_fd, addr_t in_off_addr, fd_t out_fd, addr_t out_off_addr, dword_t count, dword_t flags) {
@@ -1536,18 +1545,10 @@ dword_t sys_splice(fd_t in_fd, addr_t in_off_addr, fd_t out_fd, addr_t out_off_a
     if (count == 0)
         return 0;
 
-    if (flags & SPLICE_F_NONBLOCK_) {
-        if (in_pipe && in->ops == &realfs_fdops) {
-            struct pollfd p = {.fd = in->real_fd, .events = POLLIN};
-            if (poll(&p, 1, 0) == 0)
-                return _EAGAIN;
-        }
-        if (out_pipe && out->ops == &realfs_fdops) {
-            struct pollfd p = {.fd = out->real_fd, .events = POLLOUT};
-            if (poll(&p, 1, 0) == 0)
-                return _EAGAIN;
-        }
-    }
+    // Data that has been read can't be put back, so don't read anything unless
+    // it can be written without waiting, when waiting isn't allowed
+    if (!splice_ready(in, POLLIN, flags) || !splice_ready(out, POLLOUT, flags))
+        return _EAGAIN;
 
     char buf[65536];
     size_t chunk = count < sizeof(buf) ? count : sizeof(buf);
@@ -1577,8 +1578,17 @@ dword_t sys_splice(fd_t in_fd, addr_t in_off_addr, fd_t out_fd, addr_t out_off_a
             if (n > 0)
                 out->offset += n;
         }
-        if (n == _EINTR || n == _EAGAIN)
+        if (n == _EINTR || n == _EAGAIN) {
+            // Wait until it can be written, without using the processor. A
+            // signal stops it, and the rest is lost, like a program that's interrupted.
+            if (signal_pending())
+                break;
+            if (n == _EAGAIN && out->ops->poll == realfs_poll) {
+                struct pollfd p = {.fd = out->real_fd, .events = POLLOUT};
+                poll(&p, 1, 100);
+            }
             continue;
+        }
         if (n <= 0) {
             if (total == 0)
                 return n == 0 ? _EIO : n;

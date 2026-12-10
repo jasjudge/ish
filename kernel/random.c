@@ -19,8 +19,10 @@ int get_random(char *buf, size_t len) {
 }
 
 dword_t sys_getrandom(addr_t buf_addr, dword_t len, dword_t UNUSED(flags)) {
+    // Linux also gives less than was asked for when it's a lot, and programs
+    // ask again for the rest
     if (len > 1 << 20)
-        return _EIO;
+        len = 1 << 20;
     char *buf = malloc(len);
     if (get_random(buf, len) != 0) {
         free(buf);

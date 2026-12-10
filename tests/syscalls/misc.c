@@ -12,6 +12,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/fsuid.h>
+#include <sys/epoll.h>
 #include <sys/mman.h>
 #include <sys/prctl.h>
 #include <sys/stat.h>
@@ -284,6 +285,87 @@ static void test_splice(void) {
     unlink("/tmp/misc-splice");
 }
 
+static void test_kcmp(void) {
+    pid_t me = getpid();
+    int fd = open("/tmp/misc-kcmp", O_CREAT|O_RDWR|O_TRUNC, 0600), fd2 = dup(fd), other = open("/tmp/misc-kcmp", O_RDONLY);
+    CHECK(syscall(SYS_kcmp, me, me, 1, 0, 0) == 0);
+    CHECK(syscall(SYS_kcmp, me, me, 0, fd, fd2) == 0);
+    long r = syscall(SYS_kcmp, me, me, 0, fd, other);
+    CHECK(r == 1 || r == 2);
+    CHECK(syscall(SYS_kcmp, me, me, 0, other, fd) == 3 - r);
+    ERR(syscall(SYS_kcmp, me, me, 0, fd, 1000), EBADF);
+    ERR(syscall(SYS_kcmp, me, me, 99, 0, 0), EINVAL);
+    ERR(syscall(SYS_kcmp, me, 999999, 1, 0, 0), ESRCH);
+    int p[2];
+    CHECK(pipe(p) == 0);
+    pid_t child = fork();
+    if (child == 0) {
+        char c;
+        read(p[0], &c, 1);
+        _exit(0);
+    }
+    r = syscall(SYS_kcmp, me, child, 1, 0, 0);
+    CHECK(r == 1 || r == 2);
+    CHECK(syscall(SYS_kcmp, me, child, 0, fd, fd) == 0);
+    r = syscall(SYS_kcmp, me, child, 2, 0, 0);
+    CHECK(r == 1 || r == 2);
+    write(p[1], "x", 1);
+    waitpid(child, NULL, 0);
+    int ep = epoll_create1(0);
+    struct epoll_event ev = {.events = EPOLLIN};
+    CHECK(epoll_ctl(ep, EPOLL_CTL_ADD, p[0], &ev) == 0);
+    struct { uint32_t efd, tfd, toff; } slot = {ep, p[0], 0};
+    CHECK(syscall(SYS_kcmp, me, me, 7, p[0], &slot) == 0);
+    r = syscall(SYS_kcmp, me, me, 7, fd, &slot);
+    CHECK(r == 1 || r == 2);
+    slot.toff = 1;
+    ERR(syscall(SYS_kcmp, me, me, 7, p[0], &slot), ENOENT);
+    slot.efd = fd; slot.toff = 0;
+    ERR(syscall(SYS_kcmp, me, me, 7, p[0], &slot), EINVAL);
+    close(ep); close(p[0]); close(p[1]); close(fd); close(fd2); close(other);
+    unlink("/tmp/misc-kcmp");
+}
+
+static void test_process_madvise(void) {
+    int pidfd = syscall(434, getpid(), 0);
+    char *m = mmap(NULL, 8192, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_ANONYMOUS, -1, 0);
+    CHECK(pidfd >= 0 && m != MAP_FAILED);
+    struct iovec iov[2] = {{m, 4096}, {m + 4096, 4096}};
+    CHECK(syscall(440, pidfd, iov, 2, 20, 0) == 8192);
+    CHECK(syscall(440, pidfd, iov, 1, 21, 0) == 4096);
+    ERR(syscall(440, pidfd, iov, 2, 4, 0), EINVAL);
+    ERR(syscall(440, pidfd, iov, 2, 20, 1), EINVAL);
+    ERR(syscall(440, 1000, iov, 2, 20, 0), EBADF);
+    struct iovec odd = {m + 1, 100};
+    ERR(syscall(440, pidfd, &odd, 1, 20, 0), EINVAL);
+    munmap(m, 8192);
+    ERR(syscall(440, pidfd, iov, 2, 20, 0), ENOMEM);
+    close(pidfd);
+}
+
+static void test_remap_file_pages(void) {
+    int fd = open("/tmp/misc-remap", O_CREAT|O_RDWR|O_TRUNC, 0600);
+    CHECK(fd >= 0 && pwrite(fd, "A", 1, 0) == 1 && pwrite(fd, "B", 1, 4096) == 1 && pwrite(fd, "C", 1, 8192) == 1 && ftruncate(fd, 12288) == 0);
+    char *m = mmap(NULL, 12288, PROT_READ|PROT_WRITE, MAP_SHARED, fd, 0);
+    CHECK(m != MAP_FAILED && m[0] == 'A' && m[4096] == 'B' && m[8192] == 'C');
+    CHECK(remap_file_pages(m, 4096, 0, 2, 0) == 0 && m[0] == 'C' && m[4096] == 'B' && m[8192] == 'C');
+    char c = 0;
+    m[0] = 'X';
+    CHECK(msync(m, 12288, MS_SYNC) == 0 && pread(fd, &c, 1, 8192) == 1 && c == 'X' && m[8192] == 'X');
+    CHECK(remap_file_pages(m + 4096, 8192, 0, 0, 0) == 0 && m[4096] == 'A' && m[8192] == 'B');
+    ERR(remap_file_pages(m, 4096, PROT_READ, 1, 0), EINVAL);
+    ERR(remap_file_pages(m, 4096, 0, 1, 1), EINVAL);
+    munmap(m, 12288);
+    char *priv = mmap(NULL, 4096, PROT_READ, MAP_PRIVATE, fd, 0);
+    ERR(remap_file_pages(priv, 4096, 0, 1, 0), EINVAL);
+    munmap(priv, 4096);
+    char *anon = mmap(NULL, 4096, PROT_READ, MAP_SHARED|MAP_ANONYMOUS, -1, 0);
+    ERR(remap_file_pages(anon, 4096, 0, 1, 0), EINVAL);
+    munmap(anon, 4096);
+    close(fd);
+    unlink("/tmp/misc-remap");
+}
+
 int main(void) {
     setvbuf(stdout, NULL, _IONBF, 0);
     alarm(60);
@@ -294,6 +376,9 @@ int main(void) {
     test_rest();
     test_sched_priority();
     test_splice();
+    test_kcmp();
+    test_process_madvise();
+    test_remap_file_pages();
     printf("%d of %d failed\n", failures, tests);
     return failures != 0;
 }

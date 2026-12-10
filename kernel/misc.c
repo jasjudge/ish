@@ -226,3 +226,176 @@ sqword_t sys_process_vm_writev(pid_t_ pid, addr_t local, qword_t local_count, ad
     STRACE("process_vm_writev(%d, %#llx, %lld, %#llx, %lld)", pid, (long long) local, (long long) local_count, (long long) remote, (long long) remote_count);
     return process_vm_copy(pid, local, local_count, remote, remote_count, flags, true);
 }
+
+// kcmp(2): whether two processes share a resource. Like Linux, 0 means the
+// same, and 1 or 2 give an order for sorting.
+#define KCMP_FILE_ 0
+#define KCMP_VM_ 1
+#define KCMP_FILES_ 2
+#define KCMP_FS_ 3
+#define KCMP_SIGHAND_ 4
+#define KCMP_IO_ 5
+#define KCMP_SYSVSEM_ 6
+#define KCMP_EPOLL_TFD_ 7
+
+static int kcmp_ptr(const void *a, const void *b) {
+    if (a == b)
+        return 0;
+    return (uintptr_t) a < (uintptr_t) b ? 1 : 2;
+}
+
+// Must be called with pids_lock. The fd isn't retained: only the pointer is compared.
+static int kcmp_get_fd(struct task *task, fd_t f, struct fd **fd) {
+    lock(&task->general_lock);
+    struct fdtable *files = task->files;
+    if (files != NULL) {
+        lock(&files->lock);
+        *fd = fdtable_get(files, f);
+        unlock(&files->lock);
+    }
+    unlock(&task->general_lock);
+    return files == NULL || *fd == NULL ? _EBADF : 0;
+}
+
+struct kcmp_epoll_slot_ {
+    uint32_t efd;
+    uint32_t tfd;
+    uint32_t toff;
+};
+
+int_t sys_kcmp(pid_t_ pid1, pid_t_ pid2, int_t type, qword_t idx1, qword_t idx2) {
+    STRACE("kcmp(%d, %d, %d, %#llx, %#llx)", pid1, pid2, type, (unsigned long long) idx1, (unsigned long long) idx2);
+    struct kcmp_epoll_slot_ slot;
+    if (type == KCMP_EPOLL_TFD_ && user_get(idx2, slot))
+        return _EFAULT;
+
+    lock(&pids_lock);
+    struct task *task1 = pid_get_task(pid1);
+    struct task *task2 = pid_get_task(pid2);
+    int err = 0;
+    if (task1 == NULL || task2 == NULL || task1->zombie || task2->zombie) {
+        err = _ESRCH;
+        goto out;
+    }
+    if (!superuser() &&
+            (current->uid != task1->uid || current->uid != task1->suid || task1->undumpable ||
+             current->uid != task2->uid || current->uid != task2->suid || task2->undumpable)) {
+        err = _EPERM;
+        goto out;
+    }
+
+    const void *a = NULL, *b = NULL;
+    switch (type) {
+        case KCMP_FILE_: {
+            struct fd *fd1, *fd2;
+            if ((err = kcmp_get_fd(task1, idx1, &fd1)) < 0 || (err = kcmp_get_fd(task2, idx2, &fd2)) < 0)
+                goto out;
+            a = fd1; b = fd2;
+            break;
+        }
+        case KCMP_EPOLL_TFD_: {
+            struct fd *fd1, *epoll;
+            if ((err = kcmp_get_fd(task1, idx1, &fd1)) < 0 || (err = kcmp_get_fd(task2, slot.efd, &epoll)) < 0)
+                goto out;
+            // epoll can't go away while pids_lock is held and task2 still has it
+            struct fd *target;
+            if ((err = epoll_find_target(epoll, slot.tfd, slot.toff, &target)) < 0)
+                goto out;
+            a = fd1; b = target;
+            break;
+        }
+        case KCMP_VM_:
+            lock(&task1->general_lock); a = task1->mm; unlock(&task1->general_lock);
+            lock(&task2->general_lock); b = task2->mm; unlock(&task2->general_lock);
+            break;
+        case KCMP_FILES_:
+            lock(&task1->general_lock); a = task1->files; unlock(&task1->general_lock);
+            lock(&task2->general_lock); b = task2->files; unlock(&task2->general_lock);
+            break;
+        case KCMP_FS_:
+            a = task1->fs; b = task2->fs;
+            break;
+        case KCMP_SIGHAND_:
+            a = task1->sighand; b = task2->sighand;
+            break;
+        // These are kept per process here
+        case KCMP_IO_:
+        case KCMP_SYSVSEM_:
+            a = task1->group; b = task2->group;
+            break;
+        default:
+            err = _EINVAL;
+            goto out;
+    }
+    err = kcmp_ptr(a, b);
+out:
+    unlock(&pids_lock);
+    return err;
+}
+
+// process_madvise(2). Linux 5.10 only takes MADV_COLD and MADV_PAGEOUT, which
+// are hints that iOS doesn't need, so this checks the ranges and ignores them.
+#define MADV_COLD_ 20
+#define MADV_PAGEOUT_ 21
+sqword_t sys_process_madvise(fd_t pidfd, addr_t iovec_addr, qword_t vlen, int_t advice, uint_t flags) {
+    STRACE("process_madvise(%d, %#llx, %lld, %d, %#x)", pidfd, (long long) iovec_addr, (long long) vlen, advice, flags);
+    if (flags != 0 || vlen > IOV_MAX_)
+        return _EINVAL;
+    if (advice != MADV_COLD_ && advice != MADV_PAGEOUT_)
+        return _EINVAL;
+    pid_t_ pid = pidfd_get_pid(pidfd);
+    if (pid < 0)
+        return pid;
+    if (atomic_load(&f_get(pidfd)->pidfd.exited))
+        return _ESRCH;
+    struct vm_iovec_ iov[vlen + 1];
+    if (vlen > 0 && user_read(iovec_addr, iov, vlen * sizeof(iov[0])))
+        return _EFAULT;
+
+    lock(&pids_lock);
+    struct task *task = pid_get_task(pid);
+    if (task == NULL || task->exiting) {
+        unlock(&pids_lock);
+        return _ESRCH;
+    }
+    if (!superuser() && (current->uid != task->uid || current->uid != task->suid || task->undumpable)) {
+        unlock(&pids_lock);
+        return _EPERM;
+    }
+    lock(&task->general_lock);
+    struct mm *mm = task->mm;
+    if (mm != NULL)
+        mm_retain(mm);
+    unlock(&task->general_lock);
+    unlock(&pids_lock);
+    if (mm == NULL)
+        return _ESRCH;
+
+    sqword_t total = 0, err = 0;
+    for (qword_t i = 0; i < vlen; i++) {
+        if (iov[i].len == 0)
+            continue;
+        if (PGOFFSET(iov[i].base) != 0 || iov[i].base + iov[i].len < iov[i].base) {
+            err = _EINVAL;
+            break;
+        }
+        page_t start = PAGE(iov[i].base);
+        pages_t pages = PAGE_ROUND_UP(iov[i].len);
+        read_wrlock(&mm->mem.lock);
+        bool mapped = true;
+        for (page_t page = start; page < start + pages; page++) {
+            if (mem_pt(&mm->mem, page) == NULL) {
+                mapped = false;
+                break;
+            }
+        }
+        read_wrunlock(&mm->mem.lock);
+        if (!mapped) {
+            err = _ENOMEM;
+            break;
+        }
+        total += iov[i].len;
+    }
+    mm_release(mm);
+    return total > 0 ? total : err;
+}

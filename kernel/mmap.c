@@ -781,6 +781,46 @@ dword_t sys_mbind(addr_t UNUSED(addr), dword_t UNUSED(len), int_t UNUSED(mode),
     return 0;
 }
 
+// remap_file_pages(2). Linux 5.10 does this by mapping the file again over
+// part of a shared mapping of it, and so does this.
+#define MAP_NONBLOCK_ 0x10000
+int_t sys_remap_file_pages(addr_t start, addr_t size, int_t prot, addr_t pgoff, int_t flags) {
+    STRACE("remap_file_pages(%#llx, %#llx, %d, %#llx, %#x)", (unsigned long long) start, (unsigned long long) size, prot, (unsigned long long) pgoff, flags);
+    start = BYTES_ROUND_DOWN(start);
+    size = BYTES_ROUND_DOWN(size);
+    if (prot != 0 || flags & ~MAP_NONBLOCK_)
+        return _EINVAL;
+    if (start + size <= start)
+        return _EINVAL;
+    pages_t pages = size >> PAGE_BITS;
+    if (pgoff + pages < pgoff || pgoff >= (1ull << (63 - PAGE_BITS)))
+        return _EINVAL;
+
+    write_wrlock(&current->mem->lock);
+    // Every page must be in a shared mapping of the same file
+    struct pt_entry *first = mem_pt(current->mem, PAGE(start));
+    struct fd *fd = first != NULL ? first->data->fd : NULL;
+    int err = 0;
+    if (fd == NULL || !(first->flags & P_SHARED))
+        err = _EINVAL;
+    for (page_t page = PAGE(start) + 1; err == 0 && page < PAGE(start) + pages; page++) {
+        struct pt_entry *entry = mem_pt(current->mem, page);
+        if (entry == NULL || entry->data->fd != fd || !(entry->flags & P_SHARED))
+            err = _EINVAL;
+    }
+    if (err == 0) {
+        dword_t page_prot = first->flags & P_RWX;
+        // The old pages may hold the last reference to the file
+        fd_retain(fd);
+        addr_t res = mmap_fd(fd, start, size, page_prot, MMAP_SHARED | MMAP_FIXED, pgoff << PAGE_BITS);
+        fd_close(fd);
+        if (IS_ERR(res))
+            err = (int_t) res;
+    }
+    write_wrunlock(&current->mem->lock);
+    return err;
+}
+
 int_t sys_mlock(addr_t UNUSED(addr), dword_t UNUSED(len)) {
     return 0;
 }
