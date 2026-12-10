@@ -224,27 +224,23 @@ static int tmpfs_mount(struct mount *mount) {
     return 0;
 }
 
-#if 0
 // This is the only place where a tmpfs directory tree is recursively freed.
-static void tmpfs_unmount_tree(struct tmp_inode *tree) {
-    assert(refcount_get(tree) == 1); // otherwise mount_remove should have returned EBUSY
-    if (S_ISDIR(tree->stat.mode)) {
-        struct tmp_dirent *dirent, *tmp;
-        list_for_each_entry_safe(&tree->dir.entries, dirent, tmp, dir) {
-            if (dirent->inode != NULL)
-                tmpfs_unmount_tree(dirent->inode);
-            tmp_dirent_release(dirent);
-        }
+// mount_remove only unmounts when nothing uses the mount anymore, so no file
+// descriptor still points into the tree.
+static void tmpfs_free_tree(struct tmp_dirent *dirent) {
+    struct tmp_dirent *child, *tmp;
+    list_for_each_entry_safe(&dirent->children, child, tmp, dir) {
+        list_remove(&child->dir);
+        tmpfs_free_tree(child);
     }
-    tmp_inode_release(tree);
+    if (dirent->inode != NULL)
+        tmp_inode_release(dirent->inode);
+    free(dirent);
 }
-#endif
 
-static int tmpfs_umount(struct mount *UNUSED(mount)) {
-    // big fat fuckin TODO
-    // struct tmp_inode *root = mount->data;
-    // tmpfs_unmount_tree(root);
-    TODO("tmpfs umount");
+static int tmpfs_umount(struct mount *mount) {
+    tmpfs_free_tree(mount->data);
+    mount->data = NULL;
     return 0;
 }
 
@@ -369,6 +365,7 @@ static int tmpfs_getpath(struct fd *fd, char *buf) {
             return _ENAMETOOLONG;
         p[0] = '/';
         memcpy(&p[1], dirent->name, name_len);
+        dirent = dirent->parent;
     }
     memmove(buf, p, strlen(p) + 1);
     return 0;
