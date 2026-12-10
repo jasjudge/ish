@@ -4,6 +4,7 @@ Changes made in this fork by [jasjudge](https://github.com/jasjudge), compared t
 
 ## Unreleased: ARM64
 
+- `ls` and `la` show folders, programs and links in color again after coreutils is installed (it replaces busybox's `ls`, which showed colors on its own). Shellix adds `/etc/profile.d/color.sh` once, with `alias ls='ls --color=auto'`; delete it to turn this off. The built-in `ls` now also takes `--color`, `--color=auto`, `--color=always` and `--color=never`.
 - Fixed a crash of the whole app when the first process (init) was stopped, for example with `kill -STOP 1`. Like on Linux, the first process now ignores signals it has no handler for, including SIGKILL and SIGSTOP.
 - Three new themes in Settings → Appearance → Theme: Aubergine (dark purple, like the Ubuntu terminal), Tango (light or dark, to match the device) and Graphite (dark gray).
 - Added the `share` command, like `share report.pdf`, which opens the share sheet with files, to send them with AirDrop, Mail or Messages, or save them in the Files app. See `/proc/ish/share`.

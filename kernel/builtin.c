@@ -1360,10 +1360,23 @@ static void ls_print(struct builtin *b, struct ls_list *list, struct ls_options 
 static int ls(struct builtin *b) {
     struct ls_options o = {};
     int first = 1;
+    // 1 for --color=always, 0 for --color=never, -1 for the usual (only on a terminal, which is the only place
+    // this runs)
+    int color = -1;
     for (; first < b->argc && b->argv[first][0] == '-'; first++) {
         const char *option = b->argv[first] + 1;
         if (*option == '\0')
             return NOT_HANDLED;
+        if (*option == '-') {
+            const char *when = option + 1;
+            if (strcmp(when, "color") == 0 || strcmp(when, "color=always") == 0 || strcmp(when, "color=auto") == 0)
+                color = 1;
+            else if (strcmp(when, "color=never") == 0)
+                color = 0;
+            else
+                return NOT_HANDLED;
+            continue;
+        }
         for (; *option != '\0'; option++) {
             if (*option == 'a') o.all = true;
             else if (*option == 'A') o.almost_all = true;
@@ -1387,7 +1400,7 @@ static int ls(struct builtin *b) {
     if (o.width < 10 || get_env(b, "COLUMNS") != NULL)
         return NOT_HANDLED;
     const char *term = get_env(b, "TERM");
-    o.color = term == NULL || strcmp(term, "dumb") != 0;
+    o.color = color == 1 || (color == -1 && (term == NULL || strcmp(term, "dumb") != 0));
 
     // Find out everything before showing anything
     struct ls_list files = {}, dirs = {};

@@ -87,7 +87,26 @@ static void FsInstallSshAgent(void) {
 static const char la_script[] =
     "#!/bin/sh\n"
     "# Added by Shellix\n"
+    "exec ls -a --color=auto \"$@\"\n";
+// What la was before it showed colors, to update it if it wasn't changed
+static const char la_script_1[] =
+    "#!/bin/sh\n"
+    "# Added by Shellix\n"
     "exec ls -a \"$@\"\n";
+
+static const char color_script[] =
+    "# Added by Shellix. Shows folders, programs and links in color in ls, like other Linux\n"
+    "# terminals do. Delete this file if you don't want that.\n"
+    "alias ls='ls --color=auto'\n";
+
+// Adds /etc/profile.d/color.sh once, so that deleting it works. /ish/color is whether it was done.
+static void FsInstallColor(void) {
+    char buf[4];
+    if (read_file("/ish/color", buf, sizeof(buf)) > 0)
+        return;
+    if (write_new_file("/etc/profile.d/color.sh", color_script))
+        write_file("/ish/color", "1\n", 2);
+}
 
 static const char keepalive_script[] =
     "#!/bin/sh\n"
@@ -140,18 +159,24 @@ static const char *share_script =
     "    exit 1\n"
     "fi\n";
 
-// Adds a command, unless there's already something with that name
-static void install_command(const char *path, const char *script) {
-    char buf[1];
-    if (read_file(path, buf, sizeof(buf)) != _ENOENT)
+// Adds a command, unless there's already something with that name. If it's an older
+// version of the same script that wasn't changed, it's replaced.
+static void install_command_replacing(const char *path, const char *script, const char *old) {
+    char buf[1000];
+    ssize_t n = read_file(path, buf, sizeof(buf));
+    if (n != _ENOENT && !(old != NULL && n == (ssize_t) strlen(old) && memcmp(buf, old, n) == 0))
         return;
     if (write_file(path, script, strlen(script)) < 0)
         return;
     generic_setattrat(AT_PWD, path, make_attr(mode, 0755), true);
 }
 
+static void install_command(const char *path, const char *script) {
+    install_command_replacing(path, script, NULL);
+}
+
 static void FsInstallCommands(void) {
-    install_command("/bin/la", la_script);
+    install_command_replacing("/bin/la", la_script, la_script_1);
     install_command("/bin/keepalive", keepalive_script);
     install_command("/bin/share", share_script);
 }
@@ -179,6 +204,7 @@ void FsInitialize(void) {
 
         FsInstallSshAgent();
         FsInstallCommands();
+        FsInstallColor();
 
         // If no newer value for CURRENT_APK_VERSION, do silent update.
         if (fs_shellix_apk_version >= CURRENT_APK_VERSION)
