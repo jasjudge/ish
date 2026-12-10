@@ -1,0 +1,50 @@
+# Not turned on yet. To turn it on, move this file to .github/workflows/ci.yml.
+name: CI
+
+# Checks every change to master and every pull request: runs shellix-test with the command line version of
+# Shellix, and builds the iPhone app (not signed, not uploaded anywhere).
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: macos-26
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: true
+      - name: Install build tools
+        run: brew install meson ninja libarchive
+      - name: Build Shellix for the Mac
+        run: |
+          meson setup build -Djit=true -Djit_emit=false
+          ninja -C build
+      - name: Run shellix-test
+        run: tests/ci/run.sh build ci-work
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test.out
+          path: ci-work/test.out
+
+  build-iphone-app:
+    runs-on: macos-26
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: true
+      - name: Install build tools
+        run: brew install meson ninja libarchive llvm lld
+      - name: Use the newest Xcode
+        run: sudo xcode-select -s "$(ls -d /Applications/Xcode*.app | sort -V | tail -1)"
+      - name: Build the iPhone app
+        run: |
+          xcodebuild -version
+          xcodebuild -project Shellix.xcodeproj -scheme Shellix -configuration Release -destination 'generic/platform=iOS' \
+            CODE_SIGNING_ALLOWED=NO build
