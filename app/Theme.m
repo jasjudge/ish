@@ -313,6 +313,51 @@ NSString *const ThemeUpdatedNotification = @"ThemeUpdatedNotification";
                            ]]
                             appearance:nil
             ],
+            // Dark purple, with the Tango colors, like Ubuntu's terminal
+            [[self alloc] initWithName:@"Aubergine"
+                               palette:[[Palette alloc] initWithForegroundColor:@"#ffffff"
+                                                                backgroundColor:@"#300a24"
+                                                                    cursorColor:@"#ffffff"
+                                                          colorPaletteOverrides:@[
+                            @"#2e3436", @"#cc0000", @"#4e9a06", @"#c4a000",
+                            @"#3465a4", @"#75507b", @"#06989a", @"#d3d7cf",
+                            @"#555753", @"#ef2929", @"#8ae234", @"#fce94f",
+                            @"#729fcf", @"#ad7fa8", @"#34e2e2", @"#eeeeec",
+                          ]]
+                            appearance:ThemeAppearance.alwaysDark],
+            // The Tango colors, light or dark to match the device
+            [[self alloc] initWithName:@"Tango"
+                          lightPalette:[[Palette alloc] initWithForegroundColor:@"#2e3436"
+                                                                backgroundColor:@"#ffffff"
+                                                                    cursorColor:nil
+                                                          colorPaletteOverrides:@[
+                            @"#2e3436", @"#cc0000", @"#4e9a06", @"#c4a000",
+                            @"#3465a4", @"#75507b", @"#06989a", @"#d3d7cf",
+                            @"#555753", @"#ef2929", @"#8ae234", @"#fce94f",
+                            @"#729fcf", @"#ad7fa8", @"#34e2e2", @"#eeeeec",
+                          ]]
+                           darkPalette:[[Palette alloc] initWithForegroundColor:@"#d3d7cf"
+                                                                backgroundColor:@"#2e3436"
+                                                                    cursorColor:nil
+                                                          colorPaletteOverrides:@[
+                            @"#2e3436", @"#cc0000", @"#4e9a06", @"#c4a000",
+                            @"#3465a4", @"#75507b", @"#06989a", @"#d3d7cf",
+                            @"#555753", @"#ef2929", @"#8ae234", @"#fce94f",
+                            @"#729fcf", @"#ad7fa8", @"#34e2e2", @"#eeeeec",
+                          ]]
+                            appearance:nil],
+            // Dark gray, easy on the eyes
+            [[self alloc] initWithName:@"Graphite"
+                               palette:[[Palette alloc] initWithForegroundColor:@"#d4d4d4"
+                                                                backgroundColor:@"#1e1e1e"
+                                                                    cursorColor:@"#aeafad"
+                                                          colorPaletteOverrides:@[
+                            @"#4a4a4a", @"#e06c6c", @"#8cc265", @"#d7ba7d",
+                            @"#6cb6eb", @"#c586c0", @"#4ec9b0", @"#d4d4d4",
+                            @"#6e6e6e", @"#f28b8b", @"#a8d99a", @"#e9d08f",
+                            @"#8fc7f2", @"#d7a6d3", @"#7fe0cc", @"#ffffff",
+                          ]]
+                            appearance:ThemeAppearance.alwaysDark],
             // Because this is a hidden theme, it needs to be last. There's
             // logic in UserPreferences and ThemesViewController which will not
             // work correctly otherwise.
