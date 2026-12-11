@@ -99,3 +99,4 @@ footer a{color:var(--soft)}
 .app .ver{font:13px ui-monospace,"SF Mono",Menlo,monospace;color:var(--soft)}
 .app .copy{margin-left:auto}
 .app p{margin-top:6px;color:var(--soft)}
+.cmd .nb{white-space:nowrap}.cmd .wrap{overflow-wrap:anywhere}

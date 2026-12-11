@@ -14,13 +14,24 @@
     copy(b, from ? document.getElementById(from).textContent : b.getAttribute('data-copy'));
   });
 
+  // A command: the address may wrap anywhere, the parts after " | " stay on one line (never breaking inside "--")
+  function setCmd(id, text){
+    var code = document.getElementById(id); code.textContent = '';
+    text.split(' | ').forEach(function(part, i){
+      if (i) code.appendChild(document.createTextNode(' | '));
+      var s = document.createElement('span'); s.className = i ? 'nb' : 'wrap'; s.textContent = part; code.appendChild(s);
+    });
+  }
+  setCmd('install', document.getElementById('install').textContent);
+  setCmd('remove', document.getElementById('remove').textContent);
+
   function el(tag, cls, text){ var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
 
   fetch(REPO + '/apps.json', {cache: 'no-cache'}).then(function(r){ if (!r.ok) throw r; return r.json(); }).then(function(data){
     list.textContent = '';
     if (data.add_link) document.getElementById('add').href = data.add_link;
-    if (data.install) document.getElementById('install').textContent = data.install;
-    if (data.remove) document.getElementById('remove').textContent = data.remove;
+    if (data.install) setCmd('install', data.install);
+    if (data.remove) setCmd('remove', data.remove);
     var apps = data.apps || [];
     count.textContent = apps.length ? '(' + apps.length + ')' : '';
     if (!apps.length) { list.appendChild(el('li', 'muted', 'No apps yet.')); return; }
