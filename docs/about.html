@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>About Shellix</title>
+<meta name="description" content="What Shellix is, what it can do, and what it can't.">
+<meta name="theme-color" content="#fbf6f1" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#45193b" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="favicon.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="stylesheet" href="site/style.css">
+<script>(function(){var t=new URLSearchParams(location.search).get('theme');try{t=t||localStorage.getItem('theme')}catch(e){}document.documentElement.dataset.theme=t||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')})()</script>
+</head>
+<body class="">
+<header class="top">
+<a class="home" href="./"><img src="site/icon-light.webp" alt="" width="34" height="34"><span>Shellix</span></a>
+<nav class="bar glass" aria-label="Main"><a href="about.html" aria-current="page">About</a><a href="https://jasjudge.github.io/shellix-repo/">Apps</a><a href="support.html">Support</a><a href="privacy.html">Privacy</a><button class="theme" type="button" aria-label="Switch theme"><svg class="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg><svg class="moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z"/></svg></button></nav>
+</header>
+<main class="page">
+<h1>About Shellix<span class="cur"></span></h1>
+<p class="lede">Shellix is a Linux command line for iPhone and iPad. Programs run on your device, in a small Alpine Linux system with its own files and package manager. You don't need a server or an account.</p>
+
+<section class="panel glass">
+<h2>Write and run code</h2>
+<p>Write scripts in the built-in shell, or install Python, Node.js, Go, Perl or a C compiler. You can view and edit every file in the Linux system, and open them from the Files app.</p>
+<div class="shots">
+<img src="images/iphone-1.jpg" alt="A Python program drawing a fractal in Shellix" width="460" height="1000" loading="lazy">
+<img src="images/iphone-2.jpg" alt="Installing programs with apk" width="460" height="1000" loading="lazy">
+<img src="images/iphone-3.jpg" alt="Editing code in vim" width="460" height="1000" loading="lazy">
+<img src="images/iphone-4.jpg" alt="Using git" width="460" height="1000" loading="lazy">
+</div>
+</section>
+
+<section class="panel glass">
+<h2>Install what you need</h2>
+<p>Shellix starts small. Add programs with Alpine Linux's package manager:</p>
+<p><code>apk add python3 git</code></p>
+<p>Or install a recommended set from Settings: ffmpeg, Python, pip, nano and OpenSSH. Keep separate Linux systems for different projects, or start over with a fresh one at any time.</p>
+</section>
+
+<section class="panel glass">
+<h2>Made for iPhone, iPad and iPhone Duo</h2>
+<ul>
+<li>Runs 64-bit ARM programs and can use all the processor cores. Common programs are faster because the app includes code that was translated for them in advance.</li>
+<li>Extra keys for Tab, Control, Escape and the arrows, and support for external keyboards.</li>
+<li>Themes, fonts and app icons.</li>
+<li><code>share</code> sends a file to other apps, AirDrop or Mail. <code>keepalive</code> keeps a task running in the background on iOS 26 and later. <code>hwencode</code> converts videos with the hardware encoder.</li>
+<li>On iPhone Duo, the layout adapts when you fold it, unfold it or prop it up like a laptop.</li>
+</ul>
+<img class="wide" src="images/duo-mockup.jpg" alt="Shellix on an iPhone Duo, propped up like a laptop" width="1600" height="1125" loading="lazy">
+</section>
+
+<section class="panel glass">
+<h2>Private</h2>
+<p>No ads, no tracking and no accounts. Shellix doesn't collect any data about you. <a href="privacy.html">Read the privacy policy</a>.</p>
+</section>
+
+<section class="panel glass">
+<h2>What it can't do</h2>
+<p>Programs run slower than on a computer with the same processor, because iOS doesn't let apps create their own machine code. Some Linux software doesn't work, such as Docker. iOS pauses apps soon after they go to the background, unless you use <code>keepalive</code>, which iOS can still end early.</p>
+</section>
+
+<section class="panel glass">
+<h2>Open source</h2>
+<p>Shellix is free software under the GPLv3, based on <a href="https://github.com/ish-app/ish">iSH</a>. The source code is on <a href="https://github.com/jasjudge/shellix">GitHub</a>. Extra apps made for Shellix are in the <a href="https://jasjudge.github.io/shellix-repo/">Shellix apps repository</a>.</p>
+</section>
+
+<div class="end"><a class="btn" href="mailto:shellix@jasjudge.com?subject=Shellix%20TestFlight%20invite&amp;body=Hi%2C%0A%0AI%27d%20like%20to%20join%20the%20Shellix%20TestFlight%20beta.%0A%0AThe%20email%20address%20of%20my%20Apple%20Account%3A%20%0AMy%20device%20(for%20example%2C%20iPhone%2017%20or%20iPad%20Air)%3A%20%0A">Join the beta</a></div>
+</main>
+<footer><a href="mailto:shellix@jasjudge.com">shellix@jasjudge.com</a> · <a href="https://github.com/jasjudge/shellix">GitHub</a></footer>
+<script src="site/theme.js"></script>
+</body>
+</html>

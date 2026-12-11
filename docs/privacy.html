@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Shellix Privacy Policy</title>
+<meta name="description" content="Shellix doesn't collect any data about you.">
+<meta name="theme-color" content="#fbf6f1" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#45193b" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="favicon.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="stylesheet" href="site/style.css">
+<script>(function(){var t=new URLSearchParams(location.search).get('theme');try{t=t||localStorage.getItem('theme')}catch(e){}document.documentElement.dataset.theme=t||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')})()</script>
+</head>
+<body class="">
+<header class="top">
+<a class="home" href="./"><img src="site/icon-light.webp" alt="" width="34" height="34"><span>Shellix</span></a>
+<nav class="bar glass" aria-label="Main"><a href="about.html">About</a><a href="https://jasjudge.github.io/shellix-repo/">Apps</a><a href="support.html">Support</a><a href="privacy.html" aria-current="page">Privacy</a><button class="theme" type="button" aria-label="Switch theme"><svg class="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg><svg class="moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z"/></svg></button></nav>
+</header>
+<main class="page">
+<h1>Privacy policy<span class="cur"></span></h1>
+<p class="lede"><strong>Shellix doesn't collect any data about you.</strong> There are no accounts, ads, analytics, or tracking, and the developer doesn't have a server that the app connects to.</p>
+<p class="updated">Last updated: December 8, 2026</p>
+<section class="panel glass">
+<h2>What stays on your device</h2>
+<p>Your files, settings, installed programs, and SSH keys are stored on your device. If you have device backups turned on, they might be included in those. Deleting the app deletes them from the device.</p>
+</section>
+<section class="panel glass">
+<h2>What connects to the internet</h2>
+<ul><li><strong>When it starts</strong>, the app connects to <code>captive.apple.com</code>, which belongs to Apple. In some countries, iOS only asks for permission to use the network after an app has tried to connect to something. The response isn't used.</li><li><strong>When you install or update programs</strong>, they're downloaded from Alpine Linux's servers (<code>dl-cdn.alpinelinux.org</code>), or from other repositories if you add them. Like any server, they can see your IP address and what you download.</li><li><strong>Programs that you run</strong> can connect to anything on the internet or your local network. What they send depends on the program and what you do with it, and it isn't sent to the developer of Shellix.</li></ul>
+</section>
+<section class="panel glass">
+<h2>Permissions</h2>
+<p>Shellix doesn't use your location, camera, microphone, contacts, or photo library.</p><ul><li><strong>Local network</strong> is used when programs connect to other devices on your network.</li><li><strong>The clipboard</strong> is used when you copy or paste, or when a program in Shellix reads or writes <code>/dev/clipboard</code>.</li><li><strong>Files and folders from other apps</strong> can only be used after you choose them.</li></ul>
+</section>
+<section class="panel glass">
+<h2>TestFlight and the App Store</h2>
+<p>If you use a beta version from TestFlight, Apple shares crash reports, usage information like the number of sessions, and any feedback you send with the developer. If you were invited by email, that includes your name and email address. For versions from the App Store, crash reports are only shared if you allow it in the Settings app. This information is only used to fix problems in Shellix. See <a href="https://www.apple.com/legal/privacy/">Apple's privacy policy</a> for what Apple does with it.</p>
+</section>
+<section class="panel glass">
+<h2>Test reports</h2>
+<p>TestFlight versions of Shellix have Settings → Debug Report, which sends the results of the <code>shellix-test</code> command by email. The app only opens an email with the file attached; it's sent only if you send it, from your own email account. The results have the Shellix and iOS versions, the model code of the device (like <code>iPhone19,4</code>), and the test results, and no personal information.</p>
+</section>
+<section class="panel glass">
+<h2>Reporting bugs</h2>
+<p>Issues on GitHub are public. Please don't include passwords, keys, or other private information.</p>
+</section>
+<section class="panel glass">
+<h2>Changes and questions</h2>
+<p>Changes to this policy will be published on this page, and <a href="https://github.com/jasjudge/shellix/commits/master/PRIVACY.md">its history</a> shows what changed. If you have questions, please <a href="https://github.com/jasjudge/shellix/issues">open an issue</a>.</p>
+</section>
+</main>
+<footer><a href="mailto:shellix@jasjudge.com">shellix@jasjudge.com</a> · <a href="https://github.com/jasjudge/shellix">GitHub</a></footer>
+<script src="site/theme.js"></script>
+</body>
+</html>
