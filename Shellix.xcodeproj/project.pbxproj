@@ -50,6 +50,9 @@
 		5E1C00000000000000000301 /* nightplum.icon in Resources */ = {isa = PBXBuildFile; fileRef = 5E1C00000000000000000300 /* nightplum.icon */; };
 		5E1C00000000000000000401 /* glasspane.icon in Resources */ = {isa = PBXBuildFile; fileRef = 5E1C00000000000000000400 /* glasspane.icon */; };
 		5E1C00000000000000000501 /* promptlines.icon in Resources */ = {isa = PBXBuildFile; fileRef = 5E1C00000000000000000500 /* promptlines.icon */; };
+		5E1C000000000000000200001 /* AppIconCream.icon in Resources */ = {isa = PBXBuildFile; fileRef = 5E1C000000000000000200000 /* AppIconCream.icon */; };
+		5E1C000000000000000200011 /* AppIconCream-light.icon in Resources */ = {isa = PBXBuildFile; fileRef = 5E1C000000000000000200010 /* AppIconCream-light.icon */; };
+		5E1C000000000000000200021 /* AppIconCream-dark.icon in Resources */ = {isa = PBXBuildFile; fileRef = 5E1C000000000000000200020 /* AppIconCream-dark.icon */; };
 		5E1C00000000000000000601 /* cream.icon in Resources */ = {isa = PBXBuildFile; fileRef = 5E1C00000000000000000600 /* cream.icon */; };
 		5E1C00000000000000000701 /* goldfront.icon in Resources */ = {isa = PBXBuildFile; fileRef = 5E1C00000000000000000700 /* goldfront.icon */; };
 		5E1C00000000000000000801 /* workspace.icon in Resources */ = {isa = PBXBuildFile; fileRef = 5E1C00000000000000000800 /* workspace.icon */; };
@@ -368,6 +371,9 @@
 		5E1C00000000000000000300 /* nightplum.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; path = nightplum.icon; sourceTree = "<group>"; };
 		5E1C00000000000000000400 /* glasspane.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; path = glasspane.icon; sourceTree = "<group>"; };
 		5E1C00000000000000000500 /* promptlines.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; path = promptlines.icon; sourceTree = "<group>"; };
+		5E1C000000000000000200000 /* AppIconCream.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; path = AppIconCream.icon; sourceTree = "<group>"; };
+		5E1C000000000000000200010 /* AppIconCream-light.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; path = AppIconCream-light.icon; sourceTree = "<group>"; };
+		5E1C000000000000000200020 /* AppIconCream-dark.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; path = AppIconCream-dark.icon; sourceTree = "<group>"; };
 		5E1C00000000000000000600 /* cream.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; path = cream.icon; sourceTree = "<group>"; };
 		5E1C00000000000000000700 /* goldfront.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; path = goldfront.icon; sourceTree = "<group>"; };
 		5E1C00000000000000000800 /* workspace.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; path = workspace.icon; sourceTree = "<group>"; };
@@ -818,6 +824,9 @@
 				5E1C00000000000000000300 /* nightplum.icon */,
 				5E1C00000000000000000400 /* glasspane.icon */,
 				5E1C00000000000000000500 /* promptlines.icon */,
+				5E1C000000000000000200000 /* AppIconCream.icon */,
+				5E1C000000000000000200010 /* AppIconCream-light.icon */,
+				5E1C000000000000000200020 /* AppIconCream-dark.icon */,
 				5E1C00000000000000000600 /* cream.icon */,
 				5E1C00000000000000000700 /* goldfront.icon */,
 				5E1C00000000000000000800 /* workspace.icon */,
@@ -1573,6 +1582,9 @@
 				5E1C00000000000000000301 /* nightplum.icon in Resources */,
 				5E1C00000000000000000401 /* glasspane.icon in Resources */,
 				5E1C00000000000000000501 /* promptlines.icon in Resources */,
+				5E1C000000000000000200001 /* AppIconCream.icon in Resources */,
+				5E1C000000000000000200011 /* AppIconCream-light.icon in Resources */,
+				5E1C000000000000000200021 /* AppIconCream-dark.icon in Resources */,
 				5E1C00000000000000000601 /* cream.icon in Resources */,
 				5E1C00000000000000000701 /* goldfront.icon in Resources */,
 				5E1C00000000000000000801 /* workspace.icon in Resources */,

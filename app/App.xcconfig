@@ -7,7 +7,7 @@ INFOPLIST_PREPROCESS = YES
 // The icons are Icon Composer files in app/Icons. The names here must match Icons.plist.
 // Each one also has -light and -dark copies (from app/Icons/variants.py) for Always Light and Always Dark.
 ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon
-ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES = orchid white nightplum glasspane promptlines cream goldfront workspace braces fold pixel AppIcon-light AppIcon-dark braces-light braces-dark cream-light cream-dark fold-light fold-dark glasspane-light glasspane-dark goldfront-light goldfront-dark nightplum-light nightplum-dark orchid-light orchid-dark pixel-light pixel-dark promptlines-light promptlines-dark white-light white-dark workspace-light workspace-dark
+ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES = AppIconCream orchid white nightplum glasspane promptlines cream goldfront workspace braces fold pixel AppIcon-light AppIcon-dark AppIconCream-light AppIconCream-dark braces-light braces-dark cream-light cream-dark fold-light fold-dark glasspane-light glasspane-dark goldfront-light goldfront-dark nightplum-light nightplum-dark orchid-light orchid-dark pixel-light pixel-dark promptlines-light promptlines-dark white-light white-dark workspace-light workspace-dark
 CODE_SIGN_ENTITLEMENTS = app/Shellix.entitlements
 
 HEADER_SEARCH_PATHS = $(inherited) $(SRCROOT) $(SRCROOT)/deps/libarchive/libarchive

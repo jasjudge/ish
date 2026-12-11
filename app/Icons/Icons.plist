@@ -7,6 +7,11 @@
 		<key>description</key>
 		<string>Plum Stack</string>
 	</dict>
+	<key>AppIconCream</key>
+	<dict>
+		<key>description</key>
+		<string>Plum Stack Cream</string>
+	</dict>
 	<key>braces</key>
 	<dict>
 		<key>description</key>
