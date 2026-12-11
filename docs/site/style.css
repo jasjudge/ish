@@ -33,7 +33,7 @@ code{font:.9em/1.4 ui-monospace,"SF Mono",Menlo,monospace;background:var(--glass
 /* Top bar */
 .top{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:18px clamp(16px,4vw,40px)}
 .home{display:flex;align-items:center;gap:10px;font-weight:700;font-size:18px;color:var(--ink);text-decoration:none;letter-spacing:-.01em}
-.home img{width:34px;height:34px}
+.home img{width:34px;height:34px}.home .dk,:root[data-theme=dark] .home .lt{display:none}:root[data-theme=dark] .home .dk{display:block}
 .index .home{visibility:hidden}
 .bar{display:flex;align-items:center;gap:2px;padding:5px;border-radius:999px}
 .bar a{color:var(--ink);text-decoration:none;font-size:15px;padding:7px 13px;border-radius:999px;transition:background-color .2s}
