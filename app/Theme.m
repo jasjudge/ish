@@ -262,6 +262,28 @@ NSString *const ThemeUpdatedNotification = @"ThemeUpdatedNotification";
                                                                     cursorColor:nil
                                                           colorPaletteOverrides:nil]
                             appearance:nil],
+            // The Shellix brand colors (orchid, gold, night plum and cream),
+            // light or dark to match the device
+            [[self alloc] initWithName:@"Shellix"
+                          lightPalette:[[Palette alloc] initWithForegroundColor:@"#2d1027"
+                                                                backgroundColor:@"#fbf6f1"
+                                                                    cursorColor:@"#96478a"
+                                                          colorPaletteOverrides:@[
+                            @"#2d1027", @"#b8233b", @"#2e7a31", @"#8a5d00",
+                            @"#2c5bb0", @"#96478a", @"#0f7173", @"#d9c6d3",
+                            @"#6e4a64", @"#c9304a", @"#357f38", @"#8f6200",
+                            @"#3566c4", @"#a3519a", @"#0f7d80", @"#f1e6dc",
+                          ]]
+                           darkPalette:[[Palette alloc] initWithForegroundColor:@"#fbf6f1"
+                                                                backgroundColor:@"#45193b"
+                                                                    cursorColor:@"#ffc94a"
+                                                          colorPaletteOverrides:@[
+                            @"#2d1027", @"#ff7a8a", @"#8fdc8a", @"#ffc94a",
+                            @"#8fb4ff", @"#e9a3dc", @"#6fd8d0", @"#e8cfe0",
+                            @"#9a7a90", @"#ff9eaa", @"#b2eeab", @"#ffd77a",
+                            @"#b0caff", @"#f4c4ec", @"#9eeae3", @"#ffffff",
+                          ]]
+                            appearance:nil],
             [[self alloc] initWithName:@"1337"
                                palette:[[Palette alloc] initWithForegroundColor:@"#0f0"
                                                                 backgroundColor:@"#000"
@@ -313,18 +335,6 @@ NSString *const ThemeUpdatedNotification = @"ThemeUpdatedNotification";
                            ]]
                             appearance:nil
             ],
-            // Dark purple, with the Tango colors, like Ubuntu's terminal
-            [[self alloc] initWithName:@"Aubergine"
-                               palette:[[Palette alloc] initWithForegroundColor:@"#ffffff"
-                                                                backgroundColor:@"#300a24"
-                                                                    cursorColor:@"#ffffff"
-                                                          colorPaletteOverrides:@[
-                            @"#2e3436", @"#cc0000", @"#4e9a06", @"#c4a000",
-                            @"#3465a4", @"#75507b", @"#06989a", @"#d3d7cf",
-                            @"#555753", @"#ef2929", @"#8ae234", @"#fce94f",
-                            @"#729fcf", @"#ad7fa8", @"#34e2e2", @"#eeeeec",
-                          ]]
-                            appearance:ThemeAppearance.alwaysDark],
             // The Tango colors, light or dark to match the device
             [[self alloc] initWithName:@"Tango"
                           lightPalette:[[Palette alloc] initWithForegroundColor:@"#2e3436"
@@ -419,6 +429,10 @@ NSString *const ThemeUpdatedNotification = @"ThemeUpdatedNotification";
         if ([theme.name isEqualToString:name]) {
             return theme;
         }
+    }
+    // Aubergine (builds 823 and 824) became Shellix
+    if (includingDefaultThemes && [name isEqualToString:@"Aubergine"]) {
+        return [self themeForName:@"Shellix" includingDefaultThemes:YES];
     }
     return nil;
 }
