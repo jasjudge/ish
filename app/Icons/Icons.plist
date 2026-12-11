@@ -5,47 +5,62 @@
 	<key></key>
 	<dict>
 		<key>description</key>
-		<string>Automatic</string>
+		<string>Plum Stack</string>
 	</dict>
 	<key>braces</key>
 	<dict>
 		<key>description</key>
 		<string>Braces</string>
 	</dict>
+	<key>cream</key>
+	<dict>
+		<key>description</key>
+		<string>Cream</string>
+	</dict>
 	<key>fold</key>
 	<dict>
 		<key>description</key>
 		<string>Fold</string>
 	</dict>
-	<key>keycap</key>
+	<key>glasspane</key>
 	<dict>
 		<key>description</key>
-		<string>Keycap</string>
+		<string>Glass Pane</string>
 	</dict>
-	<key>midnight</key>
+	<key>goldfront</key>
 	<dict>
 		<key>description</key>
-		<string>Midnight</string>
+		<string>Gold Front</string>
 	</dict>
-	<key>nautilus</key>
+	<key>nightplum</key>
 	<dict>
 		<key>description</key>
-		<string>Nautilus</string>
+		<string>Night Plum</string>
 	</dict>
-	<key>paper</key>
+	<key>orchid</key>
 	<dict>
 		<key>description</key>
-		<string>Paper</string>
-	</dict>
-	<key>phosphor</key>
-	<dict>
-		<key>description</key>
-		<string>Phosphor</string>
+		<string>Orchid</string>
 	</dict>
 	<key>pixel</key>
 	<dict>
 		<key>description</key>
 		<string>Pixel</string>
+	</dict>
+	<key>promptlines</key>
+	<dict>
+		<key>description</key>
+		<string>Prompt Lines</string>
+	</dict>
+	<key>white</key>
+	<dict>
+		<key>description</key>
+		<string>White</string>
+	</dict>
+	<key>workspace</key>
+	<dict>
+		<key>description</key>
+		<string>Workspace</string>
 	</dict>
 </dict>
 </plist>

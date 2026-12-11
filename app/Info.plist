@@ -91,7 +91,5 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
-	<key>IconsStart</key>
-	<string>ICON_STUFF</string>
 </dict>
 </plist>

@@ -13,8 +13,18 @@
 
 @property NSDictionary<NSString *, NSDictionary *> *altIcons;
 @property NSArray<NSString *> *altIconNames;
+// 0 = Automatic, 1 = Always Light, 2 = Always Dark
+@property NSInteger mode;
 
 @end
+
+// Each icon also exists as NAME-light and NAME-dark (made by app/Icons/variants.py),
+// with the same look in light and dark mode. The default icon's copies are AppIcon-light and AppIcon-dark.
+static NSArray<NSString *> *kModeSuffixes(void) {
+    return @[@"", @"-light", @"-dark"];
+}
+
+static NSString *const kHeaderKind = @"header";
 
 @interface AltIconCell : UICollectionViewCell
 
@@ -36,10 +46,24 @@
                                            withExtension:@"plist"]];
     self.altIconNames = [self.altIcons.allKeys sortedArrayUsingSelector:@selector(compare:)];
     
-    NSString *iconName = UIApplication.sharedApplication.alternateIconName;
-    // it could also be one from an older version that doesn't exist anymore
-    if (iconName == nil || self.altIcons[iconName] == nil)
+    NSString *iconName = UIApplication.sharedApplication.alternateIconName ?: @"";
+    self.mode = 0;
+    for (NSInteger mode = 1; mode < 3; mode++) {
+        if ([iconName hasSuffix:kModeSuffixes()[mode]]) {
+            self.mode = mode;
+            iconName = [iconName substringToIndex:iconName.length - kModeSuffixes()[mode].length];
+            break;
+        }
+    }
+    if ([iconName isEqualToString:@"AppIcon"])
         iconName = @"";
+    // it could also be one from an older version that doesn't exist anymore
+    if (self.altIcons[iconName] == nil)
+        iconName = @"";
+
+    [self.collectionView registerClass:UICollectionReusableView.class
+            forSupplementaryViewOfKind:UICollectionElementKindSectionHeader
+                   withReuseIdentifier:kHeaderKind];
     NSIndexPath *indexPath = [NSIndexPath indexPathForItem:[self.altIconNames indexOfObject:iconName]
                                                 inSection:0];
     [self.collectionView selectItemAtIndexPath:indexPath
@@ -54,19 +78,77 @@
 - (UICollectionViewCell *)collectionView:(UICollectionView *)collectionView cellForItemAtIndexPath:(NSIndexPath *)indexPath {
     AltIconCell *cell = [collectionView dequeueReusableCellWithReuseIdentifier:@"icon" forIndexPath:indexPath];
     NSString *iconName = self.altIconNames[indexPath.item];
-    [cell updateImage:[UIImage imageNamed:iconName.length == 0 ? @"DefaultIcon" : iconName]
-                 name:self.altIcons[iconName][@"description"]];
+    [cell updateImage:[self previewForIcon:iconName] name:self.altIcons[iconName][@"description"]];
     return cell;
 }
 
-- (void)collectionView:(UICollectionView *)collectionView didSelectItemAtIndexPath:(NSIndexPath *)indexPath {
-    NSString *iconName = self.altIconNames[indexPath.item];
-    if (iconName.length == 0)
-        iconName = nil;
-    [UIApplication.sharedApplication setAlternateIconName:iconName completionHandler:^(NSError *err) {
+- (UIImage *)previewForIcon:(NSString *)iconName {
+    UIImage *image = [UIImage imageNamed:iconName.length == 0 ? @"DefaultIcon" : [@"Icon " stringByAppendingString:iconName]];
+    if (self.mode == 0)
+        return image;
+    UIUserInterfaceStyle style = self.mode == 1 ? UIUserInterfaceStyleLight : UIUserInterfaceStyleDark;
+    return [image.imageAsset imageWithTraitCollection:[UITraitCollection traitCollectionWithUserInterfaceStyle:style]] ?: image;
+}
+
+- (UICollectionReusableView *)collectionView:(UICollectionView *)collectionView viewForSupplementaryElementOfKind:(NSString *)kind atIndexPath:(NSIndexPath *)indexPath {
+    UICollectionReusableView *header = [collectionView dequeueReusableSupplementaryViewOfKind:kind withReuseIdentifier:kHeaderKind forIndexPath:indexPath];
+    UISegmentedControl *control = [header viewWithTag:1];
+    if (control == nil) {
+        control = [[UISegmentedControl alloc] initWithItems:@[@"Automatic", @"Always Light", @"Always Dark"]];
+        control.tag = 1;
+        control.accessibilityLabel = @"Icon appearance";
+        control.translatesAutoresizingMaskIntoConstraints = NO;
+        [control addTarget:self action:@selector(modeChanged:) forControlEvents:UIControlEventValueChanged];
+        [header addSubview:control];
+        [NSLayoutConstraint activateConstraints:@[
+            [control.centerXAnchor constraintEqualToAnchor:header.centerXAnchor],
+            [control.bottomAnchor constraintEqualToAnchor:header.bottomAnchor],
+            [control.leadingAnchor constraintGreaterThanOrEqualToAnchor:header.layoutMarginsGuide.leadingAnchor],
+            [control.trailingAnchor constraintLessThanOrEqualToAnchor:header.layoutMarginsGuide.trailingAnchor],
+        ]];
+    }
+    control.selectedSegmentIndex = self.mode;
+    return header;
+}
+
+- (CGSize)collectionView:(UICollectionView *)collectionView layout:(UICollectionViewLayout *)layout referenceSizeForHeaderInSection:(NSInteger)section {
+    return CGSizeMake(collectionView.bounds.size.width, 48);
+}
+
+- (NSString *)selectedIconName {
+    NSIndexPath *selected = self.collectionView.indexPathsForSelectedItems.firstObject;
+    return selected ? self.altIconNames[selected.item] : @"";
+}
+
+- (void)applyIcon:(NSString *)iconName {
+    NSString *name = nil;
+    if (self.mode != 0)
+        name = [(iconName.length == 0 ? @"AppIcon" : iconName) stringByAppendingString:kModeSuffixes()[self.mode]];
+    else if (iconName.length != 0)
+        name = iconName;
+    NSString *current = UIApplication.sharedApplication.alternateIconName;
+    if (name == current || [name isEqualToString:current])
+        return;
+    [UIApplication.sharedApplication setAlternateIconName:name completionHandler:^(NSError *err) {
         if (err != nil)
             NSLog(@"%@", err);
     }];
+}
+
+- (void)modeChanged:(UISegmentedControl *)control {
+    NSString *iconName = [self selectedIconName];
+    self.mode = control.selectedSegmentIndex;
+    // Show the previews in the chosen appearance, and keep the selection
+    for (NSIndexPath *indexPath in self.collectionView.indexPathsForVisibleItems) {
+        AltIconCell *cell = (AltIconCell *)[self.collectionView cellForItemAtIndexPath:indexPath];
+        NSString *name = self.altIconNames[indexPath.item];
+        [cell updateImage:[self previewForIcon:name] name:self.altIcons[name][@"description"]];
+    }
+    [self applyIcon:iconName];
+}
+
+- (void)collectionView:(UICollectionView *)collectionView didSelectItemAtIndexPath:(NSIndexPath *)indexPath {
+    [self applyIcon:self.altIconNames[indexPath.item]];
 }
 
 - (CGFloat)sideInset:(UICollectionViewFlowLayout *)layout {

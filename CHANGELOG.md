@@ -4,6 +4,7 @@ Changes made in this fork by [jasjudge](https://github.com/jasjudge), compared t
 
 ## Unreleased: ARM64
 
+- New app icon in the new brand colors (orchid and gold): a stack of glass windows with a gold `>_`. All the alternate icons are new too: Orchid, White, Night Plum, Glass Pane, Prompt Lines, Cream, Gold Front, Workspace, and new versions of Braces, Fold and Pixel. Keycap, Midnight, Nautilus, Paper and Phosphor were removed; anyone who chose one of them gets the default icon. The icons are Icon Composer files in `app/Icons`, so on iOS 26 and later they have the Liquid Glass look, and each has a light, dark and tinted version. Settings → App Icon has Automatic, Always Light and Always Dark at the top: Always Light keeps the light version in dark mode, and Always Dark the other way round. For this, each icon has `-light` and `-dark` copies, made by `app/Icons/variants.py`. Xcode makes the flat pictures for older iOS versions, so `app/gen_icons.py` and its two build steps were removed. Building now needs Xcode 26 or later.
 - Settings → Debug Report (in TestFlight builds and builds from Xcode, not in the App Store): Send Test Results opens an email to shellix@jasjudge.com with the latest shellix-test results attached, or the share sheet when Mail isn't set up. It's greyed out until shellix-test has run. `/proc/ish/report` gives the results file name and takes the results.
 - shellix-test 0.6 names its results like `Shellix_1.0-824_iOS27.3_iPhone19,4_2026-12-10_2144.txt` instead of `test.out`, and hands them to Debug Report.
 - `ls` and `la` show folders, programs and links in color again after coreutils is installed (it replaces busybox's `ls`, which showed colors on its own). Shellix adds `/etc/profile.d/color.sh` once, with `alias ls='ls --color=auto'`; delete it to turn this off. The built-in `ls` now also takes `--color`, `--color=auto`, `--color=always` and `--color=never`.
@@ -162,10 +163,10 @@ Changes made in this fork by [jasjudge](https://github.com/jasjudge), compared t
 - `app/AppGroup.m`
 - `app/ArrowBarButton.h`
 - `app/ArrowBarButton.m`
-- `app/Assets.xcassets/AppIcon.appiconset/Contents.json`
-- `app/Assets.xcassets/AppIcon.appiconset/Dark.png`
-- `app/Assets.xcassets/AppIcon.appiconset/Light.png`
-- `app/Assets.xcassets/AppIcon.appiconset/Tinted.png`
+- `app/Assets.xcassets/AppIcon.appiconset/Contents.json` (removed)
+- `app/Assets.xcassets/AppIcon.appiconset/Dark.png` (removed)
+- `app/Assets.xcassets/AppIcon.appiconset/Light.png` (removed)
+- `app/Assets.xcassets/AppIcon.appiconset/Tinted.png` (removed)
 - `app/Assets.xcassets/DefaultIcon.imageset/Contents.json`
 - `app/Assets.xcassets/DefaultIcon.imageset/Dark.png`
 - `app/Assets.xcassets/DefaultIcon.imageset/Light.png`
@@ -194,15 +195,15 @@ Changes made in this fork by [jasjudge](https://github.com/jasjudge), compared t
 - `app/gen_root.py`
 - `app/hook.c`
 - `app/hook.h`
-- `app/Icons/braces.png`
-- `app/Icons/fold.png`
+- `app/Icons/braces.png` (removed)
+- `app/Icons/fold.png` (removed)
 - `app/Icons/Icons.plist`
-- `app/Icons/keycap.png`
-- `app/Icons/midnight.png`
-- `app/Icons/nautilus.png`
-- `app/Icons/paper.png`
-- `app/Icons/phosphor.png`
-- `app/Icons/pixel.png`
+- `app/Icons/keycap.png` (removed)
+- `app/Icons/midnight.png` (removed)
+- `app/Icons/nautilus.png` (removed)
+- `app/Icons/paper.png` (removed)
+- `app/Icons/phosphor.png` (removed)
+- `app/Icons/pixel.png` (removed)
 - `app/Info.plist`
 - `app/IOSCalls.m` (removed)
 - `app/iOSFS.h`
