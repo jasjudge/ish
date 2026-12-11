@@ -8,7 +8,7 @@ version and build, the iOS version, the device's model code, and the date and ti
 
 1. Add shellix-repo, the extra apps repository for Shellix (once):
    ```
-   wget -qO- https://jasjudge.github.io/shellix-repo/install.sh | sh
+   wget -qO- https://shellix-repo.jasjudge.com/install.sh | sh
    ```
 2. Install the test. It also installs the programs it tries, about 300 MB, so you need internet:
    ```
