@@ -82,3 +82,20 @@ footer{padding:24px 20px 32px;text-align:center;color:var(--soft);font-size:14px
 footer a{color:var(--soft)}
 @media(max-width:520px){.bar a{padding:7px 8px;font-size:14px}.theme{width:32px;height:32px}.top{padding:12px 10px;gap:6px}.home span{display:none}.home img{width:30px;height:30px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+/* Apps page */
+.cmd{display:flex;align-items:center;gap:10px;margin-top:10px;padding:10px 10px 10px 14px;border-radius:14px;background:var(--glass);border:1px solid var(--line)}
+.cmd code{flex:1;min-width:0;background:none;border:0;padding:0;overflow-wrap:break-word}
+.copy{flex:none;font:600 13px/1 inherit;font-family:inherit;color:var(--link);background:none;border:1px solid var(--line);border-radius:10px;padding:8px 12px;cursor:pointer;transition:background .2s,color .2s}
+.copy:hover{background:var(--glass)}
+.copy.done{background:var(--btn);color:var(--btn-ink);border-color:var(--btn)}
+.panel .count{color:var(--soft);font-weight:500}
+.apps{list-style:none;padding:0!important;margin:6px 0 14px}
+.apps li+li{margin-top:0!important}
+.app{padding:14px 0;border-top:1px solid var(--line)}
+.app:first-child{border-top:0}
+.app-head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.app h3{font-size:18px;letter-spacing:-.01em}
+.app h3 a{color:inherit}
+.app .ver{font:13px ui-monospace,"SF Mono",Menlo,monospace;color:var(--soft)}
+.app .copy{margin-left:auto}
+.app p{margin-top:6px;color:var(--soft)}

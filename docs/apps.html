@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Shellix Apps</title>
+<meta name="description" content="Extra apps made for Shellix. Add the repository once, then install them with apk.">
+<meta name="theme-color" content="#fbf6f1" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#45193b" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="favicon.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="stylesheet" href="site/style.css">
+<script>(function(){var t=new URLSearchParams(location.search).get('theme');try{t=t||localStorage.getItem('theme')}catch(e){}document.documentElement.dataset.theme=t||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')})()</script>
+</head>
+<body class="">
+<header class="top">
+<a class="home" href="./"><img src="site/icon-light.webp" alt="" width="34" height="34"><span>Shellix</span></a>
+<nav class="bar glass" aria-label="Main"><a href="about.html">About</a><a href="apps.html" aria-current="page">Apps</a><a href="support.html">Support</a><a href="privacy.html">Privacy</a><button class="theme" type="button" aria-label="Switch theme"><svg class="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg><svg class="moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z"/></svg></button></nav>
+</header>
+<main class="page">
+<h1>Apps<span class="cur"></span></h1>
+<p class="lede">Extra apps made for Shellix. Add the repository once, then install apps with <code>apk add</code>.</p>
+
+<section class="panel glass">
+<h2>Add the repository</h2>
+<p><a class="btn" id="add" href="shellix://type?command=wget%20-qO-%20https%3A%2F%2Fshellix-repo.jasjudge.com%2Finstall.sh%20%7C%20sh">Add to Shellix</a></p>
+<p class="muted">Opens Shellix and types the command for you. Press Return to run it. Or copy it and run it in Shellix:</p>
+<div class="cmd"><code id="install">wget -qO- https://shellix-repo.jasjudge.com/install.sh | sh</code><button class="copy" type="button" data-copy-from="install">Copy</button></div>
+<p class="muted">To remove the repository again (installed apps stay until <code>apk del</code>):</p>
+<div class="cmd"><code id="remove">wget -qO- https://shellix-repo.jasjudge.com/install.sh | sh -s -- --remove</code><button class="copy" type="button" data-copy-from="remove">Copy</button></div>
+</section>
+
+<section class="panel glass" aria-live="polite">
+<h2>Apps <span class="count" id="count"></span></h2>
+<ul class="apps" id="apps"><li class="muted">Loading the list…</li></ul>
+<p class="muted">Newest updates first. Update installed apps with <code>apk upgrade</code>. The packages come from <a href="https://shellix-repo.jasjudge.com/">shellix-repo.jasjudge.com</a>.</p>
+</section>
+</main>
+<footer><a href="mailto:shellix@jasjudge.com">shellix@jasjudge.com</a> · <a href="https://github.com/jasjudge/shellix">GitHub</a></footer>
+<script src="site/theme.js"></script>
+<script src="site/apps.js"></script>
+</body>
+</html>
